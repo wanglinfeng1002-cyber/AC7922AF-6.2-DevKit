@@ -115,3 +115,13 @@ python3 tools/macos/flash_devkit_mac.py logs --seconds 10
   ```sh
   python3 -X utf8 -m unittest discover -s tests -v
   ```
+
+---
+
+## 开源许可与第三方声明
+
+- 本仓库原创的板级支持包配置、硬件测试代码、构建与测试脚本及文档采用 **木兰宽松许可证，第 2 版（[MulanPSL-2.0](LICENSE)）** 开源（`Copyright (c) 2026 Sila`）。
+- 仓库内包含的第三方与原厂组件各自保留原有版权与许可条款，不受本仓库 MulanPSL-2.0 覆盖：
+  - `sdk/`：杰理官方 WL83 SDK V3.2.0（及其内含的 LVGL、FreeType、lwIP、mbedTLS 等开源组件，均遵循各自原协议）；
+  - `tools/pi32/`：杰理 PI32 编译工具链（遵循原厂工具链许可）；
+  - `tools/macos/` 中的预编译烧录与探针二进制文件（随本开发板工具链提供，按原样分发用于开发板烧录与调试）。
