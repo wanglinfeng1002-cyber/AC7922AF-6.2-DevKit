@@ -1,241 +1,140 @@
-# macOS 编译与部署完整指南
+[返回首页](../README.md)　/　macOS 烧录　·　[Windows 编译](windows-build.md)　·　[命令速查](../tools/macos/README.md)
 
-本文档面向使用 **Mac（Apple Silicon M 系列 / Intel）** 的开发者，说明如何在 macOS 上完成 **AC7922AF 6.2 寸触摸屏开发板** 固件的**校验、编译、自动烧录部署及串口日志排障**。
+# 在 Mac 上烧录与调试
 
----
+Mac 可以直接完成 SDK 校验、离线测试、烧录、复位和串口采集。编译固件使用 Windows 或 Windows 虚拟机。仓库内的 PI32 编译器和打包工具是 Windows 可执行文件。
 
-## 一、整体架构：编译与烧录分离
+| 已有条件 | 下一步 |
+| --- | --- |
+| 已有本开发板的 `*_full.bin` | 从下方第 1 步开始，准备仓库和烧录服务 |
+| 只有源码 | 先按 [Windows 构建指南](windows-build.md) 生成镜像，复制到 Mac 的 `output/` |
+| 已经安装服务并确认过板型 | 查看 [日常命令速查](../tools/macos/README.md) |
 
-杰理官方目前仅发布 **Windows（`.exe`）** 与 **Linux（`x86_64`）** 版本的 PI32v2 编译/封装工具链，尚未提供原生 macOS 编译器，因此 macOS 下的推荐工作流为**编译与烧录分离**：
+## 1. 准备工程和镜像
 
-| 环节 | 运行环境 | 使用工具 | 说明 |
-| --- | --- | --- | --- |
-| **代码检查 / 离线回归** | macOS 原生 | `python3` | 直接运行 SDK 完整性校验与单元测试，零额外依赖 |
-| **固件编译 & 打包** | Windows（虚拟机/构建机）**或** macOS `linux/amd64` 容器 | 仓库内置 `tools/pi32/`（Windows）或杰理 Linux `x86_64` 工具链（Docker/OrbStack） | 容器内仅负责编译与 `-package-only` 离线封装，**不映射 USB** |
-| **自动烧录 & 串口日志** | macOS 原生（Universal `arm64 + x86_64`） | `tools/macos/`（`flash_devkit_mac.py`、`autoflash_cli`、`jl_host_probe`、`jl_legacy_probe`） | 免按 `BOOT/UPDATE` 键自动进下载模式、16 MiB 写前备份、逐字节回读并输出 `PB6` 日志 |
+建议使用 macOS 13 或更高版本。随附的三个原生工具均包含 Apple Silicon 和 Intel 架构。烧录脚本需要 Python 3，无需第三方 Python 包。
 
----
-
-## 二、在 macOS 上校验代码与编译固件
-
-### 1. macOS 原生离线校验（无需虚拟机或 Docker）
-
-每次修改源码或拉取仓库后，可直接在 macOS 终端校验官方 SDK 与回归约束：
+首次获取工程时执行以下命令。已有工程可直接进入仓库根目录。
 
 ```sh
-# 校验 sdk/ 下 10,622 个官方 WL83 SDK V3.2.0 文件 SHA-256 与清单一致性
-python3 build.py --check-sdk
+git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
+cd AC7922AF-6.2-DevKit
+```
 
-# 运行宿主离线单元测试（包含构建守卫、产测逻辑与 macOS 烧录工具回归）
+先做离线校验，无需连接板卡。
+
+```sh
+python3 --version
+python3 build.py --check-sdk
 python3 -X utf8 -m unittest discover -s tests -v
 ```
 
----
+在根目录执行 `mkdir -p output`，将编译生成的镜像放入其中。下文以 `output/AC7922AF_DevKit_HWTest_full.bin` 为例。跨机器复制时，可用 `shasum -a 256 output/*_full.bin` 对照构建机上的哈希。
 
-### 2. 编译方式选择
+## 2. 首次安装 USB 接管服务
 
-#### 方案 A：开箱即用（Windows 虚拟机 / 构建机编译 + macOS 一键烧录，推荐）
-
-本仓库已自带完整的 Windows PI32 编译工具链（`tools/pi32/`）与离线打包脚本（`build.py`），**无需单独安装杰理工具链**。在 Parallels / VMware / 局域网 Windows 构建机中指向同一份仓库目录执行：
-
-```powershell
-# 编译默认硬件全功能产测固件 -> output\AC7922AF_DevKit_HWTest_full.bin
-python build.py
-
-# 或编译最小彩条与触摸点亮示例 -> output\AC7922AF_DevKit_AXS15260D_v0.2_full.bin
-python build.py --target test
-```
-
-编译完成后，直接回到 macOS 终端执行 `python3 tools/macos/flash_devkit_mac.py flash output/AC7922AF_DevKit_HWTest_full.bin` 即可完成自动烧录与日志验收。
-
----
-
-#### 方案 B：纯 macOS 本机使用 Docker / OrbStack (`linux/amd64`) 编译
-
-如果需要在不依赖 Windows 的情况下纯在 Mac 上交叉编译，可通过 **OrbStack**（Apple Silicon 推荐，x86_64 模拟速度快）或开启 Rosetta 2 的 **Docker Desktop** 运行 `linux/amd64` Ubuntu 22.04 容器：
-
-1. **构建基础编译容器镜像**：
-
-   仓库已提供参考 [Dockerfile](../tools/macos/docker/Dockerfile)，包含杰理编译器及 `isd_download` 所需的 `x86_64` 运行库：
-
-   ```sh
-   docker build --platform linux/amd64 -t ac7922af-devkit-bsp:ubuntu22.04 tools/macos/docker
-   ```
-
-2. **准备杰理官方 Linux 工具链与后处理工具**（需向杰理原厂/SDK 渠道获取）：
-   - **Linux `x86_64` 编译工具链**（挂载至容器 `/opt/jieli:ro`）：目录内须包含 `common/bin/clang` 与 `pi32v2/bin/`；
-   - **Linux 原生后处理工具**：`isd_download`、`lz4_packet`、`fw_add`、`ufw_maker`（对应 `sdk/cpu/wl83/tools/*.exe` 的 Linux ELF 版本）。
-
-3. **适配编译脚本与容器运行注意事项**：
-   - **重要说明**：当前仓库根目录的 [build.py](../build.py) 与 [Makefile](../firmware/codex_pet/board/wl83/Makefile) 默认锁定随包 Windows `.exe` 工具链（含 `ifneq ($(OS),Windows_NT)` 保护）。若要全部在 Linux 容器内直接编出镜像，需按 Linux 工具链路径（`/opt/jieli/pi32v2/bin`）及无 `.exe` 后缀适配 `Makefile` 与后处理调用，并注意以下 4 项工程硬约束：
-     1. **平台与文件描述符上限**：启动容器时必须带 `--platform linux/amd64 --ulimit nofile=16384:16384`（LTO 链接大量静态库和目标文件时默认 `nofile` 可能不足）；
-     2. **LTO 内存与并行**：若容器分配内存较小，可适当调小 `-j` 并行度（如 `-j4`）；
-     3. **分区一致性**：默认硬件产测目标（`hw_test`）须保留 16 MiB Flash 分区配置：`FLASH_SIZE=16M`、`PID=AC792N_STORY`、`VM_ADR=0xC00000 (40K)`、`BTIF_ADR=0xC0A000 (0x1000)`、`PETA_ADR=0xC10000 (0x3E0000)`；
-     4. **离线封装日志提示**：在容器内执行 `isd_download ... -package-only -output-bin ...` 时，日志中可能打印 `Device Offline`，这属于离线拼包正常行为（容器内不访问 USB 硬件，实际烧录由 macOS 宿主机端执行）。
-
----
-
-## 三、macOS 烧录环境首次部署
-
-仓库 `tools/macos/` 内所有二进制均已编译为 **Universal Binary（同时原生支持 Apple Silicon `arm64` 与 Intel `x86_64`）**，且**只依赖 macOS 系统自带框架与 `/usr/bin/python3`**，无需安装 Homebrew、`libusb`、`hidapi` 或创建 Python 虚拟环境。
-
-### 第 1 步：获取仓库并检查 Gatekeeper 隔离属性
-
-- 通过 Git 克隆（推荐）：
-  ```sh
-  git clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
-  cd AC7922AF-6.2-DevKit
-  ```
-- 如果你是从浏览器直接下载 `.zip` 压缩包解压的，首次运行前需先清除 macOS 下载隔离属性（`com.apple.quarantine`）：
-  ```sh
-  xattr -dr com.apple.quarantine tools/macos
-  ```
-- 可选校验本地二进制架构与原生签名：
-  ```sh
-  file tools/macos/autoflash_cli tools/macos/jl_host_probe tools/macos/jl_legacy_probe
-  codesign --verify --strict tools/macos/jl_host_probe tools/macos/jl_legacy_probe
-  ```
-
-### 第 2 步：安装后台 USB 接管服务（每台 Mac 只需执行一次）
-
-**为什么要装这个服务？**  
-WL83 芯片进入 `WL83UBOOT1.00`（`VID:PID = 4c4a:2942`）下载模式时，会枚举为一个标准 USB Mass Storage 设备；macOS 系统内核驱动 `IOUSBMassStorageDriver` 会自动抢占该接口，导致普通用户态烧录工具无法直接下发 SCSI 烧写命令。
-
-仓库提供的特权服务 `com.sila.ac792.wl83-capture` 仅在烧录瞬间按指定物理 USB 端口接管 `4c4a:2942`，**不会影响任何普通 U 盘、移动硬盘或其他 USB 设备**。
-
-在仓库根目录执行安装（需输入本机管理员密码）：
+进入下载模式后，WL83 会枚举为 USB 大容量存储设备。为让烧录工具访问目标端口，安装脚本会在系统目录中安装 `com.sila.ac792.wl83-capture` 后台服务，需要管理员权限。可先查看 [安装脚本](../tools/macos/install_capture_service.sh) 和 [服务配置](../tools/macos/com.sila.ac792.wl83-capture.plist)。
 
 ```sh
 sudo ./tools/macos/install_capture_service.sh
-```
-
-验证安装状态：
-
-```sh
 ./tools/macos/install_capture_service.sh status
 ```
 
-预期输出 `helper_installed=yes plist_installed=yes service_running=yes sha_match=yes`。
+预期四项均为 `yes`。
 
-### 第 3 步：接入开发板并检查连接状态
+```text
+helper_installed=yes plist_installed=yes service_running=yes sha_match=yes
+```
 
-1. 用**带数据传输功能**的 Type-C 数据线连接开发板与 Mac（请勿使用纯充电线）。
-2. 若 Apple Silicon Mac 弹出**「允许配件连接」**系统提示，请点击**允许**。
-3. 若本机正在运行 Parallels / VMware / VirtualBox 等虚拟机，请确认虚拟机**没有设置自动劫持该 USB 设备**（`1a86:fe07` 或 `4c4a:2942`）。
-4. 运行状态检测：
+如果系统拦截下载的程序，请先核对仓库来源与版本。浏览器 ZIP 解压后缺少可执行权限时，建议重新通过 Git 克隆，保留仓库内的文件权限。
+
+## 3. 核对目标板
+
+用可传输数据的 Type-C 线直接连接目标开发板。虚拟机只负责编译，USB 设备留给 macOS。
 
 ```sh
 python3 tools/macos/flash_devkit_mac.py status
 ```
 
-正常输出示例：
+| 状态字段 | 自动烧录前应看到 |
+| --- | --- |
+| `capture_service_ready` | `true` |
+| `autoflash.devices` | 一块目标板，核对其 `serial_number` 或 `device_id` |
+| `wl83_boot_devices` | 板卡正常运行时应为空，避免混入已经处于下载模式的其他设备 |
 
-```json
-{
-  "capture_service_ready": true,
-  "autoflash": {
-    "ok": true,
-    "count": 1,
-    "devices": [
-      {
-        "device_id": "dev_xxxxxxxxxxxx",
-        "serial_number": "AF-XXXXXXXXXXXXXXXXXXXXXXXX",
-        "target_download_verified": false
-      }
-    ]
-  },
-  "wl83_boot_devices": []
-}
-```
+> **多板环境请先断开非目标板。** 自动模式下不要传入 `--location-id`。当前脚本会优先采用显式端口，无法保证该端口与选中的 CH32 位于同一 Hub。设备身份有疑问时请停止操作。
 
-只要 `"capture_service_ready": true` 且 `autoflash.devices` 中能看到目标设备，说明部署已就绪。
+## 4. 写入固件
 
----
-
-## 四、macOS 日常烧录与调试操作
-
-### 1. 一键全自动烧录（免按任何按键）
-
-```sh
-python3 tools/macos/flash_devkit_mac.py flash <固件.bin>
-```
-
-例如烧录默认硬件测试固件：
+确认镜像来自本开发板的构建输出。脚本接受多种产品头，格式检查通过也需要核对板型。写入会覆盖原有数据，操作过程中保持供电和 USB 连接稳定。
 
 ```sh
 python3 tools/macos/flash_devkit_mac.py flash output/AC7922AF_DevKit_HWTest_full.bin
 ```
 
-工具会自动按以下安全顺序执行：
-1. 校验目标 `.bin` 大小（4 KiB 对齐、`<= 16 MiB`）、产品头及 `sdk/cpu/wl83/tools/wl83loader.bin`（`36,032` 字节）；
-2. 控制板载 CH32 AutoFlash 触发时序进入 `WL83UBOOT1.00`，并核对**同一物理 USB Hub** 下唯一对应的下载口 `locationID`；
-3. 按需激活该端口 USB 接管后，先读出并保存整片 **16 MiB 写前备份**，再执行**差量擦写**与**逐字节回读校验**（日志须出现 `FLASH_VERIFY_OK`）；
-4. 自动通过 CH32 断电复位重启新固件，并默认连续采集 **6 秒** `PB6 (115200 8N1)` 开机串口日志直接输出到终端。
+自动模式依次检查镜像和 Loader，控制 CH32 进入下载模式，匹配同一 Hub 下的 `WL83UBOOT1.00`，备份原 Flash，写入并回读，随后复位并打印约 6 秒的开机日志。
 
-常用参数：
-- `--logs-sec 0`：烧录重启后跳过打印串口日志（`--logs-sec 15` 可延长至 15 秒）；
-- `--no-reboot`：烧录校验完后暂不复位；
-- `--backup-dir <目录>`：自定义备份与日志保存位置（默认为 `.build/mac-flash/`）。
+| 可选参数 | 用途 |
+| --- | --- |
+| `--device` | 按 `status` 返回的序列号或设备 ID 选择 CH32 |
+| `--logs-sec 15` | 将复位后的日志采集延长到 15 秒。设为 0 则跳过 |
+| `--no-reboot` | 回读完成后暂不自动复位，也不会自动采集开机日志 |
+| `--backup-dir` | 指定本机备份目录，默认位于 `.build/mac-flash/` |
 
-### 2. 多块开发板同时接入时的隔离烧录
+**无 CH32 的硬件**需使用对应的手动下载流程。工具的 `--no-ch32` 模式不会执行 CH32 身份匹配、复位或串口采集。带板载 CH32 的开发板如遇匹配失败，请先排查连接和设备身份。
 
-当同一台 Mac 上插了多块开发板时，工具会主动拒绝模糊操作。先运行 `status` 查出目标板的序列号或 `device_id`，再通过 `--device` 指定：
+## 5. 分别确认写入和启动
 
-```sh
-python3 tools/macos/flash_devkit_mac.py flash output/AC7922AF_DevKit_HWTest_full.bin --device AF-XXXXXXXXXXXXXXXXXXXXXXXX
-```
+1. **写入校验**　查看终端和 `flash.log` 中的 `FLASH_VERIFY_OK`，确认脚本正常结束，且备份文件为 16 MiB。
+2. **启动检查**　硬件测试固件应显示 LVGL 测试页，串口出现 `[HW_TEST]` 日志。彩条示例应显示八色彩条，串口出现 `[LCD] 首帧已扫描`。
+3. **交互检查**　点击四角并拖动，按 [首页的检查表](../README.md) 测试外设。脚本只打印开机日志，需人工确认显示和触摸。
 
-### 3. 空片或手动按 `BOOT/UPDATE` 键进入下载模式
-
-如果主控 Flash 为空片且未启用 CH32，或者需要手工进入下载模式：
-1. 断开开发板 USB 供电；
-2. 按住板载 `BOOT/UPDATE` 按键不松，重新接入 Type-C 数据线；
-3. 运行：
-   ```sh
-   python3 tools/macos/flash_devkit_mac.py flash output/AC7922AF_DevKit_HWTest_full.bin --no-ch32
-   ```
-4. 看到工具识别到 `WL83UBOOT1.00` 并开始备份/烧录后，松开按键（工具内部会先确认 `SPI_CS` 释放稳定再启动备份）；烧录完成后重新上电即可运行。
-
-### 4. 单独复位与持续读取串口日志
+单独查看 PB6 串口（115200 8N1）可运行以下命令。
 
 ```sh
-# 正常断电复位重启开发板
-python3 tools/macos/flash_devkit_mac.py reset
-
-# 持续读取 PB6 (115200 8N1) 串口输出（默认 5 秒，可通过 --seconds 指定）
 python3 tools/macos/flash_devkit_mac.py logs --seconds 15
 ```
 
-### 5. 写前备份与隐私安全
+### 写前备份
 
-每次烧录前，工具都会自动把原芯片里的完整 16 MiB 数据保存到：
+默认每次写入创建一个按时间命名的目录。回读成功并核对备份大小后，脚本写入 `SHA256SUMS`。
 
 ```text
 .build/mac-flash/flash-YYYYMMDD-HHMMSS/
-├── flash-before.bin    # 16 MiB 写前整片备份
-├── flash.log           # 备份、擦写与回读详细日志
-└── SHA256SUMS          # 备份文件 SHA-256 校验值
+├── flash-before.bin    # 写入前的 16 MiB 整片备份
+├── flash.log           # 备份、写入与校验日志
+└── SHA256SUMS          # 备份文件的 SHA-256
 ```
 
-> [!CAUTION]
-> `flash-before.bin` 为整片 Flash 原始镜像，可能包含板卡原有的 Wi-Fi 密码、配网信息或授权区数据，**仅限本机备份留存，严禁公开上传或外传**。
+备份可能含 Wi-Fi 凭据、配网信息和设备参数。请保留在本机，勿附到公开问题单。需要反馈问题时，只截取相关日志并遮盖序列号等信息。
 
----
+## 排查常见问题
 
-## 五、常见问题与卸载
-
-| 现象 | 排查与处理 |
+| 现象 | 优先检查 |
 | --- | --- |
-| 提示 `macOS USB 接管服务未安装或版本过旧` | 在仓库根目录重新执行 `sudo ./tools/macos/install_capture_service.sh` |
-| 提示 `无法打开“autoflash_cli”/“jl_legacy_probe”，因为无法验证开发者` | 浏览器下载的压缩包带有隔离属性，执行 `xattr -dr com.apple.quarantine tools/macos` 即可 |
-| 插板后 `autoflash.devices` 为空或一直等不到 `WL83UBOOT1.00` | 更换支持数据传输的 USB-C 线；检查是否插在供电不足的扩展坞上；关闭虚拟机的 USB 自动接管 |
-| 提示 `已有其它烧录任务正在运行` / `检测到残留接管请求` | 先结束另一个仍在运行的烧录进程；若确认无任何烧录任务，可执行 `rm -f /tmp/com.sila.ac792.wl83-capture.port-v2.*` 清理残留锁文件后重试 |
-| 烧录日志出现 `FLASH_VERIFY_OK` 但屏幕未亮 | 确认所刷固件是否匹配 6.2 寸 `AXS15260D`（`AC792N_STORY`），并通过 `python3 tools/macos/flash_devkit_mac.py logs --seconds 10` 查看冷启动串口日志 |
+| `capture_service_ready` 为 `false` | 检查第 2 步的四项状态。若服务版本与当前仓库不一致，重新安装 |
+| 设备列表为空 | 更换数据线，检查系统配件连接许可和虚拟机 USB 接管设置 |
+| 找不到唯一下载口 | 断开其他开发板，核对目标 CH32 的序列号和 USB 连接，再运行 `status` |
+| 提示接管请求已存在 | 确认是否有其他烧录进程。等待其结束后再试，避免在写入途中清除锁文件 |
+| 校验成功但未亮屏 | 确认镜像和屏幕型号、是否跳过复位。延长日志采集，查找首帧、背光和触摸初始化信息 |
 
-### 卸载后台 USB 接管服务
+### 卸载服务
 
-不再使用本工具时，可执行以下命令彻底移除后台守护进程与二进制：
+确认没有烧录任务后执行。请自行保管原有备份。
 
 ```sh
 sudo ./tools/macos/install_capture_service.sh uninstall
 ```
+
+## 附录 · Linux 容器构建的适配范围
+
+[参考 Dockerfile](../tools/macos/docker/Dockerfile) 只准备 `linux/amd64` 运行环境。直接构建这个容器不会生成固件。若使用 OrbStack 或 Docker Desktop 研究移植，可以从下列命令开始。
+
+```sh
+docker build --platform linux/amd64 -t ac7922af-devkit-bsp:ubuntu22.04 tools/macos/docker
+```
+
+- 另行准备杰理 Linux x86_64 编译器和后处理工具，包括 `isd_download`、`lz4_packet`、`fw_add`、`ufw_maker`。参考镜像设置了 `/opt/jieli/common/bin` 和 `/opt/jieli/pi32v2/bin` 路径。
+- [构建脚本](../build.py)、[产测 Makefile](../firmware/codex_pet/board/wl83/Makefile) 和 [彩条 Makefile](../firmware/Makefile) 仍依赖 Windows 平台和工具名。移植时需适配编译、链接、镜像提取和离线打包。容器只做构建，无需映射 USB。
+- LTO 链接时可使用 `--ulimit nofile=16384:16384`，内存不足时降低并行度。保留 `hw_test` 的 16 MiB Flash 配置，对照 `check_product_partitions()` 检查 VM、BTIF 和 PETA 分区。
+- 核对最终 INI 中的 `VID`、`FORCE_4K_ALIGN` 和 `NEED_RESERVED_4K` 是否仍属于预期配置节，留意独立的方括号注释。移植后的镜像需重新验证启动与外设。
