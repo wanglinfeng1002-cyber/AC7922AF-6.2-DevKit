@@ -1,5 +1,11 @@
 # 变更记录
 
+## 2026-12-17 — macOS Docker 编译与原生烧录
+
+- `python3 build.py` 在 Mac 上自动准备 Linux/amd64 工具链，构建硬件测试页。加 `--target test` 可生成彩条触摸镜像。工具包固定版本并核验 SHA-256，构建阶段禁用容器网络且不挂载 USB。
+- 新增 `--flash`，构建成功后检查 USB 服务版本、唯一目标板和下载口，再调用原生备份、写入及回读流程。默认只编译。
+- [Mac 图文教程](docs/macos-build-and-deploy.md) 包含环境检查、两种目标、服务排错和实际启动验收步骤。
+
 ## 2026-12-10 — 清理为纯正 BSP 仓库并升级至官方 WL83 SDK V3.2.0
 
 - **官方 SDK 升级至 V3.2.0**：将 `sdk/` 整体升级为杰理官方 `AC792N_SDK_BETA_V3.2.0_2026_12_01`（commit `39b494862`），生成 `firmware/sdk_v3.2.0.sha256` 清单（10,622 个文件）并同步更新 `tools/sdk_integrity.py` 完整性校验。

@@ -1,6 +1,6 @@
 ![AC7922AF 6.2 英寸触摸屏开发板，彩条与触点示意图](docs/devkit-banner.png)
 
-**[Windows 编译](docs/windows-build.md) · [macOS 烧录](docs/macos-build-and-deploy.md) · [硬件与引脚](docs/hardware.md)**
+**[Mac 编译与烧录 · 图文教程](docs/macos-build-and-deploy.md) · [Windows 编译](docs/windows-build.md) · [硬件与引脚](docs/hardware.md)**
 
 # AC7922AF 开发板 BSP
 
@@ -24,23 +24,38 @@ cd AC7922AF-6.2-DevKit
 
 这条克隆命令保留原始换行，避免 Windows 改变 SDK 校验清单。下面的命令都在仓库根目录运行。
 
-### 2. 在 Windows 编译
+### 2. 选择编译环境
+
+**Mac 用户**　启动本机 Docker Desktop 或 OrbStack，直接在终端运行以下命令。首次运行会自动下载并校验杰理 Linux 工具链，后续复用本机镜像，无需 Windows 虚拟机。详见 [Mac 从零开始 · 图文教程](docs/macos-build-and-deploy.md)。
+
+```sh
+python3 build.py --target test
+```
+
+这条命令编译彩条示例。要体验 LVGL 硬件测试页，运行 `python3 build.py`。**不加 `--flash` 只编译，无需接板。**
+
+![Mac 编译彩条触摸示例，生成完整固件](docs/images/mac-test.png)
+
+**Windows 用户**　直接使用仓库内的 PI32 工具链。详见 [Windows 构建与排错](docs/windows-build.md)。
 
 ```powershell
 python build.py --check-sdk
 python build.py
 ```
 
-校验成功会显示 `SDK 39b494862: 10622 files verified`。默认生成 `output/AC7922AF_DevKit_HWTest_full.bin`。如需彩条示例，改用 `python build.py --target test`。
+两种环境使用相同的 SDK 和输出文件名。校验通过时会显示 `SDK 39b494862: 10622 files verified`。
 
-**编译只生成文件，不会写入开发板。** 只有 Mac 时，可在 Windows 虚拟机编译，再将镜像复制到 Mac。详见 [Windows 构建与排错](docs/windows-build.md)。
+| 目标 | 生成的完整镜像 |
+| --- | --- |
+| 默认 `hw_test` | `output/AC7922AF_DevKit_HWTest_full.bin` |
+| `--target test` | `output/AC7922AF_DevKit_AXS15260D_v0.2_full.bin` |
 
 ### 3. 烧录并检查启动
 
-- **macOS**　按 [首次部署指南](docs/macos-build-and-deploy.md) 安装 USB 服务、核对板卡，再使用板载 CH32 自动烧录。支持 Apple Silicon 和 Intel。
-- **Windows**　使用适配 WL83 的原厂下载工具。仓库没有集成 Windows 一键烧录脚本，详见 [镜像选择与下载说明](docs/windows-build.md)。
+> **写入将覆盖板上原有内容。** 只连接目标板，确认固件与板型、屏幕匹配，先备份重要数据。
 
-> **写入前**　只连接目标板，确认固件来自本工程并与屏幕型号匹配。烧录可能覆盖板上原有数据，请先备份。
+- **macOS**　首次先按 [图文教程第 4～5 步](docs/macos-build-and-deploy.md) 安装 USB 服务、核对设备身份。之后用 `python3 build.py --target test --flash` 编译并写入彩条示例，或用 `python3 build.py --flash` 写入硬件测试页。Mac 原生工具负责备份、写入、回读、复位和串口采集。
+- **Windows**　使用适配 WL83 的原厂下载工具。详见 [镜像选择与下载说明](docs/windows-build.md)。
 
 ## 第一次上电看什么
 
