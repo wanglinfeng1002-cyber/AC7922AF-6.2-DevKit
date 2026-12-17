@@ -297,6 +297,22 @@ def _select_autoflash_device(requested_device=None):
     return devs[0]
 
 
+def flash_build(image, requested):
+    """One-command path: require the bundled service and a unique, identified board."""
+
+    check_capture_service()
+    if HELPER.read_bytes() != LOCAL_HELPER.read_bytes():
+        raise FlashError("USB 服务与仓库版本不符，请核对 install_capture_service.sh status 和安装说明")
+    if any(device.get("is_boot") for device in inventory()["devices"]):
+        raise FlashError("已有 WL83 下载设备，请先检查连接，保留一块正常运行的目标板")
+    board = _select_autoflash_device()
+    serial = board.get("serial_number")
+    device = board.get("device_id")
+    if not serial or not device or (requested and requested.upper() not in (device.upper(), serial.upper())):
+        raise FlashError("无法确认目标板身份，请检查 CH32 序列号或 device_id")
+    main(["flash", str(image), "--device", serial, "--logs-sec", "15"])
+
+
 def cmd_status(_args):
     service_proc = subprocess.run(["launchctl", "print", SERVICE], capture_output=True, check=False)
     service_ready = (
@@ -316,6 +332,7 @@ def cmd_status(_args):
     ]
     print(json.dumps({
         "capture_service_ready": service_ready,
+        "capture_helper_matches": HELPER.is_file() and HELPER.read_bytes() == LOCAL_HELPER.read_bytes(),
         "autoflash": autoflash_list,
         "wl83_boot_devices": boots,
     }, ensure_ascii=False, indent=2))

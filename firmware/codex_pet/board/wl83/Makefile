@@ -13,18 +13,23 @@ OUT_ELF ?= $(OUT_DIR)/$(TARGET).elf
 OBJ_FILE := $(BUILD_DIR)/objects.rsp
 MAP_FILE := $(OUT_DIR)/$(TARGET).map
 
-ifneq ($(OS),Windows_NT)
-$(error 本独立工程仅支持随包提供的 Windows 工具链)
-endif
 ifneq ($(abspath $(BUILD_DIR))|$(abspath $(PACK_DIR))|$(abspath $(OUT_ELF)),$(OUT_DIR)/obj|$(OUT_DIR)/pack|$(OUT_DIR)/$(TARGET).elf)
 $(error 构建产物必须位于 $(OUT_DIR) 下)
 endif
 
+ifeq ($(JL_LINUX),1)
+CC := /opt/jieli/common/bin/clang
+LD := /opt/jieli/pi32v2/bin/lto-wrapper
+MKDIR := mkdir -p
+else ifeq ($(OS),Windows_NT)
 CC := "$(TOOL_DIR)/clang.exe"
-CXX := $(CC)
 LD := "$(TOOL_DIR)/pi32v2-lto-wrapper.exe"
 # Python's mkdir accepts drive-qualified paths reliably, unlike the vendor mkdir helper.
 MKDIR := python -c "import pathlib,sys; pathlib.Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)"
+else
+$(error 请在仓库根目录运行 python3 build.py)
+endif
+CXX := $(CC)
 
 # 编译参数设置
 CFLAGS := \

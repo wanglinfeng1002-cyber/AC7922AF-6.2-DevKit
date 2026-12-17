@@ -1,11 +1,14 @@
 import argparse
 from contextlib import contextmanager
+import hashlib
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+from typing import Optional
 
 from tools.sdk_integrity import SDK_COMMIT, verify
 
@@ -100,7 +103,7 @@ def default_tool_dir():
 @contextmanager
 def usable_tool_dir(directory):
     """杰理 LTO wrapper 拼接插件路径时会截断空格。"""
-    if os.name != "nt" or " " not in str(directory):
+    if directory is None or os.name != "nt" or " " not in str(directory):
         yield directory
         return
 
@@ -132,19 +135,22 @@ def usable_tool_dir(directory):
     raise RuntimeError("外部工具链路径包含空格，无法取得可供杰理链接器使用的临时盘符")
 
 
-def extract_app_bin(tool_dir: Path, elf: Path, out_app: Path, linker_script: Path):
+def extract_app_bin(tool_dir: Path, elf: Path, out_app: Path, linker_script: Path, *, linux=False):
     modes = re.findall(rb"(?m)^\s*data_lma\s*=\s*([^;]+);", linker_script.read_bytes())
     normal = b"text_begin+SIZEOF(.text)"
     lz4 = normal + b"+SIZEOF(.dcache_ram_data)+SIZEOF(.video_ram_data)+SIZEOF(.ram0_data)"
     if len(modes) != 1 or (mode := re.sub(rb"\s+", b"", modes[0])) not in (normal, lz4):
         raise RuntimeError("SDK linker script has an unknown app section layout")
+    if linux and mode == lz4:
+        raise RuntimeError("当前 Linux 工具包不含 lz4_packet，不能打包该布局")
+    objcopy = tool_dir / ("objcopy" if linux else "llvm-objcopy.exe")
     with tempfile.TemporaryDirectory(dir=out_app.parent) as work:
         stage = Path(work)
         sections = []
         for section in APP_SECTIONS:
             binary = stage / (section[1:] + ".bin")
             subprocess.run(
-                [str(tool_dir / "llvm-objcopy.exe"), "-O", "binary", "-j", section, str(elf), str(binary)],
+                [str(objcopy), "-O", "binary", "-j", section, str(elf), str(binary)],
                 cwd=stage,
                 check=True,
             )
@@ -196,7 +202,28 @@ def check_product_partitions(ini: Path, target: str):
             raise RuntimeError(f"目标 {target} 的分区配置不匹配: {name.decode('ascii')}")
 
 
-def build_target(tool_dir: Path, jobs: int, target: str):
+def prepare_linux_ini(ini):
+    # Linux 版把独立的方括号注释当作新配置节，导致其后的 VID 等字段失效。
+    lines = ini.read_text(encoding="utf-8").splitlines(keepends=True)
+    ini.write_text("".join(line for line in lines if not line.lstrip().startswith("[长度16byte,")),
+                   encoding="utf-8")
+
+
+def validate_image(image, app_size):
+    if (image.is_symlink() or not image.is_file()
+            or not 0 < app_size < image.stat().st_size <= 16 * 1024 * 1024):
+        raise RuntimeError(f"未生成完整 Flash 镜像: {image.name}")
+    with image.open("rb") as stream:
+        header = stream.read(32)
+    if image.stat().st_size % 4096 or header[4:8] != b"0.01" or header[16:28] != b"AC792N_STORY":
+        raise RuntimeError(f"固件未按 4 KiB 对齐，或版本与产品头不符: {image.name}")
+
+
+def build_target(tool_dir: Optional[Path], jobs: int, target: str, *, linux=False):
+    if tool_dir is None:
+        from tools.macos.docker_build import run_build
+        return run_build(ROOT, jobs, target) / IMAGE_NAMES[target]
+
     screen_test = target == "test"
     pack = pack_dir(target)
     output_directory(pack.parent)
@@ -212,7 +239,7 @@ def build_target(tool_dir: Path, jobs: int, target: str):
     cwd, args = (ROOT, ["-f", "firmware/Makefile"]) if screen_test else (HW_TEST_BOARD, [])
     subprocess.run(
         [
-            str(utils / "make.exe"),
+            *(["make", "JL_LINUX=1"] if linux else [str(utils / "make.exe")]),
             *args,
             "build",
             "LINK_AT=1",
@@ -227,12 +254,17 @@ def build_target(tool_dir: Path, jobs: int, target: str):
         check=True,
     )
 
-    check_product_partitions(pack / "isd_config.ini", target)
+    ini = pack / "isd_config.ini"
+    if linux:
+        prepare_linux_ini(ini)
+    check_product_partitions(ini, target)
     pack_tools = (*PACK_TOOLS, "fw_add.exe", "ufw_maker.exe")
     for name in pack_tools:
+        if linux and name.endswith(".exe"):
+            continue
         shutil.copyfile(SDK_PACK_TOOLS / name, pack / name)
     app = pack / "app.bin"
-    extract_app_bin(tool_dir, elf, app, objects / "sdk.ld")
+    extract_app_bin(tool_dir, elf, app, objects / "sdk.ld", linux=linux)
     if not screen_test:
         for name in ("cfg_tool.bin", "stream.bin", "tone_zh.cfg"):
             shutil.copyfile(HW_TEST_ASSETS / "pack" / name, pack / name)
@@ -244,14 +276,18 @@ def build_target(tool_dir: Path, jobs: int, target: str):
     name = IMAGE_NAMES[target]
     image = pack / name
     download_args = TEST_DOWNLOAD_ARGS if screen_test else HW_TEST_DOWNLOAD_ARGS
+    packer = Path("/opt/jieli/isd_download") if linux else pack / "isd_download.exe"
     subprocess.run(
-        [str(pack / "isd_download.exe"), *download_args, "-package-only", "-output-bin", name],
+        [str(packer), *download_args, "-package-only", "-output-bin", name],
         cwd=pack,
         check=True,
     )
-    if not image.is_file() or not app.stat().st_size < image.stat().st_size <= 16 * 1024 * 1024:
-        raise RuntimeError(f"杰理工具未生成完整 Flash 镜像：{target}")
+    return image
 
+
+def publish_image(image):
+    validate_image(image, (image.parent / "app.bin").stat().st_size)
+    name = image.name
     output = output_directory(ROOT / "output")
     dest = output / name
     with tempfile.TemporaryDirectory(dir=output) as work:
@@ -269,29 +305,54 @@ def main():
         default="hw_test",
         help="构建目标：hw_test（默认硬件全功能产测固件）、test（最小彩条/触摸点亮测试）",
     )
-    parser.add_argument("--tool-dir", type=Path, default=default_tool_dir(), help="PI32 编译工具链 bin 目录")
+    parser.add_argument("--tool-dir", type=Path, help="Windows PI32 编译工具链 bin 目录")
     parser.add_argument("-j", "--jobs", type=int, default=8, help="并行编译线程数")
     parser.add_argument("--check-sdk", action="store_true", help="仅校验官方 WL83 SDK V3.2.0，不编译")
+    parser.add_argument("--flash", action="store_true", help="macOS 编译通过后备份、写入和回读唯一目标板")
+    parser.add_argument("--device", help="配合 --flash 指定要核对的 CH32 序列号或 device_id")
     args = parser.parse_args()
+    mac = sys.platform == "darwin"
+    if args.flash and (not mac or args.check_sdk):
+        parser.error("--flash 仅可用于 macOS 完整构建")
+    if args.device is not None and (not args.flash or not args.device.strip()):
+        parser.error("--device 不能为空且必须配合 --flash")
+    if mac and args.tool_dir:
+        parser.error("Mac 由 Docker 提供工具链，无需 --tool-dir")
     if args.check_sdk:
         print(f"SDK {SDK_COMMIT[:9]}: {check_sdk()} files verified")
         return
     if args.jobs < 1:
         parser.error("--jobs must be positive")
 
-    tool_dir = args.tool_dir.resolve()
-    if not (tool_dir / "clang.exe").is_file():
+    tool_dir = None if mac else (args.tool_dir or default_tool_dir()).resolve()
+    if tool_dir is not None and not (tool_dir / "clang.exe").is_file():
         raise SystemExit(f"未找到编译工具链: {tool_dir / 'clang.exe'}")
 
-    check_sdk()
+    if mac:
+        from tools.macos.docker_build import build_lock
+        with build_lock(ROOT):
+            build_and_deploy(tool_dir, args)
+    else:
+        build_and_deploy(tool_dir, args)
+
+
+def build_and_deploy(tool_dir, args):
+    print(f"SDK {SDK_COMMIT[:9]}: {check_sdk()} files verified", flush=True)
     try:
-        result = None
         with usable_tool_dir(tool_dir) as compiler:
-            result = build_target(compiler, args.jobs, args.target)
-        print(f"已生成 {result}")
+            image = build_target(compiler, args.jobs, args.target)
     finally:
         check_sdk()
+    result = publish_image(image)
+    print(f"已生成 {result.relative_to(ROOT)} ({result.stat().st_size} bytes)")
+    print("SHA256", hashlib.sha256(result.read_bytes()).hexdigest(), flush=True)
+    if args.flash:
+        from tools.macos.flash_devkit_mac import flash_build
+        flash_build(result, args.device)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"操作失败: {error}")
