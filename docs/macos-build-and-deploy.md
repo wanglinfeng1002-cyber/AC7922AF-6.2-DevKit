@@ -17,7 +17,7 @@ Mac 可以直接完成 SDK 校验、离线测试、烧录、复位和串口采�
 首次获取工程时执行以下命令。已有工程可直接进入仓库根目录。
 
 ```sh
-git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
+git -c core.autocrlf=false clone --branch interactive/angry-cat-desk-companion https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
 cd AC7922AF-6.2-DevKit
 ```
 

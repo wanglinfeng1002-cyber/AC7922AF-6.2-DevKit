@@ -86,7 +86,8 @@ static void key_popups(void)
     for(int i=0;i<nFlights;i++){
         const KeyFlight *f=flights+i;
         int t=(now-f->start)*256/POPUP_FLIGHT;
-        int x=CW/2-f->slot*POPUP_PITCH+f->dx*t/256;
+        int travel=t*(512-t)/256;
+        int x=CW/2-f->slot*POPUP_PITCH+f->dx*travel/256;
         int y=popup_y(f->slot,POPUP_HOLD)-f->rise*t*(416-t)/40960;
         int scale=(100-8*f->slot)*(256-t/2)/256;
         if(t>36&&t<160){
@@ -94,14 +95,14 @@ static void key_popups(void)
             stroke(x-dx,y+24,x-2*dx,y+34,1,HONEY);
             stroke(x-dx+8,y+23,x-2*dx+8,y+31,1,SUN);
         }
-        popup_key(BADGE_BASE+f->key,x,y,scale,256-t,0);
+        popup_key(BADGE_BASE+f->key,x,y,scale,(256-t)*(256-t)/256,0);
     }
     if(!nRecent)return;
     int age=now-popup_at;
     // 最新键从下方弹入中线，之前的键帽向左滑动一格。
     int u=age<110?110-age:0;
-    int shift=POPUP_PITCH*u*u/(110*110);
-    int x=CW/2,y=popup_y(0,age)+u*30/110;
+    int shift=24*u*u/(110*110);
+    int x=CW/2+(nRecent>1?u*7/110:0),y=popup_y(0,age)+u*30/110;
     int scale=age<110?60+age/2:age<230?115-(age-110)/8:100;
     if(age<230){
         if(stage>=2)impact(x,y,46+stage*4+age/25,(230-age)*190/230);
@@ -116,13 +117,34 @@ static void key_popups(void)
                   popup_y(slot,age),100-8*slot+shift*8/POPUP_PITCH,256,0);
     }
     popup_key(BADGE_BASE+recent[nRecent-1],x,y,scale,
-              nRecent>1 && age<60?age*256/60:256,1);
+              256,1);
 }
 
 /* 只在表情变化时解开一张索引图。多留四周余量，落爪时移动整个头部，
  * 保持时钟和键盘静止。表情外沿用原画相邻的纸面纹理。 */
-enum { FACE_STRIDE=672, FACE_ROWS=BOARD_Y+32 };
-static uint16_t face_layer[FACE_ROWS][FACE_STRIDE];
+enum { FACE_STRIDE=672, FACE_ROWS=BOARD_Y+32, FG_MAX_SPANS=12, TAIL_MAX_W=160 };
+static uint16_t bg_layer[BOARD_Y][FACE_STRIDE];
+static ArmSpan bg_span[BOARD_Y];
+static uint16_t fg_layer[FACE_ROWS][FACE_STRIDE];
+static uint8_t fg_mask[FACE_ROWS][(FACE_STRIDE+7)/8];
+static ArmSpan fg_spans[FACE_ROWS][FG_MAX_SPANS];
+static uint8_t fg_count[FACE_ROWS];
+static uint16_t tail_pixels[BOARD_Y][TAIL_MAX_W];
+static ArmSpan tail_span[BOARD_Y];
+static ArmSpan face_bounds[FACE_ROWS];
+static int face_origin;
+static ArmSpan chest_edge[FACE_ROWS];
+
+static inline void fg_put(int y,int x,uint16_t c)
+{
+    if((unsigned)y>=FACE_ROWS || (unsigned)x>=FACE_STRIDE)return;
+    fg_layer[y][x]=c;
+    fg_mask[y][x>>3]|=(uint8_t)(1u<<(x&7));
+}
+static inline int fg_has(int y,int x)
+{
+    return (fg_mask[y][x>>3]>>(x&7))&1;
+}
 static void paint_head(int dx,int dy)
 {
     if(dx<-12)dx=-12; else if(dx>12)dx=12;
@@ -134,60 +156,186 @@ static void paint_head(int dx,int dy)
     int id=role*4+stage-1;
     int w=faces[role][stage-1].w,h=faces[role][stage-1].h;
     int width=widths[role],left=centers[role]-width/2;
+    int x_origin=left-12,length=width+24;
+    arm_dx=dx;arm_dy=dy;face_origin=x_origin+dx;
     if(cached!=id){
         const unsigned char *map=cat_data+faces[role][stage-1].offset;
         uint16_t colors[256];
         memcpy(colors,map,sizeof(colors));map+=sizeof(colors);
-        for(int y=0;y<FACE_ROWS;y++){
-            // 在采样条两端反向取样，避免硬边。
-            int sy=y<16?16-y:y-16;
-            if(sy>=BOARD_Y)sy=BOARD_Y-1;
-            // 纸面按 48 像素周期平铺，只有轮廓过渡带需要混色。
-            uint16_t *line=face_layer[y];
-            int length=width+24,origin=left-12;
+        memset(fg_mask,0,sizeof(fg_mask));
+        /* 区间包含两端，{0,0} 会把一个黑像素写到屏幕左侧。 */
+        for(int y=0;y<BOARD_Y;y++)tail_span[y]=(ArmSpan){0,-1};
+        for(int y=0;y<FACE_ROWS;y++)face_bounds[y]=(ArmSpan){CW,0};
+
+        /* 1. 构造静止擦除层 bg_layer（仅覆盖原静止角色位置，外围真实背景 100% 保持静止不动）。 */
+        int l=role==CAPYBARA?517:role==SHIBA?520:role==RABBIT?422:role==CAT?526:506;
+        int r=role==CAPYBARA?923:role==SHIBA?903:role==RABBIT?1045:role==CAT?1000:950;
+        for(int y=0;y<BOARD_Y;y++){
+            uint16_t paper[48];
             for(int x=0;x<48;x++){
-                int k=(x+sy/6)%48;
-                line[x]=base[sy*CW+392+(k<24?k:47-k)];
+                int k=(x+y/6)%48;
+                paper[x]=base[y*CW+392+(k<24?k:47-k)];
             }
-            for(int x=48;x<length;x*=2)
-                memcpy(line+x,line,2*(length-x<x?length-x:x));
-            int l=role==CAPYBARA?517:role==SHIBA?520:role==RABBIT?422:role==CAT?526:506;
-            int r=role==CAPYBARA?923:role==SHIBA?903:role==RABBIT?1045:role==CAT?1000:950;
-            int bottom=role==RABBIT && sy>238?(sy-238)/2:0;
-            for(int x=0;x<length;x++){
-                int px=origin+x;
-                if(px>=l && (!bottom||px>=565) && px<=r && (!bottom||px<=900) &&
-                   !(role==SHIBA && px==903)){
-                    x=(bottom?900:role==SHIBA?902:r)-origin;
-                    continue;
+            uint16_t *line=bg_layer[y];
+            int bottom=role==RABBIT && y>238?(y-238)/2:0;
+            int lo=width,hi=-1;
+            /* 柴犬右侧独立抠出纯毛绒尾巴前景（避开 y<126 右上动效短线与纸飞机虚线，左根延至 x=890 藏入围巾后）。 */
+            int tlo=CW,thi=-1;
+            if(role==SHIBA && y>=110 && y<=278){
+                int xmax=y<126?1004:1038;
+                int gap=0;
+                for(int px=890;px<=xmax;px++){
+                    uint16_t p=base[y*CW+px];
+                    int r5=(p>>11)&31,b5=p&31;
+                    if(r5>=b5+3 && r5>6){
+                        if(tlo==CW)tlo=px;
+                        thi=px;
+                        gap=0;
+                    }else if(tlo!=CW && ++gap>20 && px>980)break;
                 }
-                int edge=px<l?l-px:px>r?px-r:0;
-                if(px<565 || px>900)edge+=bottom;
-                uint16_t bg=base[sy*CW+px];
-                line[x]=edge>=16 || (role==SHIBA && px>=903)?bg:blend(line[x],bg,edge*16);
+                if(thi-tlo>=5){
+                    if(tlo>890)tlo--;
+                    if(thi<xmax)thi++;
+                    int tw=thi-tlo+1;
+                    if(tw>TAIL_MAX_W){tw=TAIL_MAX_W;thi=tlo+tw-1;}
+                    tail_span[y]=(ArmSpan){tlo,thi};
+                    memcpy(tail_pixels[y],base+y*CW+tlo,tw*2);
+                }else tlo=CW,thi=-1;
+            }
+            for(int x=0;x<width;x++){
+                int px=left+x;
+                uint16_t bg=base[y*CW+px];
+                uint16_t fill=paper[(x+12)%48];
+                int in_tail=(thi>=tlo && px>=tlo-2 && px<=thi+2);
+                int in_body=(px>=l-16 && px<=r+16 && !(role==SHIBA && px>=903));
+                uint16_t out=bg;
+                if(in_tail){
+                    /* 尾巴原位背后用柔和天空色填平，边缘 2px 过渡。 */
+                    int te=px<tlo?tlo-px:px>thi?px-thi:0;
+                    out=te?blend(fill,bg,te*96):fill;
+                }else if(in_body){
+                    int edge=px<l?l-px:px>r?px-r:0;
+                    if(px<565 || px>900)edge+=bottom;
+                    out=edge>=16?bg:edge<=0?fill:blend(fill,bg,edge*16);
+                }
+                line[x]=out;
+                if(out!=bg || in_body || in_tail){
+                    if(x<lo)lo=x;
+                    if(x>hi)hi=x;
+                }
+            }
+            bg_span[y]=hi>=lo?(ArmSpan){lo,hi}:(ArmSpan){0,-1};
+        }
+
+        /* 2. 构造纯前景人物层 fg_layer（仅包含肩胸补全 + 透明抠像怒气头 + 熊猫领带，零背景像素）。 */
+        for(int y=16+231;y<FACE_ROWS;y++){
+            static const struct { int center,radius,bib; uint16_t fur,belly,edge; } body[]={
+                {755,154,95,RGB(0x211b17),RGB(0x261f1a),RGB(0x160f0b)},
+                {728,159,96,RGB(0xeb9439),RGB(0xffcb88),RGB(0x552d14)},
+                {745,179,119,RGB(0x402e25),RGB(0xffeedb),RGB(0x21160f)},
+                {727,152,101,RGB(0xff9631),RGB(0xffebc7),RGB(0x60260c)},
+                {741,146,99,RGB(0x5e1296),RGB(0x842aba),RGB(0x290448)}
+            };
+            int rise=BOARD_Y+32-y;
+            int half=body[role].radius-rise*rise/72;
+            chest_edge[y]=face_bounds[y]=(ArmSpan){body[role].center-half,body[role].center+half};
+            int bib=body[role].bib-rise*rise/134;
+            for(int bx=-half;bx<=half;bx++){
+                int px=body[role].center+bx;
+                int dist=abs(bx);
+                uint16_t c=dist>half-4?body[role].edge:
+                           dist>bib?body[role].fur:body[role].belly;
+                if(dist<=half-4){
+                    uint16_t texture=base[(282+y%14)*CW+px];
+                    c=blend(c,texture,14);
+                    if(dist>half-12)c=blend(c,body[role].edge,40);
+                }
+                fg_put(y,px-x_origin,c);
             }
         }
         int start=16+(role==CAPYBARA?53:5);
+        int head_off=12+heads[role]-left-w/2;
         for(int y=0;y<h && y+start<FACE_ROWS;y++){
-            uint16_t *d=face_layer[y+start]+12+heads[role]-left-w/2;
+            int sy=y+start;
+            ArmSpan *span=face_bounds+sy;
             for(int x=0;x<w;x++){
                 int c=*map++;
-                if(c)d[x]=colors[c];
+                if(!c)continue;
+                fg_put(sy,head_off+x,colors[c]);
+                int px=heads[role]-w/2+x;
+                if(px<span->lo)span->lo=px;
+                if(px>span->hi)span->hi=px;
             }
+        }
+        /* 熊猫的领带在源图下边缘被裁断，仅延续不透明领带前景像素到键盘后面。 */
+        if(role==PANDA){
+            int bottom=start+h-(stage==4?16:8);
+            int col=12+heads[role]-left-68;
+            for(int j=bottom+1;j<FACE_ROWS;j++){
+                ArmSpan *span=face_bounds+j;
+                for(int x=0;x<136;x++){
+                    int cx=col+x;
+                    if(!fg_has(bottom,cx))continue;
+                    fg_put(j,cx,fg_layer[bottom][cx]);
+                    int px=x_origin+cx;
+                    if(px<span->lo)span->lo=px;
+                    if(px>span->hi)span->hi=px;
+                }
+            }
+        }
+        /* 预编译每行连续不透明段，渲染抖动帧时直接块 memcpy。 */
+        for(int y=0;y<FACE_ROWS;y++){
+            int cnt=0,x=0;
+            while(x<length){
+                while(x<length && !fg_has(y,x))x++;
+                if(x>=length)break;
+                int s0=x;
+                while(x<length && fg_has(y,x))x++;
+                if(cnt<FG_MAX_SPANS)fg_spans[y][cnt++]=(ArmSpan){s0,x-1};
+                else{cnt=255;break;}
+            }
+            fg_count[y]=(uint8_t)cnt;
         }
         cached=id;
     }
+
+    /* 3. 每帧合成：先贴静止擦除底图 -> 再画柴犬独立纯尾巴摆动 -> 最后按 (dx,dy) 贴纯前景人物。 */
     int wag=role==SHIBA?(int)((stage+1)*2*sinf((now%600000)*.001f*(5+stage*2))):0;
     for(int y=0;y<BOARD_Y;y++){
-        const uint16_t *row=face_layer[16+y-dy]+12;
-        if(role==SHIBA && y>75 && y<284){
+        /* (a) 静止擦除底图（不随 dx/dy 偏移） */
+        ArmSpan bs=bg_span[y];
+        if(bs.hi>=bs.lo)
+            memcpy(dst+y*CW+left+bs.lo,bg_layer[y]+bs.lo,(bs.hi-bs.lo+1)*2);
+        /* (b) 柴犬纯尾巴独立摆动（不带任何蓝天白云） */
+        if(role==SHIBA && tail_span[y].hi>=tail_span[y].lo){
             int shift=wag*(284-y)/209;
-            int join=948-left;
-            memcpy(dst+y*CW+left,row-dx,join*2);
-            for(int j=0;j<36;j++)
-                dst[y*CW+948+j]=row[join+j-dx-(shift-dx)*j/36];
-            memcpy(dst+y*CW+984,row+join+36-shift,(width-join-36)*2);
-        }else memcpy(dst+y*CW+left,row-dx,width*2);
+            int tx0=tail_span[y].lo+shift;
+            int tw=tail_span[y].hi-tail_span[y].lo+1;
+            int src=0;
+            if(tx0<0){src=-tx0;tw-=src;tx0=0;}
+            if(tx0+tw>CW)tw=CW-tx0;
+            if(tw>0)memcpy(dst+y*CW+tx0,tail_pixels[y]+src,tw*2);
+        }
+        /* (c) 纯前景人物按 (dx,dy) 独立抖动叠加 */
+        int sy=16+y-dy;
+        uint8_t cnt=fg_count[sy];
+        if(cnt!=255){
+            for(int k=0;k<cnt;k++){
+                ArmSpan sp=fg_spans[sy][k];
+                int dx0=x_origin+sp.lo+dx;
+                int len=sp.hi-sp.lo+1;
+                int src=sp.lo;
+                if(dx0<0){src-=dx0;len+=dx0;dx0=0;}
+                if(dx0+len>CW)len=CW-dx0;
+                if(len>0)memcpy(dst+y*CW+dx0,fg_layer[sy]+src,len*2);
+            }
+        }else{
+            for(int x=0;x<length;x++){
+                if(!fg_has(sy,x))continue;
+                int px=x_origin+x+dx;
+                if((unsigned)px<CW)dst[y*CW+px]=fg_layer[sy][x];
+            }
+        }
     }
 }
 static void steam_puff(int x,int y,int r)
@@ -200,7 +348,7 @@ static void steam_puff(int x,int y,int r)
         box(x,y-a/2,2*a,2*a,a,c,256);
     }
 }
-static void angry_character(void)
+static void angry_character(int nod)
 {
     float t=(now%600000)*.001f;
     uint32_t age=now-last_key;
@@ -211,7 +359,10 @@ static void angry_character(void)
         dx+=(int)(4*cosf(t*27));
         dy-=(int)(6*sinf((now-burst_at)*.00349f));
     }
+    /* 点头与抖动共用前景位移，表情配饰、肩胸遮挡和脸使用同一坐标。 */
+    dy+=nod;
     paint_head(dx,dy);
+    dy=arm_dy;
     if(role==CAPYBARA){
         // 独立的橘子沿抛物线跳起，落回毛巾上。
         int x=750+dx+(int)(energy*9*sinf(t*9)),y=34+dy;

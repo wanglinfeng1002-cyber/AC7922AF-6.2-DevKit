@@ -22,6 +22,7 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/board_data.c"
     COMMAND "${Python3_EXECUTABLE}" -c "from pathlib import Path; import build; build.cat_asset(Path(r'${CMAKE_CURRENT_BINARY_DIR}/board_data.c'))"
     DEPENDS ../../build.py ../../firmware/codex_pet/assets/angry_cat/desk.bin
+            ../../firmware/codex_pet/assets/angry_cat/sound.bin
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../.." VERBATIM)
 add_executable(board_test board_test.c "${CMAKE_CURRENT_BINARY_DIR}/board_data.c")
 target_link_libraries(board_test PRIVATE lv)

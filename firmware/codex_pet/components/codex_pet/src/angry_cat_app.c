@@ -41,27 +41,25 @@ static size_t s_rx_len;
 static bool s_rx_discard;
 
 /* 只保存选择，不把键鼠数据写入 VM。合并连续操作，校验失败沿用默认值。 */
-static uint8_t saved_choice,pending_choice;
+static uint16_t saved_choice,pending_choice;
 static uint32_t changed_at,save_retry_ms=1000;
 static void load_choice(void)
 {
     uint8_t data[4];
-    if(syscfg_read(CFG_ANGRY_CAT_DESK,data,sizeof(data))==sizeof(data) &&
-       data[0]==0xca && data[1]==1 && (data[2]^data[3])==255 &&
-       data[2]/16<ROLE_COUNT && data[2]%16<THEME_COUNT){
-        saved_choice=pending_choice=data[2];
-        select_role(data[2]/16);
-        select_theme(data[2]%16);
-    }
-    printf("[AngryCat] restored role=%u theme=%u\n",role,theme);
+    if(syscfg_read(CFG_ANGRY_CAT_DESK,data,sizeof(data))==sizeof(data))sound_restore(data);
+    saved_choice=pending_choice=sound_choice(role);
+    printf("[AngryCat] restored role=%u theme=%u pack=%u volume=%u mute=%u\n",
+           role,theme,sfx_pack,sfx_volume,sfx_muted);
 }
 static void save_choice(void)
 {
     unsigned target_role=selected_role();
-    uint8_t choice=target_role*16+theme;
+    if(sound_ui.action==AUDIO_VOLUME)return;
+    uint16_t choice=sound_choice(target_role);
     if(choice!=pending_choice){pending_choice=choice;changed_at=now;save_retry_ms=1000;}
     if(choice==saved_choice || now-changed_at<save_retry_ms)return;
-    uint8_t data[]={0xca,1,choice,choice^255};
+    uint8_t data[]={0xcb,choice&255,choice>>8,0};
+    data[3]=data[0]^data[1]^data[2];
     int result=syscfg_write(CFG_ANGRY_CAT_DESK,data,sizeof(data));
     if(result==sizeof(data)){
         saved_choice=choice;
@@ -117,6 +115,27 @@ static void handle_usb_command(const char *s)
         snapshot_at=now;
         cdc_write_data(cat_usb_id,snapshot+v[0]*CW*2,lines*CW*2);
         return;
+    }
+    if(!strcmp(s,"CAT TONE?") || (!strncmp(s,"CAT TONE ",9) && numbers(s+9,v,3) &&
+       v[0]<PACKS && v[1]>0 && v[1]<=100 && v[2]<=1)){
+        if(s[8]==' '){
+            sound_set(v[0],v[1],v[2]);
+            sfx_key(SFX_KEY,30);
+        }
+        char reply[48];
+        snprintf(reply,sizeof(reply),"CAT OK %u %u %u\n",sfx_pack,sfx_volume,sfx_muted);
+        cdc_reply(reply);return;
+    }
+    if(!strcmp(s,"CAT SOUND?")||(!strncmp(s,"CAT SOUND ",10)&&numbers(s+10,v,1)&&v[0]<=100)){
+        if(!sfx_ready){cdc_reply("ERR sound\n");return;}
+        char reply[124];
+        if(s[9]==' ')sound_set(sfx_pack,v[0],!v[0]);
+        os_mutex_pend(&sfx_lock,0);
+        snprintf(reply,sizeof(reply),"CAT OK %d %u %u %u %u %u %u %u %u\n",
+                 sfx_level,sfx_count[0],sfx_count[1],sfx_count[2],sfx_count[3],sfx_count[4],sfx_count[5],
+                 sfx_bytes,sfx_errors);
+        os_mutex_post(&sfx_lock);
+        cdc_reply(reply);return;
     }
     if(!strcmp(s,"CAT RAGE?")){
         char reply[48];
@@ -208,6 +227,10 @@ static void touch(lv_event_t *event)
     lv_indev_get_point(dev,&pt);
     now=lv_tick_get();
     lv_event_code_t code=lv_event_get_code(event);
+    if(code==LV_EVENT_PRESSED && sound_down(pt.x,pt.y))return;
+    if(code==LV_EVENT_PRESSING && sound_move(pt.x,pt.y))return;
+    if((code==LV_EVENT_PRESS_LOST || code==LV_EVENT_RELEASED) &&
+       sound_up(pt.x,pt.y,code==LV_EVENT_PRESS_LOST))return;
     if(code==LV_EVENT_PRESSED){gesture_down(pt.x,pt.y);return;}
     if(code==LV_EVENT_PRESSING){gesture_move(pt.x,pt.y);return;}
     if(code==LV_EVENT_PRESS_LOST){gesture_up(1);return;}
@@ -277,7 +300,7 @@ static void refresh(lv_timer_t *timer)
 }
 void angry_cat_bsp_ui_create(lv_display_t *disp)
 {
-    printf("[AngryCat] desk-v9 trio DMA %s %s RGB565 1280x452 board=%d,%d %dx%d\n",__DATE__,__TIME__,BOARD_X,BOARD_Y,BOARD_W,BOARD_H);
+    printf("[AngryCat] desk-v17 tail DMA %s %s RGB565 1280x452 board=%d,%d %dx%d\n",__DATE__,__TIME__,BOARD_X,BOARD_Y,BOARD_W,BOARD_H);
     panel_display=disp;
     lv_obj_t *scr=lv_display_get_screen_active(disp);
     lv_obj_remove_style_all(scr);
@@ -296,6 +319,7 @@ void angry_cat_bsp_ui_create(lv_display_t *disp)
     now=lv_tick_get();
     DcuFlushinvRegion((u32 *)base,3*BYTES);
     init_scene();
+    sfx_start();
     load_choice();
     screen_image=lv_image_create(scr);
     lv_obj_add_flag(screen_image,LV_OBJ_FLAG_CLICKABLE);

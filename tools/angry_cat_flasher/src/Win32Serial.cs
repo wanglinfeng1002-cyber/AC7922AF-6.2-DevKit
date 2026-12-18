@@ -7,8 +7,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AngryCatHost;
 
-internal sealed record SerialPortChoice(string PortName, string Label, bool IsCoverDesk);
-
 internal sealed class Win32Serial : IDisposable
 {
     private const uint GenericRead = 0x80000000;
@@ -132,50 +130,31 @@ internal sealed class Win32Serial : IDisposable
         }
     }
 
-    public static List<SerialPortChoice> ListPorts()
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Locate_DevNodeW(out uint node, string instance, uint flags);
+    [DllImport("cfgmgr32.dll")]
+    private static extern int CM_Get_Parent(out uint parent, uint child, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Get_Device_IDW(uint node, StringBuilder id, int length, uint flags);
+
+    // 只认当前枚举的串口及其真实复合设备父节点，避免旧的 COM 号被其他设备复用。
+    public static string? FindPort(string serial)
     {
-        var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        using (RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM"))
+        const string usb = @"USB\VID_303A&PID_4001";
+        using var group = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + usb + "&MI_02");
+        if (group == null) return null;
+        foreach (string instance in group.GetSubKeyNames())
         {
-            if (key != null)
-            {
-                foreach (string name in key.GetValueNames())
-                {
-                    if (key.GetValue(name) is string port && port.StartsWith("COM", StringComparison.OrdinalIgnoreCase))
-                        active.Add(port);
-                }
-            }
+            var id = new StringBuilder(512);
+            if (CM_Locate_DevNodeW(out uint node, usb + @"&MI_02\" + instance, 0) != 0 ||
+                CM_Get_Parent(out uint parent, node, 0) != 0 ||
+                CM_Get_Device_IDW(parent, id, id.Capacity, 0) != 0 ||
+                !string.Equals(id.ToString(), usb + @"\" + serial, StringComparison.OrdinalIgnoreCase)) continue;
+            using var parms = group.OpenSubKey(instance + @"\Device Parameters");
+            if (parms?.GetValue("PortName") is string com && com.StartsWith("COM") &&
+                int.TryParse(com.AsSpan(3), out int n) && n > 0) return com;
         }
-
-        var coverDeskPorts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        using (RegistryKey? usbRoot = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB"))
-        {
-            if (usbRoot != null)
-            {
-                foreach (string sub in usbRoot.GetSubKeyNames())
-                {
-                    if (!sub.StartsWith("VID_303A&PID_4001", StringComparison.OrdinalIgnoreCase)) continue;
-                    using RegistryKey? devGroup = usbRoot.OpenSubKey(sub);
-                    if (devGroup == null) continue;
-                    foreach (string inst in devGroup.GetSubKeyNames())
-                    {
-                        using RegistryKey? parms = devGroup.OpenSubKey($@"{inst}\Device Parameters");
-                        if (parms?.GetValue("PortName") is string com && active.Contains(com))
-                            coverDeskPorts.Add(com);
-                    }
-                }
-            }
-        }
-
-        var list = new List<SerialPortChoice>();
-        foreach (string com in active.OrderBy(p => int.TryParse(p[3..], out int n) ? n : 9999))
-        {
-            bool isDesk = coverDeskPorts.Contains(com);
-            string label = isDesk ? $"{com}  (AC7922AF USB)" : com;
-            list.Add(new SerialPortChoice(com, label, isDesk));
-        }
-
-        return list.OrderByDescending(p => p.IsCoverDesk).ToList();
+        return null;
     }
 
     public void WriteLine(string line)

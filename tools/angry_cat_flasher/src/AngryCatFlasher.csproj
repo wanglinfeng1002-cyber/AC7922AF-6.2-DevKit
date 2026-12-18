@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName Condition="'$(AssemblyName)' == ''">AngryCatFlasher</AssemblyName>
+    <RootNamespace>AngryCatFlasher</RootNamespace>
+    <Version Condition="'$(Version)' == ''">2.2.0</Version>
+    <FileVersion>$(Version).0</FileVersion>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <Product Condition="'$(Product)' == ''">Cover Desk 黑猫工位离线自动烧录工具</Product>
+    <Company>Luming Works</Company>
+    <ApplicationIcon>..\assets\Brand.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="SerialLease.ps1" LogicalName="SerialLease.ps1" />
+    <EmbeddedResource Include="$(PayloadManifest)" LogicalName="manifest.json" />
+    <Resource Include="..\assets\Cover.png" Link="Assets/Cover.png" />
+    <Resource Include="..\assets\PaperTile.png" Link="Assets/PaperTile.png" />
+    <Resource Include="$(ApplicationIcon)" Link="Assets/Brand.ico" />
+  </ItemGroup>
+</Project>

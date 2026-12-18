@@ -4,3 +4,7 @@
 *.pyc
 .DS_Store
 Thumbs.db
+/tools/*_flasher/src/bin/
+/tools/*_flasher/src/obj/
+/tools/*_flasher/tests/bin/
+/tools/*_flasher/tests/obj/

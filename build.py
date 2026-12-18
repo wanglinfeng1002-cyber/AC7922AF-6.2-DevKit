@@ -199,11 +199,14 @@ def check_product_partitions(ini: Path, target: str):
 
 
 def cat_asset(generated: Path):
-    data = (ROOT / "firmware/codex_pet/assets/angry_cat/desk.bin").read_bytes()
+    assets = ROOT / "firmware/codex_pet/assets/angry_cat"
     table = [f"\\x{i:02x}" for i in range(256)]
-    payload = ('const unsigned char cat_data[] __attribute__((aligned(32))) =\n' +
-               ''.join('"' + ''.join(map(table.__getitem__, data[i:i+128])) + '"\n'
-                       for i in range(0, len(data), 128)) + ';\n').encode()
+    payload = bytearray()
+    for name, filename in [('cat_data', 'desk.bin'), ('cat_sound', 'sound.bin')]:
+        data = (assets / filename).read_bytes()
+        payload.extend((f'const unsigned char {name}[] __attribute__((aligned(32))) =\n' +
+                        ''.join('"' + ''.join(map(table.__getitem__, data[i:i+128])) + '"\n'
+                                for i in range(0, len(data), 128)) + ';\n').encode())
     if not generated.exists() or generated.read_bytes() != payload:
         generated.write_bytes(payload)
 

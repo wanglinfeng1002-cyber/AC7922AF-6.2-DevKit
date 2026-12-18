@@ -9,6 +9,7 @@ typedef struct { int scan,x,y,w,h,off; } CatKey;
 typedef struct { int advance,x,y,w,h,off; } CatGlyph;
 typedef struct { int layout,selector,keyboard,pressed; } CatSkin;
 #include "generated/desk.h"
+#include "angry_cat_audio.h"
 enum { KEY_COUNT=sizeof(layouts[0])/sizeof(layouts[0][0]) };
 static const CatKey *keys=layouts[0];
 _Static_assert(KEY_COUNT==87,"TKL only");
@@ -18,7 +19,7 @@ enum { CW=1280, CH=452, BYTES=CW*CH*2, DAY_BASE=84, BUTTON_BASE=91, BADGE_BASE=9
 #define FUR RGB(0x271f1c)
 #define SUN RGB(0xffde24)
 #define PAPER RGB(0xfff5e1)
-typedef struct { int down; uint32_t hit,release; } KeyState;
+typedef struct { int down; uint32_t hit,release,order; } KeyState;
 typedef struct { int x,y; } Position;
 enum { CAT, CAPYBARA, PANDA, SHIBA, RABBIT, ROLE_COUNT };
 _Static_assert(ROLE_COUNT==sizeof(role_offsets)/sizeof(role_offsets[0]),"role assets");
@@ -55,15 +56,16 @@ static void advance_popups(void)
     if(!nRecent || elapsed<POPUP_HOLD)return;
     // 以最后一次敲击计时。即使跳帧或在飞出途中重新输入，也不会把旧键带回队列。
     if(elapsed<POPUP_HOLD+POPUP_FLIGHT){
+        if(nRecent==POPUP_COUNT)sfx_play(SFX_FLY,EXTRA+1);
         for(int i=0;i<nRecent;i++){
             int spread=2*i-(nRecent-1);
-            launch_key(recent[i],nRecent-1-i,spread*32-14,154-22*abs(spread),popup_at+POPUP_HOLD);
+            launch_key(recent[i],nRecent-1-i,spread*15-56,140-26*abs(spread)-8*spread,popup_at+POPUP_HOLD);
         }
     }
     nRecent=0;
 }
 static float energy; /* 单次敲击的冲量，与连续打字积累的怒气分开。 */
-enum { RAGE_HOLD=2500, RAGE_STEP=130, RAGE_LIMIT=100 };
+enum { RAGE_HOLD=1250, RAGE_STEP=65, RAGE_LIMIT=100 };
 static unsigned rage,stage;
 static uint32_t last_key,decay_tick,burst_at;
 static int bursting;
@@ -82,6 +84,7 @@ static void gain_rage(void)
     uint32_t gap=now-last_key;
     unsigned gain=!rage?1:gap<=120?3:gap<=240?2:1;
     if(rage<RAGE_LIMIT && rage+gain>=RAGE_LIMIT){
+        sfx_burst(role,now);
         burst_at=now;
         bursting=1;
     }
@@ -96,7 +99,7 @@ static void reset_rage(void)
     energy=0;
 }
 _Static_assert(BOARD_Y+BOARD_H==CH && BOARD_X+BOARD_W<=CW,"keyboard bounds");
-enum { LEFT_REST=551, RIGHT_REST=1015, REST_Y=BOARD_Y-7 };
+enum { LEFT_REST=592, RIGHT_REST=916, REST_Y=BOARD_Y-7 };
 static Position paws[2]={{LEFT_REST,REST_Y},{RIGHT_REST,REST_Y}},mouse={401,362};
 static uint16_t *base,*dst;
 extern const unsigned char cat_data[];
@@ -108,7 +111,7 @@ static void release_all(void)
     mask=nRecent=nFlights=0;
     moved=now-1000;
     for(int i=0;i<3;i++) clickAt[i]=moved;
-    for(int i=0;i<KEY_COUNT;i++) held[i]=(KeyState){0,moved,moved};
+    for(int i=0;i<KEY_COUNT;i++) held[i]=(KeyState){0,moved,moved,0};
 }
 static void blit(uint16_t *p,int x,int y,int w,int h,int off)
 {
@@ -159,6 +162,7 @@ static int key_event(int scan,int down)
     keyCount++;
     last_action=now;
     held[i].hit=now;
+    held[i].order=keyCount;
     energy+=0.28f;
     if(energy>1)energy=1;
     advance_popups();
@@ -169,11 +173,13 @@ static int key_event(int scan,int down)
     }
     recent[nRecent++]=i;
     popup_at=now;
+    sfx_key(SFX_KEY+nRecent-1,scan);
     return 1;
 }
 static void mouse_event(int x,int y,int bits)
 {
     for(int i=0;i<3;i++)if((bits&~mask)&(1<<i)){clickCount++;clickAt[i]=now;}
+    if(bits&~mask)sfx_play(SFX_CLICK,EXTRA);
     if(bits!=mask||x!=mouseX||y!=mouseY)last_action=now;
     mask=bits;mouseX=x;mouseY=y;moved=now;
 }
@@ -288,7 +294,7 @@ static void stroke(int x,int y,int X,int Y,int r,uint16_t color)
     enum { STROKE_R_MAX=21, STROKE_DY_MAX=48, STROKE_SPAN=STROKE_DY_MAX+2*STROKE_R_MAX+1 };
     int dx=X-x,dy=Y-y,n=(abs(dx)+abs(dy))/(1+r/4)+1;
     int lo=y<Y?y:Y,hi=y>Y?y:Y;
-    if(r>=15 && r<=STROKE_R_MAX && hi-lo<=STROKE_DY_MAX && hi-lo+2*r<STROKE_SPAN){
+    if(r>=13 && r<=STROKE_R_MAX && hi-lo<=STROKE_DY_MAX && hi-lo+2*r<STROKE_SPAN){
         // 粗笔划的每个短线段逐行只填一次，避免十多个重叠圆重复写内存。
         int left[STROKE_SPAN],right[STROKE_SPAN],cut[STROKE_R_MAX+1];
         for(int j=0;j<=r;j++){
@@ -329,23 +335,33 @@ static void rays(int x,int y,uint32_t age)
         stroke(x+i*r,y+1,x+i*(r+11),y,1,SUN);
     }
 }
+/* 尾根固定。积分角速度，让连击、换表情和消气都沿原方向继续摆动。 */
+static void cat_tail(void)
+{
+    static uint32_t tick;
+    static float phase,drive;
+    uint32_t elapsed=now-tick;
+    tick=now;
+    if(elapsed>80)elapsed=80;
+    float goal=rage*.0075f+energy*.25f;
+    drive+=(goal-drive)*elapsed/(135.f+elapsed);
+    phase+=(3.0f+6.5f*drive)*elapsed*.001f;
+    if(phase>=6.2831853f)phase-=6.2831853f;
+
+    // 两段曲线在弯钩处共用竖向切线。尾尖稍后回摆，甩到尽头时轻轻内收。
+    float sway=sinf(phase),lag=sinf(phase-.45f-.28f*drive);
+    int x=1202+(int)((16+21*drive)*sway);
+    int y=144+(int)(15*cosf(phase)-9*drive);
+    int tip_x=x-60+(int)(23*(lag-sway));
+    int tip_y=y-36+(int)(10*drive*cosf(phase-.7f));
+    curve(956,331,1106,339,x,224,x,y,21,FUR);
+    curve(x,y,x,y-49,tip_x+26,tip_y-34,tip_x,tip_y,21,FUR);
+    for(int j=BOARD_Y;j<360;j++)memcpy(dst+j*CW+920,base+j*CW+920,(CW-920)*2);
+}
 static void decorations(void)
 {
     float t=(now%600000)*.001f;
-    int dx=32*sinf(t*(3.7f+stage))+energy*34*sinf(t*13);
-    int dy=27*cosf(t*3.7f)+15*energy;
-    curve(956,331,1205,350,1270,71+dy,1150+dx,119+dy,21,FUR);
-    for(int y=BOARD_Y;y<360;y++)memcpy(dst+y*CW+920,base+y*CW+920,(CW-920)*2);
-    if(stage>=3){
-        for(int j=0;j<5;j++){
-            int x=1150+dx+j*8;
-            stroke(x,119+dy,x-16,84+dy+(j%2)*14,5,FUR);
-        }
-    }
-    if(energy>.2f){
-        stroke(1152+dx,85+dy,1135+dx,72+dy,2,INK);
-        stroke(1174+dx,78+dy,1160+dx,58+dy,2,INK);
-    }
+    cat_tail();
     int shift=sinf(t*2.8f)*10;
     curve(111,319,78+shift,303,148+shift,297,122+shift,279,2,RGB(0xfffdf3));
     if(!stage&&now%4090>=3920)for(int i=0;i<2;i++){
@@ -449,11 +465,13 @@ static void draw_mouse(void)
     box(x-1,y,2,33,0,INK,256);
     panel(x-6,y+5,13,21,6,active(2)?SUN:RGB(0xc3aa95),256);
 }
+typedef struct {int16_t lo,hi;} ArmSpan;
+static int arm_dx,arm_dy,arm_mood;
 #include "angry_cat_effects.h"
 static void badges(void)
 {
     key_popups();
-    int y=212;
+    int y=200;
     for(int i=0;i<3;i++)if((mask&(1<<i))||now-clickAt[i]<400){
         panel(371,y-17,68,34,13,SUN,256);
         centered(BUTTON_BASE+i,405,y-1,256);
@@ -464,58 +482,22 @@ static int approach(int x,int target,int dt,int speed)
 {
     return target+(x-target)*speed/(speed+dt);
 }
-static void draw_arm(int i,int index,int useMouse,int dt)
+static int front_arm(const int aim[2],int mouse_active)
 {
-    static const struct { int left,right;uint16_t edge,arm,paw; } fur[]={
-        {631,873,FUR,FUR,FUR},
-        {621,866,RGB(0x5e321c),RGB(0xe99540),RGB(0xf2a44c)},
-        {625,866,RGB(0x2e201a),RGB(0x392822),RGB(0x392822)},
-        {625,836,RGB(0x552918),RGB(0xff8e26),RGB(0xffebce)},
-        {625,852,RGB(0x351549),RGB(0xfff0ec),RGB(0xfff0ec)}
-    };
-    int ax=i?fur[role].right:fur[role].left,dir=i?1:-1;
-    if(stage && role!=CAT)ax+=i?-21:30;
-    else if(!i)ax+=12;
-    int x=i?RIGHT_REST:LEFT_REST,y=REST_Y+3*sinf(now%600000*.004f+i),speed=65;
-    if(useMouse){
-        x=mouse.x+(active(0)?18:active(1)?-18:0);
-        y=mouse.y+6;speed=5;
-    }else if(index>=0){
-        const CatKey *k=keys+index;
-        x=k->x+k->w/2;y=k->y+k->h/2-16;speed=2;
-    }
-    x=paws[i].x=approach(paws[i].x,x,dt,speed);
-    y=paws[i].y=approach(paws[i].y,y,dt,speed);
-    int lift=stage*(int)(energy*5);
-    if(!useMouse&&index<0)y-=lift;
-    int elbow=x+dir*(65+lift);
-    if(elbow<420)elbow=420;
-    if(elbow>1215)elbow=1215;
-    int reaching_mouse=x<BOARD_X;
-    if(reaching_mouse)elbow=x+84;
-    else if(!useMouse && index<0)elbow=x-dir*9;
-    // 对侧长距离够键时让前臂经过下巴下方。
-    int bend=abs(x-ax)>235 && !reaching_mouse?284:(reaching_mouse?207:239)-lift;
-    int shoulder=abs(x-ax)>235 && !reaching_mouse?268:247-lift;
-    int upper=ax+dir*65;
-    if(!useMouse && index<0){
-        upper=ax+dir*36;
-        shoulder=244-lift;
-        bend=222-lift;
-    }
-    if(role!=CAT){
-        uint16_t edge=fur[role].edge;
-        curve(ax,275,upper,shoulder,elbow,bend,x,y-4,18,edge);
-        box(x-21,y-20,43,35,16,edge,256);
-        for(int f=-1;f<=1;f++)box(x+f*12-9,y-6,19,22,9,edge,256);
-    }
-    curve(ax,275,upper,shoulder,elbow,bend,x,y-4,15,fur[role].arm);
-    box(x-18,y-17,37,29,14,fur[role].paw,256);
-    for(int f=-1;f<=1;f++)box(x+f*12-7,y-4,15,18,7,fur[role].paw,256);
-    for(int f=-1;f<=1;f+=2)box(x+f*6,y+7,2,6,1,RGB(0x503d30),256);
-    if(index>=0)rays(x,y+9,now-held[index].hit);
+    if(mouse_active)return 1;
+    if(aim[0]<0)return 1;
+    if(aim[1]<0)return 0;
+    const CatKey *a=keys+aim[0],*b=keys+aim[1];
+    // 接触点靠下的一只手在前。同排保持顺序，避免交替敲击时闪动。
+    return b->y+b->h/2>=a->y+a->h/2;
+}
+#include "angry_cat_arms.h"
+static void draw_arm(int i,int index,int useMouse,int dt,int front)
+{
+    pet_arm(i,index,useMouse,dt,front);
 }
 #include "angry_cat_motion.h"
+#include "angry_cat_sound_panel.h"
 static void restore_background(void)
 {
 #if defined(CONFIG_ANGRY_CAT_APP) && CONFIG_ANGRY_CAT_APP
@@ -546,11 +528,13 @@ static void render_scene(uint16_t *target,int dt)
     cool_down();
     stage=rage>=80?4:rage/20;
     energy*=400.f/(400+dt);
+    if(slide.active)shoulder_lean=0;
     if(slide.active)prepare_slide();
     restore_background();
     stats();
     animate_face();
-    int last=-1,prev=-1;
+    // 画面左右独立选键，宽键按中心归属，隐藏键不占用爪子。
+    int aim[2]={-1,-1};
     for(int i=0;i<KEY_COUNT;i++){
         const CatKey *k=keys+i;
         if(!k->w)continue;
@@ -558,29 +542,29 @@ static void render_scene(uint16_t *target,int dt)
         if(held[i].down||age<135||now-held[i].release<55)
             blit(dst,k->x,k->y,k->w,k->h,skins[theme].pressed+k->off);
         if(!held[i].down&&age>=125)continue;
-        if(last<0||age<=now-held[last].hit){prev=last;last=i;}
-        else if(prev<0||age<now-held[prev].hit)prev=i;
+        int side=k->x+k->w/2 >= BOARD_X+BOARD_W/2;
+        int old=aim[side];
+        // 一个 USB 包内的按键可能同毫秒到达，按接收顺序取本侧最新键。
+        if(old<0 || keyCount-held[i].order < keyCount-held[old].order)aim[side]=i;
     }
     mouse.x=approach(mouse.x,364+mouseX*74/1000,dt,30);
     mouse.y=approach(mouse.y,346+mouseY*32/1000,dt,30);
-    int useMouse=mask||(now-moved<650&&(last<0||now-moved<=now-held[last].hit));
-    int aim[2]={-1,-1};
-    if(last>=0){
-        if(useMouse)aim[1]=last;
-        else if(prev>=0&&abs(keys[last].x-keys[prev].x)>40){
-            int right=keys[last].x>keys[prev].x;
-            aim[right]=last;aim[!right]=prev;
-        }else aim[keys[last].x+keys[last].w/2>BOARD_X+10*UNIT_W]=last;
-    }
+    // 鼠标独立响应移动和按下。左爪完成敲击后再回到仍在使用的鼠标。
+    int useMouse=aim[0]<0 && (mask || now-moved<650);
     if(slide.active){
         resting_arms(dt);
         composite_slide();
         draw_mouse();
     }else{
+        shoulder_lean=0;
+        arm_mask();
         draw_mouse();
-        draw_arm(0,aim[0],useMouse,dt);
-        draw_arm(1,aim[1],0,dt);
+        int front=front_arm(aim,useMouse);
+        int back=1-front;
+        draw_arm(back,aim[back],back==0&&useMouse,dt,0);
+        draw_arm(front,aim[front],front==0&&useMouse,dt,1);
     }
     badges();
+    sound_panel();
 }
 

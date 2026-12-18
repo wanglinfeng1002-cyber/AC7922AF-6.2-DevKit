@@ -121,16 +121,18 @@ static void composite_slide(void)
         }
     }
 }
-static void actor(void)
+static void actor(int nod)
 {
+    arm_dx=arm_dy=0;arm_mood=stage!=0;
     if(role==CAT)decorations();else if(!stage)role_effects();
-    if(stage)angry_character();
+    if(stage)angry_character(nod);
 }
 static void resting_arms(int dt)
 {
+    arm_mask();
     Position save[2]={paws[0],paws[1]};
-    paws[0]=(Position){LEFT_REST,BOARD_Y-17};paws[1]=(Position){RIGHT_REST,BOARD_Y-17};
-    draw_arm(0,-1,0,dt);draw_arm(1,-1,0,dt);
+    paws[0]=(Position){role_rest_x(role,0),BOARD_Y-17};paws[1]=(Position){role_rest_x(role,1),BOARD_Y-17};
+    draw_arm(0,-1,0,dt,0);draw_arm(1,-1,0,dt,1);
     paws[0]=save[0];paws[1]=save[1];
 }
 static void prepare_slide(void)
@@ -141,7 +143,7 @@ static void prepare_slide(void)
     role=slide.to;
     base=(uint16_t *)(cat_data+role_offsets[role]);
     memcpy(dst,base,CW*VIEW_H*2);
-    actor();
+    actor(0);
     resting_arms(0);
     capture_strip();
     base=saved;role=original;
@@ -154,7 +156,7 @@ static void animate_face(void)
     if(!face.valid || face.owner!=role || slide.active){
         face.valid=!slide.active;face.owner=role;face.shown=stage;
         face.changing=0;
-        actor();return;
+        actor(0);return;
     }
     unsigned goal=stage;
     if(face.changing && now-face.tick>=260){
@@ -163,21 +165,16 @@ static void animate_face(void)
     if(!face.changing && goal!=face.shown){
         face.changing=1;face.tick=now;face.goal=goal;
     }
-    if(!face.changing){actor();return;}
+    if(!face.changing){actor(0);return;}
     unsigned age=now-face.tick;
     if(age<100)face.goal=goal;
-    stage=age<100?face.shown:face.goal;
-    actor();
-    stage=goal;
+    /* 平静表情烘焙在底图中。进出平静时仅让独立前景完成点头，
+       其余级别仍在点头最低点切换，固定桌沿、底图与尾巴。 */
+    if(!face.shown || !face.goal)stage=face.shown?face.shown:face.goal;
+    else stage=age<100?face.shown:face.goal;
     float u=age<100?age*.01f:age<210?(age-100)/110.f:(age-210)*.02f;
     float t=u*u*(3-2*u);
     int dy=(int)(age<100?13*t:age<210?13-17*t:4*t-4);
-    if(!dy)return;
-    for(int row=0;row<VIEW_H;row++){
-        int y=dy>0?VIEW_H-1-row:row;
-        int sy=y-dy;
-        if(sy<0)sy=0;
-        if(sy>=VIEW_H)sy=VIEW_H-1;
-        memcpy(dst+y*CW+VIEW_X,dst+sy*CW+VIEW_X,650*2);
-    }
+    actor(dy);
+    stage=goal;
 }
