@@ -1,0 +1,8 @@
+/sdk/** -text
+/tools/pi32/** -text
+/firmware/sdk_v3.1.9.sha256 text eol=lf
+/firmware/codex_pet/aquarium/assets/*.rgb565 binary
+/firmware/codex_pet/aquarium/assets/aq_fish.bin binary
+/firmware/codex_pet/aquarium/assets/aq_species.bin binary
+/firmware/codex_pet/aquarium/assets/aq_benthic.bin binary
+/firmware/codex_pet/aquarium/assets/aq_shark.bin binary
