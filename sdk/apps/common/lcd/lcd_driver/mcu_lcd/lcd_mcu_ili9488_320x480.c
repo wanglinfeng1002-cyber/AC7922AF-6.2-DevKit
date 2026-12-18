@@ -97,7 +97,7 @@ static void ili9488_test(void)
     static u8 *buf = NULL;
     u32 color;
     u32 i;
-    buf = ui_malloc(__LCD_W * __LCD_H * 2);
+    buf = malloc(__LCD_W * __LCD_H * 2);
     if (buf == NULL) {
         printf("[ili9488] malloc buf error\n");
         return;

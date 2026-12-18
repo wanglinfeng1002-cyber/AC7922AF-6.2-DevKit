@@ -302,11 +302,7 @@ void aisp_resume(void)
     struct aec_s_attr aec_param = {0};
     aec_param.EnableBit = AEC_MODE_ADVANCE;
     req.enc.aec_attr = &aec_param;
-#ifndef CONFIG_AEC_USE_SMS_TDE
     req.enc.aec_enable = 1;
-#else
-    req.enc.aec_enable = 2;
-#endif
 
     extern void get_cfg_file_aec_config(struct aec_s_attr * aec_param);
     get_cfg_file_aec_config(&aec_param);

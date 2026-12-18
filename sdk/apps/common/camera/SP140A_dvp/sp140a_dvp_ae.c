@@ -1,7 +1,6 @@
 
 
 #include "sp140a_dvp_ae.h"
-#include "video_config.h"
 #include "sp140a_dvp.h"
 
 #include "asm/isp_alg.h"

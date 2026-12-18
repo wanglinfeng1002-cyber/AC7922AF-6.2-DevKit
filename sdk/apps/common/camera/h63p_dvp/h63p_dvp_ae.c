@@ -1,6 +1,5 @@
 
 #include "h63p_dvp_ae.h"
-#include "video_config.h"
 #include "h63p_dvp.h"
 
 #include "asm/isp_alg.h"

@@ -193,9 +193,9 @@ static int dsi_vdo_4lane_st7701s_init(struct lcd_board_cfg *bd_cfg)
     // lcd reset
     if (-1 != lcd_reset) {
         gpio_direction_output((u32)lcd_reset, 0);
-        msleep(100);
+        msleep(10);
         gpio_direction_output((u32)lcd_reset, 1);
-        msleep(100);
+        msleep(10);
     }
 
     return 0;

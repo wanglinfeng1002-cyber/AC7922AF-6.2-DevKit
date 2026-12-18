@@ -36,18 +36,7 @@
 #define ATT_PROPERTY_WRITE                    0x08
 #define ATT_PROPERTY_NOTIFY                   0x10
 #define ATT_PROPERTY_INDICATE                 0x20
-#define ATT_PROPERTY_AUTHENTICATED_SIGNED_WRITE 0x40
-#define ATT_PROPERTY_EXTENDED_PROPERTIES 0x80
 
-// MARK: Attribute Property Flag, BTstack extension
-// value is asked from client
-#define ATT_PROPERTY_DYNAMIC             0x100
-// 128 bit UUID used
-#define ATT_PROPERTY_UUID128             0x200
-// Authentication required
-#define ATT_PROPERTY_AUTHENTICATION_REQUIRED 0x400
-// Authorization from user required
-#define ATT_PROPERTY_AUTHORIZATION_REQUIRED  0x800
 
 typedef enum {
     ATT_OP_AUTO_READ_CCC = 0,    //server端 检查对方使能通知CCC来控制 notify or indicate发送

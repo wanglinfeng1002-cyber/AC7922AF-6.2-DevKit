@@ -52,7 +52,6 @@ PID=FRENIX_CHIP62;
 #else
 PID=AC792N_STORY;
 #endif
-                       [长度16byte,示例：芯片封装_应用方向_方案名称]
 VID=0.01;
 RESERVED_OPT=0;
 

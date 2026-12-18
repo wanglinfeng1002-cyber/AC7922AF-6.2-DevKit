@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".music_decrypt.data.bss")
+#pragma data_seg(".music_decrypt.data")
+#pragma const_seg(".music_decrypt.text.const")
+#pragma code_seg(".music_decrypt.text")
 #endif
 
 #include "system/includes.h"

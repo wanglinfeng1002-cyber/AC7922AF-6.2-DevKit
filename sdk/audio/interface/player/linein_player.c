@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".linein_player.data.bss")
+#pragma data_seg(".linein_player.data")
+#pragma const_seg(".linein_player.text.const")
+#pragma code_seg(".linein_player.text")
 #endif
 #include "linein_player.h"
 #include "app_config.h"
@@ -52,7 +52,7 @@ struct linein_player *linein_player_open(void)
         return NULL;
     }
 
-    player = media_malloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = malloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
@@ -104,7 +104,7 @@ struct linein_player *linein_player_open(void)
 __exit1:
     jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
     return NULL;
 }
 
@@ -116,7 +116,7 @@ void linein_player_close(struct linein_player *player)
     jlstream_stop(player->stream, 50);
     jlstream_release(player->stream);
 
-    media_free(player);
+    free(player);
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"linein");
 }

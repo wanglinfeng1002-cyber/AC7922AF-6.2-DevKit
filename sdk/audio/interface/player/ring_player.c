@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".ring_player.data.bss")
+#pragma data_seg(".ring_player.data")
+#pragma const_seg(".ring_player.text.const")
+#pragma code_seg(".ring_player.text")
 #endif
 #include "tone_player.h"
 #include "os/os_api.h"
@@ -133,14 +133,14 @@ static int __play_ring_file(const char *file_name, enum stream_coexist coexist)
         return -EBUSY;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
 
     int err = tone_player_init(player, file_name);
     if (err) {
-        media_free(player);
+        free(player);
         return err;
     }
     player->scene = STREAM_SCENE_RING;
@@ -167,14 +167,14 @@ static int __play_ring_file_with_calllback(const char *file_name, enum stream_co
         return -EBUSY;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
 
     int err = tone_player_init(player, file_name);
     if (err) {
-        media_free(player);
+        free(player);
         return err;
     }
 
@@ -219,9 +219,10 @@ void ring_player_stop(void)
     }
 }
 
-int ring_player_init(void)
+static int __ring_player_init(void)
 {
     os_mutex_create(&g_ring_mutex);
     return 0;
 }
+__initcall(__ring_player_init);
 

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".source_dev1_file.data.bss")
+#pragma data_seg(".source_dev1_file.data")
+#pragma const_seg(".source_dev1_file.text.const")
+#pragma code_seg(".source_dev1_file.text")
 #endif
 #include "classic/hci_lmp.h"
 #include "source_node.h"
@@ -66,7 +66,7 @@ static u8 *source_dev1_get_packet(struct source_dev1_file_hdl *hdl, u32 *len)
 //释放源节点数据
 static int source_dev1_free_packet(struct source_dev1_file_hdl *hdl, u8 *packet)
 {
-    /* media_free(packet); */
+    /* free(packet); */
     return 0;
 }
 
@@ -155,7 +155,7 @@ static enum stream_node_state source_dev1_get_frame(void *_hdl, struct stream_fr
 
 static void *source_dev1_init(void *priv, struct stream_node *node)
 {
-    struct source_dev1_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct source_dev1_file_hdl *hdl = zalloc(sizeof(*hdl));
     printf("source_dev1_init");
     hdl->node = node;
 #if SOURCE_DEV1_IRQ_ENABLE
@@ -231,7 +231,7 @@ static void source_dev1_release(void *_hdl)
     struct source_dev1_file_hdl *hdl = (struct source_dev1_file_hdl *)_hdl;
     printf("source_dev1_release");
 
-    media_free(hdl);
+    free(hdl);
 }
 
 

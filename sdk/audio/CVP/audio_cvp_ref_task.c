@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_cvp_ref_task.data.bss")
+#pragma data_seg(".audio_cvp_ref_task.data")
+#pragma const_seg(".audio_cvp_ref_task.text.const")
+#pragma code_seg(".audio_cvp_ref_task.text")
 #endif
 /*
  ****************************************************************
@@ -263,7 +263,7 @@ int audio_cvp_ref_src_open(u8 scene, u32 insr, u32 outsr, u8 nch)
         printf("aec_ref_src alreadly open !!!");
         return -1;
     }
-    cvp_ref_src_t *hdl = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(cvp_ref_src_t));
+    cvp_ref_src_t *hdl = zalloc(sizeof(cvp_ref_src_t));
     if (hdl == NULL) {
         printf("aec_ref_src malloc fail !!!");
         return -1;
@@ -273,7 +273,7 @@ int audio_cvp_ref_src_open(u8 scene, u32 insr, u32 outsr, u8 nch)
     int err = task_create(audio_cvp_ref_src_task, NULL, CVP_REF_SRC_TASK_NAME);
     if (err != OS_NO_ERR) {
         printf("task create error!");
-        media_free(hdl);
+        free(hdl);
         hdl = NULL;
         return -1;
     }
@@ -292,8 +292,8 @@ int audio_cvp_ref_src_open(u8 scene, u32 insr, u32 outsr, u8 nch)
     ASSERT(hdl->sw_src_api);
     int sw_src_need_buf = hdl->sw_src_api->need_buf();
     printf("sw_src_buf:%d\n", sw_src_need_buf);
-    hdl->sw_src_buf = media_malloc(AUD_MODULE_CVP_1MIC_RUN, sw_src_need_buf);
-    ASSERT(hdl->sw_src_buf, "sw_src_buf malloc fail");
+    hdl->sw_src_buf = zalloc(sw_src_need_buf);
+    ASSERT(hdl->sw_src_buf, "sw_src_buf zalloc fail");
     RS_PARA_STRUCT rs_para_obj;
     rs_para_obj.nch = 1;
     rs_para_obj.dataTypeobj.IndataBit = 0;
@@ -328,7 +328,7 @@ int audio_cvp_ref_src_open(u8 scene, u32 insr, u32 outsr, u8 nch)
     hdl->sw_src_api->open(hdl->sw_src_buf, &rs_para_obj);
     hdl->data_multiple = (insr / outsr) * nch * (1 << hdl->bit_width);
     printf("indata nch %d, bitw %d, data_multiple %d", hdl->channel, hdl->bit_width, hdl->data_multiple);
-    hdl->ref_tmp_buf = media_malloc(AUD_MODULE_CVP_1MIC_RUN, CVP_REF_SRC_FRAME_SIZE);
+    hdl->ref_tmp_buf = zalloc(CVP_REF_SRC_FRAME_SIZE);
     audio_cvp_ref_data_align_reset();
     hdl->state = 1;
     cvp_ref_src = hdl;
@@ -354,14 +354,14 @@ void audio_cvp_ref_src_close()
             hdl->sw_src_api = NULL;
         }
         if (hdl->sw_src_buf) {
-            media_free(hdl->sw_src_buf);
+            free(hdl->sw_src_buf);
             hdl->sw_src_buf = NULL;
         }
         if (hdl->ref_tmp_buf) {
-            media_free(hdl->ref_tmp_buf);
+            free(hdl->ref_tmp_buf);
             hdl->ref_tmp_buf = NULL;
         }
-        media_free(hdl);
+        free(hdl);
         hdl = NULL;
         cvp_ref_src = NULL;
     }

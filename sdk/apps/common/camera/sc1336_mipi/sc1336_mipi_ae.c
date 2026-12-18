@@ -4,7 +4,6 @@
  *  Author:
  ******************************************************************************************/
 #include "sc1336_mipi_ae.h"
-#include "video_config.h"
 #include "sc1336_mipi.h"
 
 #include "asm/isp_alg.h"

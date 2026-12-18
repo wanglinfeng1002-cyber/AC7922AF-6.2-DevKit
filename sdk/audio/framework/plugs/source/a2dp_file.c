@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".a2dp_file.data.bss")
+#pragma data_seg(".a2dp_file.data")
+#pragma const_seg(".a2dp_file.text.const")
+#pragma code_seg(".a2dp_file.text")
 #endif
 #include "btstack/a2dp_media_codec.h"
 #include "btstack/avctp_user.h"
@@ -287,7 +287,7 @@ static enum stream_node_state a2dp_get_frame(void *_hdl, struct stream_frame **p
 
 static void *a2dp_init(void *priv, struct stream_node *node)
 {
-    struct a2dp_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct a2dp_file_hdl *hdl = zalloc(sizeof(*hdl));
     if (!hdl) {
         return NULL;
     }
@@ -897,7 +897,7 @@ static void a2dp_release(void *_hdl)
     a2dp_close_media_file(hdl->file);
     a2dp_file_stop_abandon_data(hdl);
 
-    media_free(hdl);
+    free(hdl);
 }
 
 REGISTER_SOURCE_NODE_PLUG(a2dp_file_plug) = {

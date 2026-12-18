@@ -34,8 +34,6 @@ struct net_download_parm {
     void *net_buf;			//填NULL由库分配
     u32 start_play_threshold;//下载缓存了多少个字节才开始播放
     u32 seek_threshold;//跳转范围超过此值就直接重建链接
-    void (*data_callback)(void *priv, u8 *data, int len);
-    void *priv;
 };
 
 enum {

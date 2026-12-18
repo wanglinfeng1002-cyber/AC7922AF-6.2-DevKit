@@ -5,8 +5,6 @@
  */
 
 #include "system/includes.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "os/os_api.h"
 #include "http/http_cli.h"
 #include "fs/fs.h"
@@ -97,9 +95,9 @@ _resume_test_:
 
             //1. 保存重定向的url
             if (hdl->ctx.redirection_url) {
-                net_free(hdl->url);
+                free(hdl->url);
                 hdl->url = NULL;
-                hdl->url = net_calloc(1, strlen(hdl->ctx.redirection_url) + 1);
+                hdl->url = calloc(1, strlen(hdl->ctx.redirection_url) + 1);
                 if (hdl->url == NULL) {
                     printf("reconnect calloc url fail.\n");
                     goto _out_;
@@ -189,10 +187,10 @@ _out_:
     hdl->download_ops->close(&hdl->ctx);
 
     net_fclose(update_fd, sock_err);
-    net_free(hdl->url);
-    net_free(hdl->recv_buf);
+    free(hdl->url);
+    free(hdl->recv_buf);
     memset(hdl, 0, sizeof(struct download_hdl));
-    net_free(hdl);
+    free(hdl);
 }
 
 int http_create_download_task(const char *url)
@@ -203,7 +201,7 @@ int http_create_download_task(const char *url)
     parm.url = url;  //改为app传过来的url
 
     //申请堆内存
-    hdl = (struct download_hdl *)net_calloc(1, sizeof(struct download_hdl));
+    hdl = (struct download_hdl *)calloc(1, sizeof(struct download_hdl));
 
     if (hdl == NULL) {
         return -ENOMEM;
@@ -212,13 +210,13 @@ int http_create_download_task(const char *url)
     hdl->download_ops = &http_ops;
     hdl->recv_buf_size = DEFAULT_RECV_BUF_SIZE;
 
-    hdl->url = (char *)net_calloc(1, strlen(parm.url) + 1);
+    hdl->url = (char *)calloc(1, strlen(parm.url) + 1);
 
     if (hdl->url == NULL) {
         return -ENOMEM;
     }
 
-    hdl->recv_buf = (u8 *)net_calloc(1, hdl->recv_buf_size);
+    hdl->recv_buf = (u8 *)calloc(1, hdl->recv_buf_size);
 
     if (hdl->recv_buf == NULL) {
         return -ENOMEM;

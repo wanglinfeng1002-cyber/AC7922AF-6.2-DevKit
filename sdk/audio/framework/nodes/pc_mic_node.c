@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".pc_mic_node.data.bss")
+#pragma data_seg(".pc_mic_node.data")
+#pragma const_seg(".pc_mic_node.text.const")
+#pragma code_seg(".pc_mic_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -89,22 +89,7 @@ struct pcmic_hdl {
     u32 fade_value;
 };
 
-static struct pcmic_hdl pc_mic[USB_MAX_HW_NUM] = {
-    {
-        .sync_list.next = (struct list_head *)((u32)&pc_mic[0] + list_offsetof(struct pcmic_hdl, sync_list)),
-        .sync_list.prev = (struct list_head *)((u32)&pc_mic[0] + list_offsetof(struct pcmic_hdl, sync_list)),
-        .dev_sync_list.next = (struct list_head *)((u32)&pc_mic[0] + list_offsetof(struct pcmic_hdl, dev_sync_list)),
-        .dev_sync_list.prev = (struct list_head *)((u32)&pc_mic[0] + list_offsetof(struct pcmic_hdl, dev_sync_list)),
-    },
-#if USB_MAX_HW_NUM > 1
-    {
-        .sync_list.next = (struct list_head *)((u32)&pc_mic[1] + list_offsetof(struct pcmic_hdl, sync_list)),
-        .sync_list.prev = (struct list_head *)((u32)&pc_mic[1] + list_offsetof(struct pcmic_hdl, sync_list)),
-        .dev_sync_list.next = (struct list_head *)((u32)&pc_mic[1] + list_offsetof(struct pcmic_hdl, dev_sync_list)),
-        .dev_sync_list.prev = (struct list_head *)((u32)&pc_mic[1] + list_offsetof(struct pcmic_hdl, dev_sync_list)),
-    }
-#endif
-};
+static struct pcmic_hdl pc_mic[USB_MAX_HW_NUM];
 
 struct pc_mic_node_hdl {
     char name[16];
@@ -245,7 +230,7 @@ static int audio_pcmic_add_syncts_with_timestamp(struct pcmic_hdl *hdl, struct a
             return 0;
         }
     }
-    node = (struct audio_pcmic_sync_node *)media_zalloc(AUD_MODULE_FRAMEWORK_NODE, sizeof(struct audio_pcmic_sync_node));
+    node = (struct audio_pcmic_sync_node *)zalloc(sizeof(struct audio_pcmic_sync_node));
     if (!node) {
         spin_unlock(&hdl->lock);
         return 0;
@@ -286,7 +271,7 @@ static void audio_pcmmic_remove_syncts_handle(struct pcmic_hdl *hdl, struct audi
 __remove_node:
     list_del(&node->entry);
     spin_unlock(&hdl->lock);
-    media_free(node);
+    free(node);
 
     log_debug("del pcmic syncts %x", (u32)syncts);
 }
@@ -522,7 +507,7 @@ static void audio_pcmic_channel_start(struct pcmic_hdl *hdl, struct audio_pcmic_
         u32 point_size = (!hdl->iport_bit_width) ? 2 : 4;
         u32 pc_mic_buf_size = UAC_OUT_BUF_MAX_MS * ((AUDIO_DAC_MAX_SAMPLE_RATE + 999) / 1000) * hdl->fmt.channel * point_size; //20ms延时的buf
         if (!hdl->out_cbuf) {
-            hdl->out_cbuf = media_malloc(AUD_MODULE_FRAMEWORK_NODE, pc_mic_buf_size);
+            hdl->out_cbuf = malloc(pc_mic_buf_size);
         }
 
         hdl->cfifo.bit_wide = hdl->iport_bit_width;
@@ -563,11 +548,11 @@ static int audio_pcmic_channel_close(struct pcmic_hdl *hdl, struct audio_pcmic_c
             set_uac_mic_tx_handler(hdl->fmt.usb_id, NULL, NULL);
             spin_unlock(&hdl->lock);
             if (hdl->out_cbuf) {
-                media_free(hdl->out_cbuf);
+                free(hdl->out_cbuf);
                 hdl->out_cbuf = NULL;
             }
             if (hdl->frame_buf) {
-                media_free(hdl->frame_buf);
+                free(hdl->frame_buf);
                 hdl->frame_buf = NULL;
             }
             hdl->fade_value = 0;
@@ -694,12 +679,12 @@ static int pc_mic_tx_handler(void *priv, void *buf, int len)
         rlen = (pcm_frames << point_offset) * hdl->fmt.channel;
         if (rlen > hdl->frame_len) {
             if (hdl->frame_buf) {
-                media_free(hdl->frame_buf);
+                free(hdl->frame_buf);
                 hdl->frame_buf = NULL;
             }
         }
         if (!hdl->frame_buf) {
-            hdl->frame_buf = media_zalloc(AUD_MODULE_FRAMEWORK_NODE, rlen);
+            hdl->frame_buf = zalloc(rlen);
             hdl->frame_len = rlen;
         }
 
@@ -998,5 +983,21 @@ REGISTER_STREAM_NODE_ADAPTER(pc_mic_node_adapter) = {
     .release    = pc_mic_adapter_release,
     .hdl_size   = sizeof(struct pc_mic_node_hdl),
 };
+
+static int pc_mic_handle_init(void)
+{
+    INIT_LIST_HEAD(&pc_mic[0].sync_list);
+    INIT_LIST_HEAD(&pc_mic[0].dev_sync_list);
+    spin_lock_init(&pc_mic[0].lock);
+
+#if USB_MAX_HW_NUM > 1
+    INIT_LIST_HEAD(&pc_mic[1].sync_list);
+    INIT_LIST_HEAD(&pc_mic[1].dev_sync_list);
+    spin_lock_init(&pc_mic[1].lock);
+#endif
+
+    return 0;
+}
+early_initcall(pc_mic_handle_init);
 
 #endif

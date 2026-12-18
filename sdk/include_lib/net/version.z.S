@@ -4,4 +4,4 @@
 
 include_lib_net_version:
 
-.asciz "INCLUDE_NET-$38d4cc0"
+.asciz "INCLUDE_NET-$ae6dcb6"

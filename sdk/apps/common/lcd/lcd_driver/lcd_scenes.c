@@ -1,6 +1,5 @@
 #include "app_config.h"
 #if TCFG_LCD_ENABLE
-#include "lcd_config.h"
 #include "asm/dmm.h"
 #include "fs/fs.h"
 #include "asm/gpcrc.h"
@@ -84,13 +83,13 @@ void lcd_scenes_init(void)
                 fclose(fd);
                 continue;
             }
-            char *buf = ui_malloc(len);
+            char *buf = malloc(len);
             fread(buf, len, 1, fd);
 
             if (buf[0] != 'J' || buf[1] != 'L') {
                 printf("---- lcd scenes bin file frame header error ----");
                 fclose(fd);
-                ui_free(buf);
+                free(buf);
                 buf = NULL;
                 fd = NULL;
                 continue;
@@ -102,19 +101,19 @@ void lcd_scenes_init(void)
             if (crc_result != value) {
                 printf("---- crc is not equality----");
                 fclose(fd);
-                ui_free(buf);
+                free(buf);
                 buf = NULL;
                 fd = NULL;
                 continue;
             }
-            scenes[i] = (_dmm_param *)ui_malloc(sizeof(_dmm_param));
+            scenes[i] = (_dmm_param *)malloc(sizeof(_dmm_param));
             if (!scenes[i]) {
                 printf("----malloc error-----");
                 continue;
             }
             memcpy(scenes[i], buf + 2, sizeof(_dmm_param));
             fclose(fd);
-            ui_free(buf);
+            free(buf);
             buf = NULL;
             fd = NULL;
         } else {

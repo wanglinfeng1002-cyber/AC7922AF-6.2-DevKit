@@ -104,13 +104,13 @@ struct audio_format {
     u8 vir_data_wait : 1;
     u8 ch_detached : 1;
 
-    u8 aec_enable : 2;
+    u8 aec_enable : 1;
     u8 ch_data_exchange : 1;
     u8 no_header : 1;
+    u8 sample_depth : 3;
     u8 dns_enable : 1;
     u8 wait_sem : 1;
 
-    u8 sample_depth;
     u8 read_end;
 
     u16 vad_start_threshold;

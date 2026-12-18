@@ -4,7 +4,7 @@
 //                                功能模块配置                                     //
 //*********************************************************************************//
 #define CONFIG_SFC_ENABLE
-// #define CONFIG_NO_SDRAM_ENABLE                             //关闭sdram(动态开关DDR: 系统在内部RAM, sdram作为可下电外挂内存)
+// #define CONFIG_NO_SDRAM_ENABLE                             //关闭sdram
 // #define CONFIG_EXFLASH_ENABLE                              //外挂资源flash
 // #define CONFIG_SDFILE_EXT_ENABLE                           //外挂隐藏sdfile区的支持
 // #define CONFIG_DMSDX_ENABLE                                //msd多分区显示支持
@@ -703,9 +703,11 @@
 //*********************************************************************************//
 //                                  USB相关配置                                    //
 //*********************************************************************************//
-#define TCFG_HOST_AUDIO_ENABLE              0              //uac主机功能，用户需要自己补充uac_host_demo.c里面的两个函数
+#if defined CONFIG_AUDIO_ENABLE
+#define TCFG_HOST_AUDIO_ENABLE              1              //uac主机功能，用户需要自己补充uac_host_demo.c里面的两个函数
+#endif
 #if defined CONFIG_VIDEO_ENABLE
-#define TCFG_HOST_UVC_ENABLE                0              //UVC主机功能
+#define TCFG_HOST_UVC_ENABLE                1              //UVC主机功能
 #endif
 #if defined CONFIG_NET_ENABLE
 #define TCFG_HOST_WIRELESS_ENABLE           0
@@ -735,7 +737,7 @@
 //*********************************************************************************//
 //                                 GSENSOR配置                                     //
 //*********************************************************************************//
-#define TCFG_GSENSOR_ENABLE                 0
+#define TCFG_GSENSOR_ENABLE                 1
 #define TCFG_GSENSOR_IIC_INTERFACE          "iic5"
 
 

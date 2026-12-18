@@ -110,9 +110,18 @@ void lv_draw_jldma2d_deinit(void)
 {
     /* JL dma2d hw deinit */
     dma2d_free();
+
 #if LV_DRAW_JLDMA2D_ASYNC && LV_USE_OS
+    lv_result_t res = lv_thread_delete(&g_unit->thread);
+    LV_ASSERT(res == LV_RESULT_OK);
+
+    res = lv_thread_sync_delete(&g_unit->sync);
+    LV_ASSERT(res == LV_RESULT_OK);
+
     g_unit = NULL;
 #endif
+
+
 }
 
 #if LV_DRAW_JLDMA2D_ASYNC && LV_USE_OS
@@ -382,22 +391,7 @@ static int32_t dispatch_cb(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 
 static int32_t delete_cb(lv_draw_unit_t *draw_unit)
 {
-#if LV_DRAW_JLDMA2D_ASYNC && LV_USE_OS
-    lv_draw_jldma2d_unit_t *dma2d_unit = (lv_draw_jldma2d_unit_t *) draw_unit;
-
-    dma2d_unit->exit_status = true;
-    if (dma2d_unit->inited) {
-        lv_thread_sync_signal(&dma2d_unit->sync);
-    }
-
-    lv_result_t res = lv_thread_delete(&dma2d_unit->thread);
-
-    return res;
-#else
-    LV_UNUSED(draw_unit);
-
     return 0;
-#endif
 }
 
 #if LV_DRAW_JLDMA2D_ASYNC && LV_USE_OS
@@ -413,17 +407,9 @@ static void thread_cb(void *arg)
     while (1) {
 
         while (u->task_act == NULL) {
-            if (u->exit_status) {
-                break;
-            }
             lv_thread_sync_wait(&u->sync);
         }
         //LV_LOG("jldma2d render.\n");
-
-        if (u->exit_status) {
-            LV_LOG_INFO("Ready to exit JL DMA2D draw thread.");
-            break;
-        }
         execute_drawing(u);
 
         u->task_act->state = LV_DRAW_TASK_STATE_READY;

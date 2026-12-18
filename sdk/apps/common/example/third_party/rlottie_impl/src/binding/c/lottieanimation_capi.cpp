@@ -1,4 +1,3 @@
-extern char *ui_strdup(const char *s);
 /*
  * Copyright (c) 2020 Samsung Electronics Co., Ltd. All rights reserved.
 
@@ -239,8 +238,7 @@ extern "C" {
             default:
                 return 0;
             }
-        }
-        ();
+        }();
         double v[3] = {0};
         for (int i = 0; i < arg_count ; i++) {
             v[i] = va_arg(prop, double);
@@ -336,7 +334,7 @@ extern "C" {
         animation->mMarkerList->ptr = new LOTMarker[markers.size()]();
 
         for (size_t i = 0; i < markers.size(); i++) {
-            animation->mMarkerList->ptr[i].name = ui_strdup(std::get<0>(markers[i]).c_str());
+            animation->mMarkerList->ptr[i].name = strdup(std::get<0>(markers[i]).c_str());
             animation->mMarkerList->ptr[i].startframe = std::get<1>(markers[i]);
             animation->mMarkerList->ptr[i].endframe = std::get<2>(markers[i]);
         }

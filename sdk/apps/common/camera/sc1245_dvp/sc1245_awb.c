@@ -1,6 +1,5 @@
 
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "sc1245_awb.h"
 
 

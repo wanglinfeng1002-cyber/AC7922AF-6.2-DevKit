@@ -70,8 +70,6 @@ extern jlvg_t *g_gpu2p5d;
  */
 void lv_draw_jl_gpu2p5d_init(void);
 
-void lv_draw_jl_gpu2p5d_uninit(void);
-
 void lv_draw_jl_gpu2p5d_ctx_init(struct _lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx);
 
 void lv_draw_jl_gpu2p5d_ctx_deinit(struct _lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx);

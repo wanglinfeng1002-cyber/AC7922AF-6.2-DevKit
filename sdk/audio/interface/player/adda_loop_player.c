@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".adda_loop_player.data.bss")
+#pragma data_seg(".adda_loop_player.data")
+#pragma const_seg(".adda_loop_player.text.const")
+#pragma code_seg(".adda_loop_player.text")
 #endif
 #include "jlstream.h"
 #include "adda_loop_player.h"
@@ -90,7 +90,7 @@ static int adda_loop_play_sync_check(u16 pipeline)
             ret = 1;
         }
     }
-    media_free(pipeline_data);
+    free(pipeline_data);
     return ret;
 }
 
@@ -106,7 +106,7 @@ int adda_loop_player_open()
         return -EFAULT;
     }
 
-    player = media_malloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = malloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
@@ -145,7 +145,7 @@ int adda_loop_player_open()
 __exit1:
     jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
     return err;
 }
 
@@ -165,7 +165,7 @@ void adda_loop_player_close()
     jlstream_stop(player->stream, 50);
     jlstream_release(player->stream);
 
-    media_free(player);
+    free(player);
     g_adda_loop_player = NULL;
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"adda_loop");

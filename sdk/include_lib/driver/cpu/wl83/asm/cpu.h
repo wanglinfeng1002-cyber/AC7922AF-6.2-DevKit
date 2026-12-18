@@ -56,7 +56,7 @@ typedef unsigned long long      u64, uint64_t;
 		/*wl83 双核要分开配置q32DSP*/ \
         q32DSP(a)->ILAT_SET|=BIT(7-a); \
         extern const int config_clear_wdg_in_idle_hook; \
-        if (!config_clear_wdg_in_idle_hook) { \
+        if (config_clear_wdg_in_idle_hook) { \
             wdt_clear(); \
         } \
     } while (0)

@@ -4,19 +4,15 @@
 #include "event/key_event.h"
 #include "event/touch_event.h"
 #include "lvgl.h"
-
 extern uint32_t timer_get_ms(void);
 
-static char sec(.volatile_ram) lvgl_suspend_flag = 1;
+static char lvgl_suspend_flag = 1;
 volatile static char lvgl_timerout_msg_remain_flag = 2;
 static char lvgl_key_msg_remain_cnt;
 static char lvgl_touch_timer_status; //0:轮询定时器关闭  1:轮询定时器打开
-static u8 lvgl_task_kill_flag;
+static int lvgl_touch_timeout_id;
 static int lvgl_task_pid;
 static u16 lvgl_timeout_id = 0;
-#if LV_USE_MONKEY != 0
-static lv_monkey_t *g_monkey_main[3] = {NULL};
-#endif
 
 enum {
     UI_MSG_TOUCH = 1,
@@ -28,11 +24,12 @@ enum {
     UI_MSG_RPC_FUNC,
 };
 
+
+
 enum LVGL_Q_USER_TYPE {
     LVGL_Q_USER_TYPE_TOUCH = 0x10000,//从这个立即数开始是为了删消息池使用,不可更改
     LVGL_Q_USER_TYPE_KEY = 0x20000,
 };
-
 void lv_port_get_touch_x_y_status(struct touch_event *e, u16 *x, u16 *y, u8 *status)
 {
     *x = e->x;
@@ -60,6 +57,7 @@ static void key_event_drop_timeout_handler(void *p)
         key_event_drop_timeout_id = 0;
     }
 }
+
 
 int lvgl_key_event_handler(struct sys_event *event)
 {
@@ -283,6 +281,7 @@ static void lvgl_timer_event_timeout(void *p)
     }
 }
 
+
 static void lvgl_rpc_post_func_deal(int msg[])
 {
 
@@ -299,6 +298,7 @@ static void lvgl_rpc_post_func_deal(int msg[])
     } else if (msg[1] == 5) {
         ((void (*)(int, int, int, int, int))msg[2])(msg[3], msg[4], msg[5], msg[6], msg[7]);
     }
+
 }
 
 int lvgl_rpc_post_func(void (*rpc_func)(void *, ...), int argc, ...)
@@ -325,7 +325,9 @@ int lvgl_rpc_post_func(void (*rpc_func)(void *, ...), int argc, ...)
     }
     va_end(argptr);
 
+
 _RETRY:
+
     err = os_taskq_post_type(LVGL_TASK_NAME, Q_USER, ARRAY_SIZE(msg), msg);
     if (err) {
         printf("lvgl_rpc_post_func err=%d\n", err);
@@ -400,6 +402,7 @@ u8 lvgl_ui_is_suspended(void)
     return lvgl_suspend_flag;
 }
 
+
 _WEAK_ void lvgl_v9_main_task_hook(void)
 {
 
@@ -419,16 +422,14 @@ _WEAK_ void lvgl_v9_gui_init(void)
     monkey_pointer_config.type = LV_INDEV_TYPE_POINTER;
     monkey_pointer_config.period_range.min = 20;
     monkey_pointer_config.period_range.max = 20;
-    g_monkey_main[0] = lv_monkey_create(&monkey_pointer_config);
-    lv_monkey_set_enable(g_monkey_main[0], true);
+    lv_monkey_set_enable(lv_monkey_create(&monkey_pointer_config), true);
 
     /*Create keypad monkey test*/
     lv_monkey_config_t monkey_keypad_config;
     monkey_keypad_config.type = LV_INDEV_TYPE_KEYPAD;
     monkey_keypad_config.period_range.min = 20;
     monkey_keypad_config.period_range.max = 20;
-    g_monkey_main[1] = lv_monkey_create(&monkey_keypad_config);
-    lv_monkey_set_enable(g_monkey_main[1], true);
+    lv_monkey_set_enable(lv_monkey_create(&monkey_keypad_config), true);
 
     /*Create encoder monkey test*/
     lv_monkey_config_t monkey_encode_config;
@@ -437,8 +438,7 @@ _WEAK_ void lvgl_v9_gui_init(void)
     monkey_encode_config.period_range.max = 20;
     monkey_encode_config.input_range.min = -5;
     monkey_encode_config.input_range.max = 5;
-    g_monkey_main[2] = lv_monkey_create(&monkey_encode_config);
-    lv_monkey_set_enable(g_monkey_main[2], true);
+    lv_monkey_set_enable(lv_monkey_create(&monkey_encode_config), true);
 #endif
 
     lv_demo_benchmark();
@@ -455,6 +455,7 @@ void lvgl_main_task(void *priv)
     char lvgl_task_pend_timeout_refr_flag = 0;
     u32 time_till_next;
 
+
     lvgl_v9_gui_init();
 
     //刷新第一帧不需要事件触发
@@ -464,6 +465,7 @@ void lvgl_main_task(void *priv)
     }
 
     while (1) {
+
         ret = os_taskq_pend_timeout(msg, ARRAY_SIZE(msg), portMAX_DELAY);
         if (ret != OS_TASKQ && ret != OS_TIMEOUT) {
             printf("lvgl_main_task os_taskq_pend err=%d %d\n", ret, msg[0]);
@@ -500,13 +502,10 @@ void lvgl_main_task(void *priv)
         } else if (msg[1] == UI_MSG_SUSPEND) {
             lvgl_suspend_flag = 1;
 
+
             ((void (*)(int))msg[2])(msg[3]);
             if (msg[4]) {
                 os_sem_post((OS_SEM *)msg[4]);
-            }
-
-            if (lvgl_task_kill_flag) {
-                return;
             }
 
             continue;
@@ -520,6 +519,7 @@ void lvgl_main_task(void *priv)
         } else if (msg[1] == UI_MSG_RPC_FUNC) {
             lvgl_rpc_post_func_deal(&msg[1]);
         }
+
 
         if (lvgl_suspend_flag) {
             time_till_next = 0xFFFFFFFF;
@@ -553,13 +553,14 @@ void lvgl_main_task(void *priv)
                 }
             }
         }
-    }
+
+    }//while(1)
 }
 
 int lvgl_v9_main_task_init(void)
 {
     puts("lvgl_v9_main_task_init \n\n");
-    lvgl_task_kill_flag = 0;
+
     return thread_fork(LVGL_TASK_NAME, 18, 8 * 1024, 256, &lvgl_task_pid, lvgl_main_task, NULL);
 }
 
@@ -568,42 +569,5 @@ int *lvgl_v9_get_task_pid(void)
     return &lvgl_task_pid;
 }
 
-int lvgl_v9_main_task_uninit(void)
-{
-    lvgl_task_kill_flag = 1;
-    lvgl_ui_suspend();
-    thread_kill(&lvgl_task_pid, KILL_WAIT);
 
-    if (lvgl_timeout_id) {
-        sys_timer_del(lvgl_timeout_id);
-        lvgl_timeout_id = 0;
-    }
-    if (key_event_drop_timeout_id) {
-        sys_timer_del(key_event_drop_timeout_id);
-        key_event_drop_timeout_id = 0;
-    }
 
-#if LV_USE_MONKEY != 0
-    for (int i = 0; i < 3; i++) {
-        if (g_monkey_main[i]) {
-            lv_monkey_set_enable(g_monkey_main[i], false);
-            lv_monkey_delete(g_monkey_main[i]);
-            g_monkey_main[i] = NULL;
-        }
-    }
-#endif
-
-#ifndef CONFIG_DEMO_UI_PROJECT_ENABLE
-    void lv_port_disp_uninit(void);
-    lv_port_disp_uninit();
-#else
-    void disp_uninit(uint8_t id);
-    for (u8 i = 0; i < 2; i++) {
-        disp_uninit(i);
-    }
-#endif
-
-    lv_deinit();
-
-    return 0;
-}

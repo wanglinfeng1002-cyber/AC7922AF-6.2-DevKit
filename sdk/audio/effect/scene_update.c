@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "system/includes.h"
 #include "app_config.h"
 #include "scene_update.h"
@@ -94,14 +88,14 @@ void get_music_pipeline_node_uuid()
             continue;
         }
         scene_update_log("uuid 0x%x, subid 0x%x, name %s\n", link->out.uuid, link->out.number, ncfg.name);
-        struct pipeline_node_hdl *hdl = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizeof(struct pipeline_node_hdl)); //不释放
+        struct pipeline_node_hdl *hdl = zalloc(sizeof(struct pipeline_node_hdl)); //不释放
         hdl->uuid = link->out.uuid;
         hdl->subid = link->out.number;
         media_irq_disable();
         list_add_tail(&hdl->entry, &music_node_list.head);
         media_irq_enable();
     }
-    media_free(pipeline_data);
+    free(pipeline_data);
 }
 
 void update_music_pipeline_node_list(u8 mode_index, u8 cfg_index)
@@ -164,14 +158,14 @@ void get_mic_pipeline_node_uuid()
         }
         scene_update_log("uuid 0x%x, subid 0x%x, name %s\n", link->out.uuid, link->out.number, ncfg.name);
 
-        struct pipeline_node_hdl *hdl = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizeof(struct pipeline_node_hdl)); //不释放
+        struct pipeline_node_hdl *hdl = zalloc(sizeof(struct pipeline_node_hdl)); //不释放
         hdl->uuid = link->out.uuid;
         hdl->subid = link->out.number;
         media_irq_disable();
         list_add_tail(&hdl->entry, &mic_node_list.head);
         media_irq_enable();
     }
-    media_free(pipeline_data);
+    free(pipeline_data);
 }
 
 void update_mic_pipeline_node_list(u8 mode_index, u8 cfg_index)

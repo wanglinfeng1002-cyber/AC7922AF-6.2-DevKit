@@ -125,9 +125,6 @@ typedef struct _lv_img_decoder_dsc_t {
      *  MUST be set in `open` function*/
     const uint8_t *img_data;
 
-    /** Pointer to the unaligned base of img_data, for freeing */
-    const void *unaligned_data;
-
     /** How much time did it take to open the image. [ms]
      *  If not set `lv_img_cache` will measure and set the time to open*/
     uint32_t time_to_open;

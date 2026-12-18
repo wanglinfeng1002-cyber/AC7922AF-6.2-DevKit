@@ -13,6 +13,9 @@
 #include "wifi/wifi_connect.h"
 #include "lwip.h"
 #include "mbedtls/sha256.h"
+#if (defined(CONFIG_EVEREST) && CONFIG_EVEREST)
+#include "system/includes.h"
+#endif
 #endif
 
 /*
@@ -62,8 +65,6 @@ const u8 config_wifi_lowpower_enable = 1;
 const u8 config_wifi_lowpower_enable = 0;
 #endif
 
-const u8 config_lwip_memory_cfg_enable = 1; //lwip动态内存配置开关，1=PBUF_POOL动态申请+TCP_WND运行时读取，0=走原版逻辑
-
 const char WL_TX_DEBUG = 0; //WIFI底层发送数据FIFO繁忙打印
 const char WL_RX_DEBUG = 0; //WIFI底层接收FIFO塞满导致丢包打印
 
@@ -88,17 +89,9 @@ const char WIFI_PA_ENABLE = 0; //wifi开启外挂硬件PA功率放大，需要�
 #if defined CONFIG_NO_SDRAM_ENABLE
 const u8 RxReorderEnable = 0; //底层包乱序整理，0为关闭(关闭时UDP重发包也会上传到上层, 但关闭可以减少内存消耗)，1为开启
 const u32 MAX_REORDERING_MPDU_NUM = 1; //当RxReorderEnable开启时需要内存较大，该值也需要根据实际设置大一点(128)
-const u8 MAX_LEN_OF_MLME_QUEUE = 6;
-const u8 MAX_NUM_OF_TX_RING = 1;
-const u8 BULKAGGRE_SIZE = 6;
-const u8 MGMT_RING_SIZE = 8;
 #else
 const u8 RxReorderEnable = 0; //底层包乱序整理，0为关闭(关闭时UDP重发包也会上传到上层, 但关闭可以减少内存消耗)，1为开启
 const u32 MAX_REORDERING_MPDU_NUM = 128; //当RxReorderEnable开启时需要内存较大，该值也需要根据实际设置大一点(128)
-const u8 MAX_LEN_OF_MLME_QUEUE = 16;
-const u8 MAX_NUM_OF_TX_RING = 4;
-const u8 BULKAGGRE_SIZE = 30;
-const u8 MGMT_RING_SIZE = 32;
 #endif
 
 const u16 MAX_CHANNEL_TIME_BSS_INFRA = 120;//扫描每个信道停留时间,单位ms,最小20ms, 200-400ms最佳
@@ -176,6 +169,18 @@ short CHL_BUSY_CONFIG = (0xe & 0x0f); //0xe
 const u8 CONFIG_WPA3_SUPPORT = 1;  //1：使能wpa3支持，0：关闭wpa3支持
 /*--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------*/
 
+
+#define WIFI_MAX_MEM_POOL_SIZE   (512 * 1024) //允许wifi使用的内存大小
+static u8 wifi_mem_pool[WIFI_MAX_MEM_POOL_SIZE] sec(.wifi_mem_pool);
+
+void *wifi_mem_pool_get_size(u32 *size)
+{
+    if (size) {
+        *size = sizeof(wifi_mem_pool);
+    }
+
+    return wifi_mem_pool;
+}
 
 #ifdef CONFIG_NET_ENABLE
 #if 0
@@ -849,6 +854,14 @@ int wl_ap_init(const char *ssid, const char *passphrase)
     return 0;
 }
 
+#if (defined(CONFIG_EVEREST) && CONFIG_EVEREST)
+static DEFINE_SPINLOCK(wifi_cache_lock);
+static struct {
+    char ssid[33];
+    unsigned char key[32];
+    bool identified, bypass_reads, validated;
+} wifi_cache;
+#endif
 
 static int wifi_is_scan_placeholder_ssid(const char *ssid, int ssid_len)
 {
@@ -893,6 +906,61 @@ static int wifi_pmk_hash(const char *password, const char *ssid, int ssidlength,
     return ret;
 }
 
+#if (defined(CONFIG_EVEREST) && CONFIG_EVEREST)
+/* Scope the persisted PMK to the configured identity without storing its text. */
+void wifi_set_connection_cache_profile(const char *ssid, const char *password, int bypass_reads)
+{
+    unsigned char key[32] = {0};
+    int len = ssid ? (int)strlen(ssid) : 0;
+    bool identified = !wifi_is_scan_placeholder_ssid(ssid, len) &&
+                      wifi_pmk_hash(password, ssid, len, key) == 0;
+    spin_lock(&wifi_cache_lock);
+    memset(&wifi_cache, 0, sizeof(wifi_cache));
+    if (identified) {
+        memcpy(wifi_cache.ssid, ssid, (size_t)len);
+        memcpy(wifi_cache.key, key, sizeof(key));
+        wifi_cache.identified = true;
+        wifi_cache.bypass_reads = !!bypass_reads;
+    }
+    spin_unlock(&wifi_cache_lock);
+}
+
+void wifi_set_connection_cache_validated(int validated)
+{
+    spin_lock(&wifi_cache_lock);
+    wifi_cache.validated = wifi_cache.identified && validated;
+    if (wifi_cache.validated) wifi_cache.bypass_reads = false;
+    spin_unlock(&wifi_cache_lock);
+}
+
+static bool wifi_cache_key(unsigned char key[32], bool writing, const char *active_ssid)
+{
+    spin_lock(&wifi_cache_lock);
+    bool allowed = wifi_cache.identified &&
+                   (writing ? (wifi_cache.validated && active_ssid &&
+                               !strcmp(active_ssid, wifi_cache.ssid)) : !wifi_cache.bypass_reads);
+    if (allowed) memcpy(key, wifi_cache.key, sizeof(wifi_cache.key));
+    spin_unlock(&wifi_cache_lock);
+    return allowed;
+}
+
+/* BSS/scan records are opaque and unkeyed in the vendor VM layout. Leave
+ * them untouched and use a fresh scan rather than extending unknown VM items. */
+static int read_cache_blob(u16 id, char *data, u32 len)
+{
+    (void)id;
+    (void)data;
+    (void)len;
+    return 0;
+}
+
+static void write_cache_blob(u16 id, char *data, u32 len)
+{
+    (void)id;
+    (void)data;
+    (void)len;
+}
+#else
 static int read_cache_blob(u16 id, char *data, u32 len)
 {
     return WIFI_COLD_START_FAST_CONNECTION && syscfg_read(id, data, len) == (int)len;
@@ -906,6 +974,7 @@ static void write_cache_blob(u16 id, char *data, u32 len)
         (info.ssid && wifi_is_scan_placeholder_ssid(info.ssid, (int)strlen(info.ssid)))) return;
     syscfg_write(id, data, len);
 }
+#endif
 
 void set_bss_table_record(char *data, u32 len)
 {
@@ -933,6 +1002,10 @@ int get_stored_pmk(char *password, char *ssid, int ssidlength, char *output)
     unsigned char hash[32];
     if (!output || wifi_is_scan_placeholder_ssid(ssid, ssidlength) ||
         wifi_pmk_hash(password, ssid, ssidlength, hash) != 0) return 0;
+#if (defined(CONFIG_EVEREST) && CONFIG_EVEREST)
+    unsigned char key[32];
+    if (!wifi_cache_key(key, false, NULL) || memcmp(key, hash, sizeof(key))) return 0;
+#endif
     if (syscfg_read(WIFI_PMK_INFO, &info, sizeof(info)) != sizeof(info) ||
         info.format != WIFI_PMK_FORMAT ||
         memcmp(hash, info.credential_hash, sizeof(hash)) != 0) {
@@ -949,6 +1022,13 @@ void set_stored_pmk(char *password, char *ssid, int ssidlength, char *output)
         wifi_pmk_hash(password, ssid, ssidlength, info.credential_hash) != 0) {
         return;
     }
+#if (defined(CONFIG_EVEREST) && CONFIG_EVEREST)
+    /* The API gives SSID as a byte span, not necessarily a C string. */
+    char active_ssid[33] = {0};
+    unsigned char key[32];
+    memcpy(active_ssid, ssid, (size_t)ssidlength);
+    if (!wifi_cache_key(key, true, active_ssid) || memcmp(key, info.credential_hash, sizeof(key))) return;
+#endif
     info.format = WIFI_PMK_FORMAT;
     memcpy(info.pmk, output, sizeof(info.pmk));
     if (syscfg_read(WIFI_PMK_INFO, &old, sizeof(old)) == sizeof(old) &&

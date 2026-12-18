@@ -1,6 +1,4 @@
 #include "app_config.h"
-#include "video_config.h"
-#include "net_memory.h"
 
 #if TCFG_EXT_WIFI_ENABLE
 #include "system/includes.h"

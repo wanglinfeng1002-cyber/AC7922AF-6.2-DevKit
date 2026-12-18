@@ -1,7 +1,7 @@
 #include "app_config.h"
 #include "system/includes.h"
 #include "event/key_event.h"
-#ifdef CONFIG_BT_ENABLE
+#if defined(CONFIG_BT_ENABLE) && !defined(CONFIG_EVEREST)
 #include "bt_common.h"
 #include "event/bt_event.h"
 #include "btstack/avctp_user.h"
@@ -9,6 +9,9 @@
 #include "btstack/le/le_common_define.h"
 #endif
 #include "asm/power_interface.h"
+#ifdef CONFIG_DEVKIT_WORKSPACE
+#include "asm/power/power_reset.h"
+#endif
 #if ENABLE_LCD_AXS15260D_TEST
 #include "asm/cache.h"
 #endif
@@ -24,7 +27,7 @@
 /*中断列表 */
 const struct irq_info irq_info_table[] = {
     //中断号   //优先级0-7   //注册的cpu(0或1)
-#ifdef CONFIG_BT_ENABLE
+#if defined(CONFIG_BT_ENABLE) && !defined(CONFIG_EVEREST)
     { IRQ_BT_TIMEBASE_IDX,  5,   0    },
 #endif
 #if CPU_CORE_NUM == 1
@@ -63,7 +66,7 @@ const struct task_info task_info_table[] = {
     {"RtmpCmdQTask",        17,     300,       0 },
     {"wl_rx_irq_thread",     5,     256,       0 },
 #endif
-#ifdef CONFIG_BT_ENABLE
+#if defined(CONFIG_BT_ENABLE) && !defined(CONFIG_EVEREST)
     {"btencry",             14,     512,      128 },
     {"btctrler",            19,     512,      384 },
     {"btstack",             18,     768,      384 },
@@ -119,7 +122,7 @@ static int key_event_handler(struct key_event *key)
     return TRUE;
 }
 
-#if defined(CONFIG_BT_ENABLE) && defined(CONFIG_HW_TEST_MODE) && CONFIG_HW_TEST_MODE
+#if defined(CONFIG_BT_ENABLE) && !defined(CONFIG_EVEREST)
 static void hw_ble_start_advertising(void)
 {
     /* Flags 和完整设备名，使用 100 ms 间隔在三个广播信道发送。 */
@@ -156,7 +159,7 @@ void app_default_event_handler(struct sys_event *event)
     case SYS_NET_EVENT:
         break;
     case SYS_BT_EVENT:
-#if defined(CONFIG_BT_ENABLE) && defined(CONFIG_HW_TEST_MODE) && CONFIG_HW_TEST_MODE
+#if defined(CONFIG_BT_ENABLE) && !defined(CONFIG_EVEREST)
         if (event->from == BT_EVENT_FROM_CON &&
             ((struct bt_event *)event->payload)->event == BT_STATUS_INIT_OK) {
             hw_ble_start_advertising();
@@ -258,9 +261,7 @@ static void tp_delayed_init_task(void *p)
         printf("⚠️ AXS15260触摸初始化失败，继续显示LVGL页面\n");
     }
 
-    while (1) {
-        os_time_dly(1000);
-    }
+    os_task_del("tp_delay_init");
 }
 #endif
 
@@ -269,7 +270,16 @@ static void tp_delayed_init_task(void *p)
  */
 void app_main(void)
 {
-#if defined(CONFIG_BT_ENABLE) && defined(CONFIG_HW_TEST_MODE) && CONFIG_HW_TEST_MODE
+#ifdef CONFIG_DEVKIT_WORKSPACE
+    extern const char *chipmoe_web_build(void);
+    printf("[DevKit workspace] %s\n", chipmoe_web_build());
+    printf("[workspace] reset mclr=%d sw=%d wdt=%d/%d lvd=%d por=%d exception=%d assert=%d\n",
+           is_reset_source(P33_MCLR_RST), is_reset_source(P33_SOFT_RST),
+           is_reset_source(P33_WDT_RST), is_reset_source(P11_WDT_RST),
+           is_reset_source(P33_VDDIO_LVD_RST), is_reset_source(P33_VDDIO_POR_RST),
+           is_system_reset(EXCEPTION_FLAG), is_system_reset(ASSERT_FLAG));
+#endif
+#if defined(CONFIG_BT_ENABLE) && !defined(CONFIG_EVEREST)
     u8 ble_addr[6];
     bt_make_ble_address(ble_addr, (u8 *)bt_get_mac_addr());
     le_controller_set_mac(ble_addr);

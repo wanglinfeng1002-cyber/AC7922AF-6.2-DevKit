@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".linein_file.data.bss")
+#pragma data_seg(".linein_file.data")
+#pragma const_seg(".linein_file.text.const")
+#pragma code_seg(".linein_file.text")
 #endif
 #include "source_node.h"
 #include "audio_adc.h"
@@ -174,7 +174,7 @@ static void adc_linein_output_handler(void *_hdl, s16 *data, int len)
 
 static void *linein_init(void *source_node, struct stream_node *node)
 {
-    struct linein_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct linein_file_hdl *hdl = zalloc(sizeof(*hdl));
     hdl->source_node = source_node;
     node->type |= NODE_TYPE_IRQ;
 
@@ -318,9 +318,9 @@ static void linein_release(void *_hdl)
 {
     struct linein_file_hdl *hdl = (struct linein_file_hdl *)_hdl;
     if (hdl->adc_buf) {
-        /* media_free(hdl->adc_buf);  */ //由adc 驱动释放buffer
+        /* free(hdl->adc_buf);  */ //由adc 驱动释放buffer
     }
-    media_free(hdl);
+    free(hdl);
 }
 
 REGISTER_SOURCE_NODE_PLUG(linein_file_plug) = {

@@ -1,7 +1,7 @@
-#ifndef __VIDEO_MEMORY_H__
-#define __VIDEO_MEMORY_H__
+#ifndef __MEMORY_H
+#define __MEMORY_H
 
-#include "generic/typedef.h"
+#include "asm/cpu.h"
 
 typedef enum {
     DDR_MEMORY = 0,    ///< Surface
@@ -25,12 +25,9 @@ uint8_t *get_mem_addr(memory *mem);
 
 u32 get_mem_size(memory *mem);
 
-u8 *video_ram_nocache_malloc(u32 size);
-
-void video_ram_nocache_free(u8 *buf);
-
+u8 *video_ram_malloc(u32 size);
 u8 *video_ram_cache_malloc(u32 size, u8 align);
-
 void video_ram_cache_free(u8 *buf);
+void video_ram_free(u8 *buf);
 
 #endif

@@ -29,7 +29,7 @@ int get_update_data(const char *url)
     const struct net_download_ops *ops = &http_ops;
     void *update_fd = NULL;
 
-    httpcli_ctx *ctx = (httpcli_ctx *)update_calloc(1, sizeof(httpcli_ctx));
+    httpcli_ctx *ctx = (httpcli_ctx *)calloc(1, sizeof(httpcli_ctx));
     if (NULL == ctx) {
         return -1;
     }
@@ -51,7 +51,7 @@ int get_update_data(const char *url)
         goto __exit;
     }
 
-    buffer = (u8 *)update_malloc(PER_RECV_SIZE);
+    buffer = (u8 *)malloc(PER_RECV_SIZE);
     if (!buffer) {
         goto __exit;
     }
@@ -95,13 +95,13 @@ int get_update_data(const char *url)
 
 __exit:
     if (buffer) {
-        update_free(buffer);
+        free(buffer);
     }
     if (update_fd) {
         net_fclose(update_fd, error);
     }
     ops->close(ctx);
-    update_free(ctx);
+    free(ctx);
 
     return error;
 }

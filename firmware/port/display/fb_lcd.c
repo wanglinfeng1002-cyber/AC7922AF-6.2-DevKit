@@ -39,7 +39,7 @@
 
 struct fb_lcd_t {
     void *lcd;
-    void *next_disp;/* 下一帧待显示的next_fb地址 */
+    void *volatile next_disp;/* 下一帧待显示的next_fb地址 */
     volatile u8 lcd_kick_start;
     u8 lcd_type;
     u8 interpolation_en;
@@ -88,7 +88,7 @@ u8 *fb_combine_get_outbuf(u8 id);
 static void __fb_buf_clear(u8 *frame_buffer, u32 frame_size, u32 format)
 {
     if (format == FB_COLOR_FORMAT_YUV422) {
-        for (int i = 0; i < frame_size; i += 4) {
+        for (u32 i = 0; i < frame_size; i += 4) {
             frame_buffer[i] = 0x00;
             frame_buffer[i + 1] = 0x80;
             frame_buffer[i + 2] = 0x00;
@@ -123,9 +123,9 @@ static u16 __fb_abs(int x, int y, u8 *flag)
 
 static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
 {
-    u32 cur_line = 0;
     if (!wait_line) {
 #if 0
+        u32 cur_line = 0;
         // TODO : cur_line 计算受中断影响，不同场景会出现计算有误差,导致cur_line不准影响判断
         //只要当前dmm读的行数大于最小被追上的行,则不用等line pend
         if (g_dmm_line_period) {
@@ -152,6 +152,13 @@ static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
 static volatile u32 g_fb_lcd_vsync_cnt;
 static OS_SEM *g_fb_lcd_vsync_sem;
 
+#if   defined(CONFIG_EVEREST)
+u32 everest_rotate_us, everest_wait_us, everest_latched, everest_swap_timeouts;
+static u32 everest_pending;
+static OS_SEM everest_swap_sem;
+static volatile u8 everest_swap_sem_ready;
+#endif
+
 u32 fb_lcd_get_vsync_cnt(u8 id)
 {
     (void)id;
@@ -176,6 +183,11 @@ static void *__fb_lcd_frame_end_hook_func(void)
     }
     void *cur_fb = __this->next_disp;
     __this->next_disp = NULL;
+#if   defined(CONFIG_EVEREST)
+    if (everest_swap_sem_ready) {
+        os_sem_post(&everest_swap_sem);
+    }
+#endif
 
     return cur_fb;
 }
@@ -196,27 +208,58 @@ static int __fb_lcd_frame_swap_flush(u8 id, u8 *frame_buffer)
     return 0;
 }
 
-#ifdef CONFIG_WORKSPACE_SYNC_ROTATION
-static u8 s_workspace_ready[FB_MAX_OUT_NUM];
-static u8 s_workspace_first_frame_done;
 
-void fb_lcd_set_workspace_ready(u8 id, u8 ready)
-{
-    if (id < FB_MAX_OUT_NUM) s_workspace_ready[id] = ready;
-}
-
-int fb_lcd_workspace_first_frame_done(void)
-{
-    return s_workspace_first_frame_done;
-}
-
+#if defined(CONFIG_WORKSPACE_SYNC_ROTATION) || defined(CONFIG_EVEREST)
 /* 工作台仅有一个不透明的全屏 UI 图层。直接旋转到空闲显存，
  * 等面板在帧边界接收后再归还源图，避免异步合成读取已被 LVGL 复用的帧。 */
-int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map)
+#ifdef CONFIG_EVEREST
+static int everest_present_layer(u8 id, const struct fb_map_user *map, int pipeline);
+
+/* 有界 VSYNC 等待：先经 everest_swap_sem 限时等待
+ * （60 ms 上限）并确认 next_disp 已清空且 dmm_addr_base 已切到目标地址，
+ * 再调用 IOCTL_LCD_RGB_WAIT_FB_SWAP_FINISH 回收驱动完成信号，杜绝偶发竞态
+ * 导致未清 everest_pending 并在下一帧永久卡死在无限阻塞 ioctl 上。 */
+static int everest_wait_scanout(u8 id, u32 target)
 {
-    if (id >= FB_MAX_OUT_NUM) return 0;
-    /* The initial putmap only advances the SDK's buffer state. */
-    if (!s_workspace_ready[id]) return 1;
+    u32 start = get_system_us();
+    for (;;) {
+        if (!__this->next_disp && CPU_ADDR(dmm_addr_base) == target) {
+            dev_ioctl(__this->lcd, IOCTL_LCD_RGB_WAIT_FB_SWAP_FINISH, target);
+            ++everest_latched;
+            return 1;
+        }
+        if (get_system_us() - start >= 60000) {
+            break;
+        }
+        if (!__this->next_disp) {
+            /* ISR 先清空 next_disp 再由硬件更新 dmm_addr_base，短暂自旋等待落位。 */
+            continue;
+        }
+        if (everest_swap_sem_ready && os_sem_pend(&everest_swap_sem, 6) == OS_TIMEOUT) {
+            break;
+        }
+    }
+    ++everest_swap_timeouts;
+    printf("[Everest] swap not confirmed next=%x dmm=%x tgt=%x to=%u\n",
+           (u32)__this->next_disp, CPU_ADDR(dmm_addr_base), target, everest_swap_timeouts);
+    return 0;
+}
+
+int fb_lcd_present_single_layer(u8 id, const struct fb_map_user *map)
+{
+    return everest_present_layer(id, map, 0);
+}
+
+int everest_queue_layer(const struct fb_map_user *map)
+{
+    return everest_present_layer(0, map, 1);
+}
+
+static int everest_present_layer(u8 id, const struct fb_map_user *map, int pipeline)
+#else
+int fb_lcd_present_single_layer(u8 id, const struct fb_map_user *map)
+#endif
+{
     if (__this->out_buf_num != 2 || !map || !map->baddr ||
         map->width != __this->out_h || map->height != __this->out_w ||
         map->rotate || map->mirror || map->xoffset || map->yoffset ||
@@ -224,18 +267,53 @@ int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map)
         return 0;
     }
 
+#if   defined(CONFIG_EVEREST)
+    /* 最多一帧待切换。轮到下一次旋转时先有界等待扫描切换完成并清理悬挂状态，
+     * 确认扫描地址后才允许把上一块显存交给旋转器；超时则安全放弃本帧并清除
+     * pending，避免下一帧进入无限等待导致 LVGL 主线程死锁。 */
+    if (everest_pending) {
+        u32 start = get_system_us();
+        int latched = everest_wait_scanout(id, everest_pending);
+        everest_wait_us += get_system_us() - start;
+        if (!latched) {
+            if (__this->next_disp == (void *)everest_pending) {
+                __this->next_disp = NULL;
+            }
+            everest_pending = 0;
+            return 1;
+        }
+        everest_pending = 0;
+    }
+#endif
     u32 scanning = CPU_ADDR(dmm_addr_base);
     u32 target = (__this->out_buf[0] == scanning) ? __this->out_buf[1] : __this->out_buf[0];
     int elapsed = fb_frame_buf_rotate(map->baddr, (u8 *)target, map->width, map->height, 0,
                                       __this->out_w, __this->out_h, 0, __this->rotate, 0, 0,
                                       map->format, __this->out_format, 0);
     if (elapsed >= 0) {
-#if WORKSPACE_DISPLAY_BENCH
-        uint32_t before_swap = get_system_us();
-#endif
+#if   defined(CONFIG_EVEREST)
+        if (!__this->lcd_kick_start) {
+            __fb_lcd_frame_swap_flush(id, (u8 *)target);
+        } else {
+            if (everest_swap_sem_ready) {
+                os_sem_set(&everest_swap_sem, 0);
+            }
+            everest_pending = target;
+            __asm__ volatile("" ::: "memory");
+            __this->next_disp = (void *)target;
+            if (pipeline) {
+                everest_rotate_us += elapsed;
+            } else {
+                u32 w0 = get_system_us();
+                if (!everest_wait_scanout(id, target) && __this->next_disp == (void *)target) {
+                    __this->next_disp = NULL;
+                }
+                everest_pending = 0;
+                everest_wait_us += get_system_us() - w0;
+            }
+        }
+#else
         __fb_lcd_frame_swap_flush(id, (u8 *)target);
-#if WORKSPACE_DISPLAY_BENCH
-        workspace_bench_scan(elapsed, get_system_us() - before_swap, CPU_ADDR(dmm_addr_base) == target);
 #endif
         static u8 verified_slots;
         u8 slot = target == __this->out_buf[1];
@@ -244,14 +322,10 @@ int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map)
             printf("[workspace LCD] VSYNC slot=%u scan=%x -> %x rotate=%d us\n",
                    slot, scanning, target, elapsed);
         }
-        if (!s_workspace_first_frame_done && CPU_ADDR(dmm_addr_base) == target) {
-            s_workspace_first_frame_done = 1;
-#if !WORKSPACE_DISPLAY_BENCH
-            extern void devkit_backlight_pwm_set(u8 on);
-            devkit_backlight_pwm_set(1);
-#endif
-        }
     }
+#ifdef CONFIG_EVEREST
+    else return 0;
+#endif
     return 1;
 }
 #endif
@@ -665,6 +739,12 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
     u32 out_buf_size;
     u8 id = out_info ? out_info->out_id : 0;
     if (__this->lcd == NULL) {
+#if   defined(CONFIG_EVEREST)
+        if (!everest_swap_sem_ready) {
+            os_sem_create(&everest_swap_sem, 0);
+            everest_swap_sem_ready = 1;
+        }
+#endif
         // 打开lcd 设备
         fd = __fb_lcd_open_device(id);
 
@@ -674,6 +754,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
             __fb_lcd_set_buf_num(1);
 #else
             __fb_lcd_set_buf_num(2);
+#if !defined(CONFIG_WORKSPACE_SYNC_ROTATION) && !defined(CONFIG_EVEREST)
             if (__this->lcd_push_task_run == 0) {
                 //创建线程,用于异步等待vsync的动作
                 char async_lcd_task_name[20];
@@ -682,6 +763,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
                 __this->lcd_push_task_run = 1;
 
             }
+#endif
 #endif
         } else {
             if (__this->interpolation_en || __this->out_buf_x || __this->out_buf_y) {
@@ -740,6 +822,9 @@ int fb_lcd_device_close(u8 id)
         dev_close(__this->lcd);
         __this->lcd = NULL;
         __this->lcd_kick_start = 0;
+#if   defined(CONFIG_EVEREST)
+        everest_pending = 0;
+#endif
     }
     return 0;
 }

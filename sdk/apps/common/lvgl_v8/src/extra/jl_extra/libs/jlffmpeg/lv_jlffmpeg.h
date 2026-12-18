@@ -66,7 +66,6 @@ struct ffmpeg_context_s {
     ffmpeg_clock video_clk;
     int size;
     uint8_t *jpg_data;
-    uint8_t *jpg_data_unaligned;
     uint8_t *buf_act;
     uint8_t *buf1_data;
     uint8_t *buf1_ori;

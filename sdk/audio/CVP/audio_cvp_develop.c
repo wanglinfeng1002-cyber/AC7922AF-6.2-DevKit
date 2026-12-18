@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_cvp_develop.data.bss")
+#pragma data_seg(".audio_cvp_develop.data")
+#pragma const_seg(".audio_cvp_develop.text.const")
+#pragma code_seg(".audio_cvp_develop.text")
 #endif
 /*
  ***************************************************************************
@@ -209,7 +209,7 @@ static int sw_src_init(u8 nch, u16 insample, u16 outsample)
             ASSERT(sw_src_api);
             u32 sw_src_need_buf = sw_src_api->need_buf();
             g_printf("sw_src_buf:%d\n", sw_src_need_buf);
-            sw_src_buf = media_malloc(AUD_MODULE_CVP_1MIC_RUN, sw_src_need_buf);
+            sw_src_buf = malloc(sw_src_need_buf);
             ASSERT(sw_src_buf);
             RS_PARA_STRUCT rs_para_obj;
             rs_para_obj.nch = nch;
@@ -228,7 +228,7 @@ static int sw_src_init(u8 nch, u16 insample, u16 outsample)
     } else if (CONST_REF_SRC == 2) {
         if (insample != outsample) {
             printf("hw src ch %d, in %d, out %d\n", nch, insample, outsample);
-            ref_hw_src = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(struct audio_src_handle));
+            ref_hw_src = zalloc(sizeof(struct audio_src_handle));
             if (ref_hw_src) {
                 u8 channel = nch;
                 audio_hw_src_open(ref_hw_src, channel, AUDIO_RESAMPLE_SYNC_OUTPUT);
@@ -268,7 +268,7 @@ static void sw_src_exit(void)
 {
     if (CONST_REF_SRC == 1) {
         if (sw_src_buf) {
-            media_free(sw_src_buf);
+            free(sw_src_buf);
             sw_src_buf = NULL;
             sw_src_api = NULL;
         }
@@ -276,7 +276,7 @@ static void sw_src_exit(void)
         printf("[HW]ref_src_exit\n");
         if (ref_hw_src) {
             audio_hw_src_close(ref_hw_src);
-            media_free(ref_hw_src);
+            free(ref_hw_src);
             ref_hw_src = NULL;
         }
     }
@@ -470,7 +470,7 @@ int audio_aec_open(struct audio_aec_init_param_t *init_param, s16 enablebit, int
         return -1;
     }
 
-    /* aec_hdl = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(struct audio_aec_hdl)); */
+    /* aec_hdl = zalloc(sizeof(struct audio_aec_hdl)); */
     /* if (aec_hdl == NULL) { */
     /*     printf("aec_hdl malloc failed"); */
     /*     return -ENOMEM; */
@@ -543,21 +543,21 @@ int audio_aec_open(struct audio_aec_init_param_t *init_param, s16 enablebit, int
 
     if (aec_hdl->adc_ref_en == 0) {
         if (aec_hdl->output_way == 0) {
-            aec_hdl->spk_ref = media_malloc(AUD_MODULE_CVP_1MIC_RUN, aec_hdl->ref_size * MIC_BULK_MAX);
+            aec_hdl->spk_ref = zalloc(aec_hdl->ref_size * MIC_BULK_MAX);
         } else {
-            aec_hdl->spk_ref = media_malloc(AUD_MODULE_CVP_1MIC_RUN, aec_hdl->ref_size);
+            aec_hdl->spk_ref = zalloc(aec_hdl->ref_size);
         }
     }
     if (aec_hdl->output_way == 1) {
         u16 aec_ref_buf_size = AEC_REF_CBUF_SIZE * (aec_hdl->ref_sr / sample_rate) * aec_hdl->ref_channel;
-        u8 *aec_ref_buf = media_malloc(AUD_MODULE_CVP_1MIC_RUN, aec_ref_buf_size + sizeof(cbuffer_t));
+        u8 *aec_ref_buf = zalloc(aec_ref_buf_size + sizeof(cbuffer_t));
         aec_ref_cbuf = (cbuffer_t *)aec_ref_buf;
         printf("aec ref cbuf:%d\n", aec_ref_buf_size);
         if (aec_ref_cbuf) {
             cbuf_init(aec_ref_cbuf, aec_ref_buf + sizeof(cbuffer_t), aec_ref_buf_size);
             /* cbuf_write(aec_ref_cbuf, aec->output, 128); */
         } else {
-            printf("aec cbuf malloc failed\n");
+            printf("aec cbuf zalloc failed\n");
         }
     }
 
@@ -579,7 +579,7 @@ int audio_aec_open(struct audio_aec_init_param_t *init_param, s16 enablebit, int
 
     mem_stats();
 #if	0
-    aec_hdl->free_ram = media_malloc(AUD_MODULE_CVP_1MIC_RUN, 1024 * 63);
+    aec_hdl->free_ram = malloc(1024 * 63);
     mem_stats();
 #endif
     printf("audio_aec_open succ\n");
@@ -634,21 +634,21 @@ void audio_aec_close(void)
             sw_src_exit();
         }
         if (aec_ref_cbuf) {
-            media_free(aec_ref_cbuf);
+            free(aec_ref_cbuf);
             aec_ref_cbuf = NULL;
         }
 
         if (aec_hdl->spk_ref) {
-            media_free(aec_hdl->spk_ref);
+            free(aec_hdl->spk_ref);
             aec_hdl->spk_ref = NULL;
         }
 
         media_irq_disable();
         if (aec_hdl->free_ram) {
-            media_free(aec_hdl->free_ram);
+            free(aec_hdl->free_ram);
         }
 
-        /* media_free(aec_hdl); */
+        /* free(aec_hdl); */
         aec_hdl = NULL;
         media_irq_enable();
         printf("audio_aec_close succ\n");

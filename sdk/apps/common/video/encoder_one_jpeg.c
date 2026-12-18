@@ -1,5 +1,4 @@
 #include "asm/jpeg_codec.h"
-#include "video_config.h"
 #include "asm/hwi.h"
 #include "system/includes.h"
 #include "fs/fs.h"

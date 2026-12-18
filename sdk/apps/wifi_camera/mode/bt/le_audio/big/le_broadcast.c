@@ -23,7 +23,6 @@
 /* #define LOG_DUMP_ENABLE */
 #define LOG_CLI_ENABLE
 #include "debug.h"
-#include "app_memory.h"
 
 /*! \brief BIS丢包修复 */
 #define BIS_AUDIO_PLC_ENABLE  1
@@ -144,7 +143,7 @@ static inline void broadcast_mutex_post(OS_MUTEX *mutex, u32 line)
 
 static int big_event_to_user(int event, void *value, u32 len)
 {
-    int *evt = app_zalloc(sizeof(int) + len);
+    int *evt = zalloc(sizeof(int) + len);
     if (!evt) {
         return -ENOMEM;
     }
@@ -152,7 +151,7 @@ static int big_event_to_user(int event, void *value, u32 len)
     evt[0] = event;
     memcpy(&evt[1], value, len);
     sys_event_notify(SYS_BT_EVENT, BT_EVENT_FROM_BIG, evt, sizeof(int) + len);
-    app_free(evt);
+    free(evt);
 
     return 0;
 }
@@ -422,7 +421,7 @@ int broadcast_transmitter_connect_deal(void *priv, u8 mode)
     log_info("broadcast_transmitter_connect_deal");
     log_info("hdl->big_hdl:%d, hdl->bis_hdl:%d", hdl->big_hdl, hdl->bis_hdl[0]);
 
-    broadcast_hdl = (struct broadcast_hdl *)app_zalloc(sizeof(struct broadcast_hdl));
+    broadcast_hdl = (struct broadcast_hdl *)zalloc(sizeof(struct broadcast_hdl));
     ASSERT(broadcast_hdl, "broadcast_hdl is NULL");
 
     le_audio_switch_ops = get_broadcast_audio_sw_ops();
@@ -546,10 +545,10 @@ int broadcast_transmitter(big_parameter_t *params)
     }
 
     if (transmit_buf) {
-        app_free(transmit_buf);
+        free(transmit_buf);
     }
 
-    transmit_buf = app_zalloc(get_big_transmit_data_len());
+    transmit_buf = zalloc(get_big_transmit_data_len());
     ASSERT(transmit_buf, "transmit_buf is NULL");
 
     broadcast_role = BROADCAST_ROLE_TRANSMITTER;	//发送模式
@@ -592,7 +591,7 @@ int broadcast_receiver_connect_deal(void *priv)
     broadcast_mutex_post(&broadcast_mutex, __LINE__);
 
     if (!find) {
-        broadcast_hdl = (struct broadcast_hdl *)app_zalloc(sizeof(struct broadcast_hdl));
+        broadcast_hdl = (struct broadcast_hdl *)zalloc(sizeof(struct broadcast_hdl));
         ASSERT(broadcast_hdl, "broadcast_hdl is NULL");
     }
 
@@ -726,7 +725,7 @@ int broadcast_receiver_disconnect_deal(void *priv)
 #if BIS_TIMSTAMP_CONVERT_TO_LOCOAL_TIME
                 memset(&p->ts_convert, 0, sizeof(struct bis_ts_convert_hdl));
 #endif
-                app_free(p);
+                free(p);
             } else {
                 memset(&p->bis_hdl_info[index], 0, sizeof(bis_hdl_info_t));
             }
@@ -762,7 +761,7 @@ int broadcast_receiver_disconnect_deal(void *priv)
                 spin_lock(&broadcast_lock);
             }
 
-            app_free(p);
+            free(p);
         }
     }
 
@@ -1235,7 +1234,7 @@ int broadcast_close(u8 big_hdl)
 #if BIS_TIMSTAMP_CONVERT_TO_LOCOAL_TIME
         memset(&p->ts_convert, 0, sizeof(struct bis_ts_convert_hdl));
 #endif
-        app_free(p);
+        free(p);
     }
 
     spin_unlock(&broadcast_lock);

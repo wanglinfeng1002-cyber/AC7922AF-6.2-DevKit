@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "jlstream.h"
 #include "classic/tws_api.h"
 #include "media/audio_base.h"
@@ -60,7 +54,7 @@ void *local_tws_player_open(struct local_tws_player_param *param)
         return NULL;
     }
 
-    struct local_tws_player *player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    struct local_tws_player *player = zalloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
@@ -68,7 +62,7 @@ void *local_tws_player_open(struct local_tws_player_param *param)
     player->stream = jlstream_pipeline_parse(uuid, NODE_UUID_LOCAL_TWS_SINK);
     if (!player->stream) {
         log_error("create local_tws stream faild");
-        media_free(player);
+        free(player);
         return NULL;
     }
     jlstream_set_scene(player->stream, STREAM_SCENE_LOCAL_TWS);
@@ -99,7 +93,7 @@ void *local_tws_player_open(struct local_tws_player_param *param)
     int err = jlstream_start(player->stream);
     if (err) {
         jlstream_release(player->stream);
-        media_free(player);
+        free(player);
         return NULL;
     }
 
@@ -122,7 +116,7 @@ void local_tws_player_close(void *priv)
         jlstream_stop(player->stream, 0);
         jlstream_release(player->stream);
     }
-    media_free(player);
+    free(player);
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"local_tws");
 }
 

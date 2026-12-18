@@ -26,9 +26,6 @@
 <Add option="-mllvm -pi32v2-large-program=true" />
 <Add option="-fms-extensions" />
 <Add option="-DSUPPORT_MS_EXTENSIONS" />
-<Add option="-DAUDIO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DVIDEO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DUI_SUPPORT_MS_EXTENSIONS" />
 <Add option="-w" />
 <Add option="-DCONFIG_RELEASE_ENABLE" />
 <Add option="-DCONFIG_CPU_WL83" />
@@ -139,8 +136,6 @@
 <Add directory="../../../../apps/common/lvgl_v8/demos/amap/gps/map" />
 <Add directory="../../../../apps/common/lvgl_v8/demos/amap/gps" />
 <Add directory="../../../../apps/common/lvgl_v8/demos/amap" />
-<Add directory="../../../../apps/common/lvgl_v8/demos/map" />
-<Add directory="../../../../apps/common/lvgl_v8/src/misc" />
 <Add directory="../../../../apps/common/lvgl_v8/src/draw/jl/jl_dma2d" />
 <Add directory="../../../../apps/wifi_camera/lvgl_v8_ui_app/style_JL/generated" />
 <Add directory="../../../../apps/wifi_camera/lvgl_v8_ui_app/style_JL/generated/gui_events" />
@@ -418,6 +413,8 @@
 </ExtraCommands>
 </Target>
 </Build>
+<Unit filename="../../../../apps/common/asr/jlkws/jlkws.c"><Option compilerVer="CC"/></Unit>
+<Unit filename="../../../../apps/common/asr/jlkws/jlsp_far_keyword.h" />
 <Unit filename="../../../../apps/common/audio_music/audio_enc_aec_data.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/c++/cpp_run_init.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/c++/cxx_runtime.cpp">
@@ -941,12 +938,6 @@
 <Unit filename="../../../../apps/common/lvgl_v8/demos/keypad_encoder/lv_demo_keypad_encoder.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/lvgl_v8/demos/keypad_encoder/lv_demo_keypad_encoder.h" />
 <Unit filename="../../../../apps/common/lvgl_v8/demos/lv_demos.h" />
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/graph_tile.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/graph_tile.h" />
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_route.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_route.h" />
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_tiles.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_tiles.h" />
 <Unit filename="../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_corner_large.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause_large.c"><Option compilerVer="CC"/></Unit>
@@ -1627,7 +1618,6 @@
 <Unit filename="../../../../apps/common/screen_mirror/screen_mirror_adapter.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/screen_mirror/screen_mirror_api.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/screen_mirror/screen_mirror_api.h" />
-<Unit filename="../../../../apps/common/system/app_memory.h" />
 <Unit filename="../../../../apps/common/system/app_power_manage.h" />
 <Unit filename="../../../../apps/common/system/device_mount.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/system/flash_write_protect.c"><Option compilerVer="CC"/></Unit>
@@ -1715,6 +1705,7 @@
 <Unit filename="../../../../apps/common/usb/device/usb_device.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/usb/device/user_setup.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/usb/device/uvc.c"><Option compilerVer="CC"/></Unit>
+<Unit filename="../../../../apps/common/usb/device/uvc_test_data.h" />
 <Unit filename="../../../../apps/common/usb/host/adb.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/usb/host/adb.h" />
 <Unit filename="../../../../apps/common/usb/host/aoa.c"><Option compilerVer="CC"/></Unit>
@@ -1771,7 +1762,6 @@
 <Unit filename="../../../../apps/common/video/simple_avi_unpkg.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/video/simple_avi_unpkg.h" />
 <Unit filename="../../../../apps/common/video/user_video_rec.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/video/video_config.h" />
 <Unit filename="../../../../apps/common/video/video_dec_demo.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/video/video_rec_demo.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/wifi_camera/app_database.c"><Option compilerVer="CC"/></Unit>
@@ -1788,7 +1778,6 @@
 <Unit filename="../../../../apps/wifi_camera/board/wl83/jlstream_node_cfg.h" />
 <Unit filename="../../../../apps/wifi_camera/board/wl83/sdk_config.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/wifi_camera/board/wl83/sdk_config.h" />
-<Unit filename="../../../../apps/wifi_camera/ddr_switch_demo.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/wifi_camera/include/action.h" />
 <Unit filename="../../../../apps/wifi_camera/include/app_config.h" />
 <Unit filename="../../../../apps/wifi_camera/include/app_database.h" />
@@ -2027,6 +2016,7 @@
 <Unit filename="../../../../audio/cpu/wl83/audio_dai/audio_pdm.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../audio/cpu/wl83/audio_dai/audio_pdm.h" />
 <Unit filename="../../../../audio/cpu/wl83/audio_setup.c"><Option compilerVer="CC"/></Unit>
+<Unit filename="../../../../audio/cpu/wl83/media_memory_manager.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../audio/effect/audio_dc_offset_remove.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../audio/effect/audio_dc_offset_remove.h" />
 <Unit filename="../../../../audio/effect/audio_pitch_speed_api.c"><Option compilerVer="CC"/></Unit>
@@ -2712,7 +2702,6 @@
 <Unit filename="../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_struct.h" />
 <Unit filename="../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_types.h" />
 <Unit filename="../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_values.h" />
-<Unit filename="../../../../include_lib/net/net_memory.h" />
 <Unit filename="../../../../include_lib/net/network_download/net_audio_buf.h" />
 <Unit filename="../../../../include_lib/net/network_download/net_download.h" />
 <Unit filename="../../../../include_lib/net/server/ctp_server.h" />

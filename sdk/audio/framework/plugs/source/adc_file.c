@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".adc_file.data.bss")
+#pragma data_seg(".adc_file.data")
+#pragma const_seg(".adc_file.text.const")
+#pragma code_seg(".adc_file.text")
 #endif
 #include "source_node.h"
 #include "audio_adc.h"
@@ -342,7 +342,7 @@ void audio_mic_data_align(s16 *in_data, s16 *out_data, int len, u32 mic_ch, u8 m
     /* u8 max_mic_num = AUDIO_ADC_MAX_NUM; //打开的mic个数 */
     int i, j, tmp_len;
     u8 adc_seq = 0;
-    /* u8 *adc_seq_buf = media_zalloc(AUD_MODULE_ADC, mic_num); */
+    /* u8 *adc_seq_buf = zalloc(mic_num); */
     u8 adc_seq_buf[AUDIO_ADC_MAX_NUM];
     /*获取使用的mic数据的相对位置*/
     for (j = 0; j < max_mic_num; j++) {
@@ -375,7 +375,7 @@ void audio_mic_data_align(s16 *in_data, s16 *out_data, int len, u32 mic_ch, u8 m
             memcpy(&s16_dst[mic_num * i], s16_tmp_dst, tmp_len);
         }
     }
-    /* media_free(adc_seq_buf); */
+    /* free(adc_seq_buf); */
 }
 
 /**
@@ -462,7 +462,7 @@ static void adc_mic_output_handler(void *_hdl, s16 *data, int len)
 
 static void *adc_init(void *source_node, struct stream_node *node)
 {
-    struct adc_file_hdl *hdl = media_zalloc(AUD_MODULE_ADC, sizeof(*hdl));
+    struct adc_file_hdl *hdl = zalloc(sizeof(*hdl));
     if (!hdl) {
         return NULL;
     }
@@ -487,7 +487,7 @@ static void adc_ioc_get_fmt(struct adc_file_hdl *hdl, struct stream_fmt *fmt)
     if (hdl->scene == STREAM_SCENE_ESCO) {
         hdl->adc_f = &esco_adc_f;
     } else if (!hdl->adc_f) {
-        hdl->adc_f = media_zalloc(AUD_MODULE_ADC, sizeof(struct adc_file_common));
+        hdl->adc_f = zalloc(sizeof(struct adc_file_common));
     }
     hdl->adc_f->hdl = hdl;
     if (!jlstream_read_node_data_new(NODE_UUID_ADC, hdl->node->subid, (void *) & (hdl->adc_f->cfg), hdl->name)) {
@@ -768,10 +768,10 @@ static void adc_release(void *_hdl)
 {
     struct adc_file_hdl *hdl = (struct adc_file_hdl *)_hdl;
     if (hdl->adc_f && hdl->scene != STREAM_SCENE_ESCO) {
-        media_free(hdl->adc_f);
+        free(hdl->adc_f);
         hdl->adc_f = NULL;
     }
-    media_free(hdl);
+    free(hdl);
     esco_adc_f.hdl = NULL;
 }
 

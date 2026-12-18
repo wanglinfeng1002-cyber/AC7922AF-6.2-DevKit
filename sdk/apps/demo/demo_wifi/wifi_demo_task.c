@@ -528,10 +528,8 @@ static int wifi_event_callback(void *network_ctx, enum WIFI_EVENT event)
         printf("WIFI_EVENT_P2P_WSC_OPERATION device name[%d] = %.*s, mac = %02x:%02x:%02x:%02x:%02x:%02x\n",
                sta_info->dev_name_len, sta_info->dev_name_len, sta_info->dev_name,
                sta_info->dev_addr[0], sta_info->dev_addr[1], sta_info->dev_addr[2], sta_info->dev_addr[3], sta_info->dev_addr[4], sta_info->dev_addr[5]);
-#if !defined CONFIG_NO_SDRAM_ENABLE || defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
         void p2p_wsc_trigger(void);
         p2p_wsc_trigger();
-#endif
         break;
     default:
         break;
@@ -652,65 +650,8 @@ char *get_wifi_auth_mode(WIFI_802_11_AUTH_MODE mode)
     }
 }
 
-
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-extern u32 bss_size;
-extern u32 bss_begin;
-extern u32 data_vma;
-extern u32 data_lma;
-extern u32 data_size;
-extern const int LZ4_DATA_CODE_ENABLE;
-
-#include "asm/cache.h"
-#include "asm/dma.h"
-
-void ddr_exit_hibernate(void);
-void ddr_enter_hibernate(void);
-void app_load_data(void);
-void dma_startup_memcopy(void *src, void *dst, u32 len);
-
-static void wifi_load_to_ext_memory(void)
-{
-    log_info("bss_size:%x  bss_addr:%x  data_lma:%x  data_vma:%x  data_size:%d", &bss_size, &bss_begin, &data_lma, &data_vma, &data_size);
-
-    ddr_exit_hibernate();
-
-    os_time_dly(10);
-
-    if (LZ4_DATA_CODE_ENABLE) {
-        app_load_data();
-    } else {
-        DcuFlushinvAll();
-        dma_copy_sync(NO_CACHE_ADDR(&data_vma), &data_lma, &data_size);
-    }
-
-    dma_memset_sync(NO_CACHE_ADDR(&bss_begin), 0, &bss_size);
-
-    wifi_set_store_ssid_cnt(NETWORK_SSID_INFO_CNT);
-    wifi_set_event_callback(wifi_event_callback);
-
-    wifi_rf_on();
-    wifi_on();
-}
-
-static void wifi_unload_to_ext_memory(void)
-{
-    wifi_off();
-    wifi_rf_off();
-    os_time_dly(10);
-    DcuFlushinvAll();
-    DcuWaitIdle();
-    ddr_enter_hibernate();
-}
-#endif
-
-
 static void wifi_demo_task(void *priv)
 {
-#if defined CONFIG_NO_SDRAM_ENABLE && !defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    void lwip_set_small_cfg(void);
-    lwip_set_small_cfg();
-#endif
 #if 1
 
     wifi_set_store_ssid_cnt(NETWORK_SSID_INFO_CNT);
@@ -787,15 +728,9 @@ static void wifi_demo_task(void *priv)
             os_time_dly(50 * 100);
         }
 #else
-        os_time_dly(5 * 100);
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-        wifi_unload_to_ext_memory();
-#endif
+        os_time_dly(50 * 100);
 //        wifi_off();
-        os_time_dly(3 * 100);
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-        wifi_load_to_ext_memory();
-#endif
+        os_time_dly(5 * 100);
 //        wifi_on();
 
 #endif // WIFI_MODE_CYCLE_TEST

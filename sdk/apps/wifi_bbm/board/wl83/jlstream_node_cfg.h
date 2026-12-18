@@ -141,7 +141,7 @@
 #define TCFG_VBASS_NODE_ENABLE 1 // Virtual Bass
 #define TCFG_VIRTUAL_BASS_CLASSIC_NODE_ENABLE 0 // Multi Frequency Generator
 #define TCFG_VIRTUAL_BASS_PRO_MODULE_NODE_ENABLE 0 // Virtual Bass Pro
-#define TCFG_VIRTUAL_DATA_RX_NODE_ENABLE 1 // 虚拟源输入
+#define TCFG_VIRTUAL_DATA_RX_NODE_ENABLE 0 // 虚拟源输入
 #define TCFG_VIRTUAL_DATA_TX_NODE_ENABLE 1 // 虚拟源输出
 #define TCFG_VIRTUAL_SURROUND_PRO_MODULE_NODE_ENABLE 0 // Virtual Surround 2to5、Virtual Surround Pro
 #define TCFG_VIRTUAL_SURROUND_PRO_NODE_ENABLE 0 // upmix 2to5

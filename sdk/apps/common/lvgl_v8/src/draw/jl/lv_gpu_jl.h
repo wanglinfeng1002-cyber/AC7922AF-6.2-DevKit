@@ -41,8 +41,6 @@ typedef lv_draw_sw_ctx_t lv_draw_jl_ctx_t;
 
 void lv_draw_jl_init(void);
 
-void lv_draw_jl_deinit(void);
-
 void lv_draw_jl_ctx_init(struct _lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx);
 
 void lv_draw_jl_ctx_deinit(struct _lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx);

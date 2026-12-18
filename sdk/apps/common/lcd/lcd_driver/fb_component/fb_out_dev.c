@@ -50,12 +50,6 @@ static int fb_out_dev_init(const struct dev_node *node, void *_data)
     fb_combine_init(); /* fb合成模块初始化 */
     return 0;
 }
-
-static int fb_out_dev_uninit(const struct dev_node *node, void *_data)
-{
-    return 0;
-}
-
 static int fb_out_dev_open(const char *name, struct device **device, void *arg)
 {
     int err = 0;
@@ -64,7 +58,7 @@ static int fb_out_dev_open(const char *name, struct device **device, void *arg)
         return -1;
     }
     //申请一个fb输出节点
-    struct fb_out_t *p = (struct fb_out_t *)ui_zalloc(sizeof(struct fb_out_t));
+    struct fb_out_t *p = (struct fb_out_t *)zalloc(sizeof(struct fb_out_t));
     struct fb_draw_info *info = (struct fb_draw_info *)arg;
     u8 id = info->out_id;
     fb_combine_mutex_enter(id);
@@ -156,27 +150,23 @@ static int fb_out_dev_close(struct device *device)
     fb_combine_mutex_enter(id);
     fb_combine_list_del(p);
     if (p) {
-        ui_free(p);
+        free(p);
     }
 
     if (_open_fb) {
         _open_fb--;
     }
     if (_open_fb == 0) {
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-        fb_lcd_device_close(id);
-#endif
-        /* fb_lcd_buf_clear(id); */
+        /* fb_lcd_device_close(); */
+        /* fb_lcd_buf_clear(); */
 
         fb_combine_close(id);
     }
     fb_combine_mutex_exit(id);
     return 0;
 }
-
 const struct device_operations fb_out_dev_ops = {
     .init = fb_out_dev_init,
-    .uninit = fb_out_dev_uninit,
     .open = fb_out_dev_open,
     .ioctl = fb_out_dev_ioctl,
     .close = fb_out_dev_close,

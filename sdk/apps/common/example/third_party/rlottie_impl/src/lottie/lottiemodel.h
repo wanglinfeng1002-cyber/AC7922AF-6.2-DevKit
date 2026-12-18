@@ -1,5 +1,3 @@
-extern void ui_free(void *ptr);
-extern char *ui_strdup(const char *s);
 /*
  * Copyright (c) 2020 Samsung Electronics Co., Ltd. All rights reserved.
 
@@ -385,11 +383,12 @@ public:
     // special function only for type T=PathData
     template <typename forT = PathData>
     auto value(int frameNo, VPath &path) const ->
-    typename std::enable_if_t<std::is_same<T, forT>::value, void>
-    {
-        if (isStatic()) {
+    typename std::enable_if_t<std::is_same<T, forT>::value, void> {
+        if (isStatic())
+        {
             value().toPath(path);
-        } else {
+        } else
+        {
             const auto &vec = animation().frames_;
             if (vec.front().start_ >= frameNo) {
                 return vec.front().value_.start_.toPath(path);
@@ -527,7 +526,7 @@ public:
     ~Object() noexcept
     {
         if (!shortString() && mPtr) {
-            ui_free(mPtr);
+            free(mPtr);
         }
     }
     Object(const Object &) = delete;
@@ -566,7 +565,7 @@ public:
                 strncpy(mData._buffer, name, len + 1);
             } else {
                 setShortString(false);
-                mPtr = ui_strdup(name);
+                mPtr = strdup(name);
             }
         }
     }

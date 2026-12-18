@@ -108,7 +108,6 @@ u8 get_unactive_device_call_status(void);
 #endif
 #if TCFG_USER_TWS_ENABLE
 #include "multi_box_strategy.c"
-#include "app_memory.h"
 #endif
 
 
@@ -189,14 +188,14 @@ static void bt_connect_vol_sync(void *p)
 
 #if TCFG_USER_TWS_ENABLE
     if (tws_api_get_role() == TWS_ROLE_SLAVE) {
-        app_free(p);
+        free(p);
         return;
     }
 #endif
 
     //连接手机后主动请求一次音量同步
     bt_cmd_prepare_for_addr((u8 *)p, USER_CTRL_CMD_SYNC_VOL_INC, 0, NULL);
-    app_free(p);
+    free(p);
 }
 #endif
 
@@ -225,7 +224,7 @@ static int bt_connction_status_event_handler(void *evt)
         bt_cmd_prepare(USER_CTRL_MAP_READ_TIME, 0, NULL);
 #endif
 #if TCFG_BT_VOL_SYNC_ENABLE
-        u8 *vol_addr = app_malloc(6);
+        u8 *vol_addr = malloc(6);
         if (vol_addr) {
             memcpy(vol_addr, bt->args, 6);
             __this->vol_sync_timer = sys_timeout_add(vol_addr, bt_connect_vol_sync, 2000);
@@ -971,6 +970,7 @@ static int bt_key_long(struct key_event *key)
         app_send_message(APP_MSG_BT_MUSIC_PREV, 0);
         break;
     case KEY_VOLUME_INC:
+    case KEY_DOWN:
     case KEY_NEXT:
         app_send_message(APP_MSG_BT_MUSIC_NEXT, 0);
         break;

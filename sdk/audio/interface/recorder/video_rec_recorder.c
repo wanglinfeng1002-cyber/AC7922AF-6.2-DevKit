@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".video_rec_recorder.data.bss")
+#pragma data_seg(".video_rec_recorder.data")
+#pragma const_seg(".video_rec_recorder.text.const")
+#pragma code_seg(".video_rec_recorder.text")
 #endif
 #include "jlstream.h"
 #include "encoder_fmt.h"
@@ -52,7 +52,7 @@ void *video_mic_recorder_open(u16 sample_rate, u8 code_type, void *priv, void (*
     if (uuid == 0) {
         return NULL;
     }
-    struct video_rec_recorder *recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(*recorder));
+    struct video_rec_recorder *recorder = zalloc(sizeof(*recorder));
     if (!recorder) {
         return NULL;
     }
@@ -114,7 +114,7 @@ void *video_mic_recorder_open(u16 sample_rate, u8 code_type, void *priv, void (*
 __exit1:
     jlstream_release(recorder->stream);
 __exit0:
-    media_free(recorder);
+    free(recorder);
     return NULL;
 
 }
@@ -130,7 +130,7 @@ int video_mic_recorder_close(void *priv)
     jlstream_stop(recorder->stream, 0);
     jlstream_release(recorder->stream);
 
-    media_free(recorder);
+    free(recorder);
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_RECORDER, (int)"video_rec");
 

@@ -18,9 +18,6 @@
 #include "usb_host_cdc.h"
 #include "asm/uvc_device.h"
 #endif
-#if TCFG_LTE_PHY_ENABLE
-#include "lte_module/lte_module.h"
-#endif
 #if TCFG_ETH_ENABLE
 #include "eth/eth_phy.h"
 #include "eth/ethmac.h"
@@ -707,13 +704,6 @@ NET_PLATFORM_DATA_END()
 #endif
 
 
-#if TCFG_LTE_PHY_ENABLE
-LTE_MODULE_DATA_BEGIN(lte_module_data)
-    .name = (u8 *)"usb_rndis",
-LTE_MODULE_DATA_END()
-#endif
-
-
 #if TCFG_USB_SLAVE_ENABLE || TCFG_USB_HOST_ENABLE
 static const struct otg_dev_data otg_data = {
     .usb_dev_en             = TCFG_USB_DEVICE,
@@ -995,9 +985,6 @@ REGISTER_DEVICES(device_table) = {
 #endif
 #if TCFG_ETH_ENABLE
     { "eth", &eth_phy_dev_ops, (void *)&net_phy_data },
-#endif
-#if TCFG_LTE_PHY_ENABLE
-    { "lte", &lte_module_dev_ops, (void *)&lte_module_data },
 #endif
 
 #if TCFG_LEDC0_ENABLE

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".pdm_mic_file.data.bss")
+#pragma data_seg(".pdm_mic_file.data")
+#pragma const_seg(".pdm_mic_file.text.const")
+#pragma code_seg(".pdm_mic_file.text")
 #endif
 #include "source_node.h"
 #include "audio_dai/audio_pdm.h"
@@ -108,7 +108,7 @@ static void pdm_mic_output_handler(void *priv, void *data, u32 len)
 
 static void *pdm_mic_init(void *source_node, struct stream_node *node)
 {
-    struct pdm_mic_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct pdm_mic_file_hdl *hdl = zalloc(sizeof(*hdl));
     log_info("%s\n", __func__);
     hdl->source_node = source_node;
     hdl->node = node;
@@ -238,7 +238,7 @@ static void pdm_mic_start(struct pdm_mic_file_hdl *hdl)
 {
     if (hdl->start == 0) {
         hdl->start = 1;
-        hdl->pdm_mic = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(PLNK_PARM));
+        hdl->pdm_mic = zalloc(sizeof(PLNK_PARM));
         if (hdl->pdm_mic) {
             /*读取pdm节点的配置*/
             pdm_node_param_cfg_read(hdl);
@@ -255,7 +255,7 @@ static void pdm_mic_stop(struct pdm_mic_file_hdl *hdl)
         hdl->start = 0;
         if (hdl->pdm_mic) {
             plnk_uninit(hdl->pdm_mic);
-            media_free(hdl->pdm_mic);
+            free(hdl->pdm_mic);
             hdl->pdm_mic = NULL;
         }
     }
@@ -296,9 +296,9 @@ static void pdm_mic_release(void *_hdl)
 {
     struct pdm_mic_file_hdl *hdl = (struct pdm_mic_file_hdl *)_hdl;
     if (hdl->buf) {
-        media_free(hdl->buf);
+        free(hdl->buf);
     }
-    media_free(hdl);
+    free(hdl);
 }
 
 REGISTER_SOURCE_NODE_PLUG(pdm_mic_file_plug) = {

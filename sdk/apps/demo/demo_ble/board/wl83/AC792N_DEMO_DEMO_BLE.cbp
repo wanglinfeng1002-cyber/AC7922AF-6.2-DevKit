@@ -26,9 +26,6 @@
 <Add option="-mllvm -pi32v2-large-program=true" />
 <Add option="-fms-extensions" />
 <Add option="-DSUPPORT_MS_EXTENSIONS" />
-<Add option="-DAUDIO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DVIDEO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DUI_SUPPORT_MS_EXTENSIONS" />
 <Add option="-w" />
 <Add option="-DCONFIG_RELEASE_ENABLE" />
 <Add option="-DCONFIG_CPU_WL83" />
@@ -330,7 +327,6 @@
 <Unit filename="../../../../../include_lib/driver/device/sdio/sdmmc.h" />
 <Unit filename="../../../../../include_lib/driver/device/uart.h" />
 <Unit filename="../../../../../include_lib/driver/version.z.S" />
-<Unit filename="../../../../../include_lib/net/net_memory.h" />
 <Unit filename="../../../../../include_lib/net/version.z.S" />
 <Unit filename="../../../../../include_lib/net/wifi/wifi_connect.h" />
 <Unit filename="../../../../../include_lib/net/wifi/wifi_def.h" />

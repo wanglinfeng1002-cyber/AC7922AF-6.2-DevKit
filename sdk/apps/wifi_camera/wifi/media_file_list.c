@@ -1,6 +1,4 @@
 #include "server/server_core.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "system/includes.h"
 #include "os/os_api.h"
 #include "server/net_server.h"
@@ -247,7 +245,7 @@ static int forward_remove_block(const char *fname)
                     list_del(&__info->entry);
                     __info->id = 0;
                     __info->addlist = 0;
-                    /*net_free(__info);*/
+                    /*free(__info);*/
                     os_mutex_post(&file_list_mutex);
                     return 0;
                 }
@@ -307,7 +305,7 @@ static int forward_remove_block_all()
                 memset(__info->fd, 0, INFO_LEN);
                 __info->id = 0;
                 __info->addlist = 0;
-                //net_free(__info);
+                //free(__info);
             }
         }
     }
@@ -373,7 +371,7 @@ static int behind_remove_block(const char *fname)
                     list_del(&__info->entry);
                     __info->id = 0;
                     __info->addlist = 0;
-                    //net_free(__info);
+                    //free(__info);
                     os_mutex_post(&file_list_mutex);
                     return 0;
                 }
@@ -436,7 +434,7 @@ static int behind_remove_block_all()
                 memset(__info->fd, 0, INFO_LEN);
                 __info->id = 0;
                 __info->addlist = 0;
-                //net_free(__info);
+                //free(__info);
             }
         }
     }
@@ -511,7 +509,7 @@ static int third_remove_block(const char *fname)
                     list_del(&__info->entry);
                     __info->id = 0;
                     __info->addlist = 0;
-                    //net_free(__info);
+                    //free(__info);
                     os_mutex_post(&file_list_mutex);
                     return 0;
                 }
@@ -571,7 +569,7 @@ static int third_remove_block_all()
                 memset(__info->fd, 0, INFO_LEN);
                 __info->id = 0;
                 __info->addlist = 0;
-                //net_free(__info);
+                //free(__info);
             }
         }
     }
@@ -826,7 +824,7 @@ redo1:
         if (fd) {
             len = flen(fd);
             if (!buff) {
-                buff = net_zalloc(len + 1);
+                buff = zalloc(len + 1);
             }
             if (!buff) {
                 fclose(fd);
@@ -852,7 +850,7 @@ redo1:
             }
         }
         if (buff) {
-            net_free(buff);
+            free(buff);
             buff = NULL;
         }
 #endif
@@ -900,7 +898,7 @@ redo2:
         if (fd) {
             len = flen(fd);
             if (!buff) {
-                buff = net_zalloc(len + 1);
+                buff = zalloc(len + 1);
             }
             if (!buff) {
                 fclose(fd);
@@ -926,7 +924,7 @@ redo2:
             }
         }
         if (buff) {
-            net_free(buff);
+            free(buff);
             buff = NULL;
         }
 #endif
@@ -974,7 +972,7 @@ redo3:
         if (fd) {
             len = flen(fd);
             if (!buff) {
-                buff = net_zalloc(len + 1);
+                buff = zalloc(len + 1);
             }
             if (!buff) {
                 fclose(fd);
@@ -1000,7 +998,7 @@ redo3:
             }
         }
         if (buff) {
-            net_free(buff);
+            free(buff);
             buff = NULL;
         }
 #endif
@@ -1144,7 +1142,7 @@ int vf_list(u8 type, u8 isforward, char *dir)
         return -1;
     }
 
-    tmp_buf = (char *)net_malloc(512);
+    tmp_buf = (char *)malloc(512);
 
     if (tmp_buf == NULL) {
         printf("%s  %d malloc fail\n", __func__, __LINE__);
@@ -1232,7 +1230,7 @@ int vf_list(u8 type, u8 isforward, char *dir)
                 fclose(vf_fd_forward);
                 fscan_release(fs);
                 malloc_stats();
-                net_free(tmp_buf);
+                free(tmp_buf);
                 return type;
                 /* break; */
             }
@@ -1810,7 +1808,7 @@ int send_json(struct media_file_info *__info, u32 status)
     int ret = 0;
 
     struct tm _tm;
-    char *buffer = net_malloc(512);
+    char *buffer = malloc(512);
     if (buffer == NULL) {
         printf("malloc fail \n");
         return -1;
@@ -1819,7 +1817,7 @@ int send_json(struct media_file_info *__info, u32 status)
 
     if (get_media_file_info(__info)) {
         printf("get_media_file_info fail\n");
-        net_free(buffer);
+        free(buffer);
         return -1;
     }
 
@@ -1900,7 +1898,7 @@ int send_json(struct media_file_info *__info, u32 status)
                          );
             send_ctp_string(CTP_NOTIFY_COMMAND, buffer, "VIDEO_FINISH", NULL);
         } else {
-            net_free(buffer);
+            free(buffer);
         }
         break;
     case 0x2:
@@ -1950,7 +1948,7 @@ int send_json(struct media_file_info *__info, u32 status)
                    );
             send_ctp_string(CTP_NOTIFY_COMMAND, buffer, "PHOTO_CTRL", NULL);
         } else {
-            net_free(buffer);
+            free(buffer);
         }
         break;
     case 0x3:
@@ -2009,11 +2007,11 @@ int send_json(struct media_file_info *__info, u32 status)
             printf("==22== __info->channel:%d , %s\n", __info->channel, buffer);
             send_ctp_string(CTP_NOTIFY_COMMAND, buffer, "VIDEO_FINISH", NULL);//内部已free掉buffer
         } else {
-            net_free(buffer);
+            free(buffer);
         }
         break;
     default:
-        net_free(buffer);
+        free(buffer);
         break;
     }
     return 0;

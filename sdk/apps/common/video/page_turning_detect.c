@@ -1,5 +1,4 @@
 #include "app_config.h"
-#include "video_config.h"
 #include "get_yuv_data.h"
 #include "asm/jpeg_codec.h"
 

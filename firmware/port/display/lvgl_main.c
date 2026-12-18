@@ -3,9 +3,6 @@
 #include "timer.h"
 #include "event/key_event.h"
 #include "event/touch_event.h"
-#if WORKSPACE_OPTIMIZED
-#include "system/spinlock.h"
-#endif
 #include "lvgl.h"
 extern uint32_t timer_get_ms(void);
 
@@ -25,42 +22,8 @@ enum {
     UI_MSG_SUSPEND,
     UI_MSG_RESUME,
     UI_MSG_RPC_FUNC,
-#if WORKSPACE_OPTIMIZED
-    UI_MSG_WORKSPACE_WAKE,
-#endif
 };
 
-#if WORKSPACE_OPTIMIZED
-static DEFINE_SPINLOCK(workspace_event_lock);
-static unsigned workspace_events;
-
-void workspace_ui_notify(enum workspace_ui_event event)
-{
-    spin_lock(&workspace_event_lock);
-    bool wake = workspace_events == 0;
-    workspace_events |= event;
-    spin_unlock(&workspace_event_lock);
-    if (wake) {
-        int message = UI_MSG_WORKSPACE_WAKE;
-        /* A full queue already has a message that will drive the drain. */
-        os_taskq_post_type(LVGL_TASK_NAME, Q_USER, 1, &message);
-    }
-}
-
-static void workspace_ui_drain(void)
-{
-    spin_lock(&workspace_event_lock);
-    unsigned events = workspace_events;
-    workspace_events = 0;
-    spin_unlock(&workspace_event_lock);
-    if (!events) return;
-    lv_lock();
-    if (events & WORKSPACE_UI_DISPLAY) workspace_display_complete();
-    if (events & WORKSPACE_UI_VIDEO) workspace_video_update();
-    if (events & WORKSPACE_UI_LINK) workspace_link_update();
-    lv_unlock();
-}
-#endif
 
 
 enum LVGL_Q_USER_TYPE {
@@ -484,7 +447,7 @@ _WEAK_ void lvgl_v9_gui_init(void)
     lv_monkey_set_enable(lv_monkey_create(&monkey_encode_config), true);
 #endif
 
-    /* lv_demo_benchmark(); */
+    lv_demo_benchmark();
     /*lv_demo_widgets();*/
     /*lv_demo_keypad_encoder();*/
 }
@@ -509,7 +472,12 @@ void lvgl_main_task(void *priv)
 
     while (1) {
 
+#ifdef CONFIG_EVEREST
+        /* 丢失定时消息时仍须轮询视角和触摸。休眠时继续等唤醒事件。 */
+        ret = os_taskq_pend_timeout(msg, ARRAY_SIZE(msg), lvgl_suspend_flag ? portMAX_DELAY : 3);
+#else
         ret = os_taskq_pend_timeout(msg, ARRAY_SIZE(msg), portMAX_DELAY);
+#endif
         if (ret != OS_TASKQ && ret != OS_TIMEOUT) {
             printf("lvgl_main_task os_taskq_pend err=%d %d\n", ret, msg[0]);
             continue;
@@ -522,12 +490,17 @@ void lvgl_main_task(void *priv)
         /* } */
 
         if (ret == OS_TIMEOUT) {
+#ifdef CONFIG_EVEREST
+            if (lvgl_suspend_flag) continue;
+            lvgl_timerout_msg_remain_flag = 2;
+#else
             if (lvgl_task_pend_timeout_refr_flag == 0) {
                 /*puts("ui task pend timeout, nothing happend\r\n");*/
                 continue; //如果没有模型改变消息，不需要刷新屏幕
             } else {
                 puts("ui task pend timeout, module change happend\r\n");
             }
+#endif
             lvgl_task_pend_timeout_refr_flag = 0;
         } else if (msg[1] == UI_MSG_TOUCH) {
             lv_lock();
@@ -576,10 +549,15 @@ void lvgl_main_task(void *priv)
         if (lvgl_suspend_flag) {
             time_till_next = 0xFFFFFFFF;
         } else {
-#if WORKSPACE_OPTIMIZED
-            workspace_ui_drain();
-#endif
+
             time_till_next = lv_timer_handler();
+#if   defined(CONFIG_EVEREST)
+            /* 上一帧已超过定时周期时，把下一次刷新排在待处理的触摸之后。 */
+            if (!time_till_next && lvgl_timerout_msg_remain_flag == 2) {
+                lvgl_timer_event_timeout(NULL);
+                if (lvgl_timerout_msg_remain_flag == 1) continue;
+            }
+#endif
         }
 
         if (time_till_next == 0) {//没有时间释放CPU了
@@ -615,7 +593,13 @@ int lvgl_v9_main_task_init(void)
 {
     puts("lvgl_v9_main_task_init \n\n");
 
-    return thread_fork(LVGL_TASK_NAME, 18, 8 * 1024, 256, &lvgl_task_pid, lvgl_main_task, NULL);
+#ifdef CONFIG_EVEREST
+    /* 连续渲染的两个任务都要让 Wi-Fi 接收线程（优先级 5）先运行。 */
+    const int priority = 4;
+#else
+    const int priority = 18;
+#endif
+    return thread_fork(LVGL_TASK_NAME, priority, 8 * 1024, 256, &lvgl_task_pid, lvgl_main_task, NULL);
 }
 
 int *lvgl_v9_get_task_pid(void)

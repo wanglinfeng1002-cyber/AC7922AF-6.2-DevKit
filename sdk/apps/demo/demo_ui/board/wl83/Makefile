@@ -104,9 +104,6 @@ CXXFLAGS := \
 # 宏定义
 DEFINES := \
 	-DSUPPORT_MS_EXTENSIONS \
-	-DAUDIO_SUPPORT_MS_EXTENSIONS \
-	-DVIDEO_SUPPORT_MS_EXTENSIONS \
-	-DUI_SUPPORT_MS_EXTENSIONS \
 	-DCONFIG_RELEASE_ENABLE \
 	-DCONFIG_CPU_WL83 \
 	-DMAX_AUDIO_ADC_CHANNEL_NUM=2 \
@@ -185,13 +182,57 @@ INCLUDES := \
 	-I../../../../../apps/common/lvgl_v9/demos/transform \
 	-I../../../../../apps/common/lvgl_v9/demos/widgets \
 	-I../../../../../apps/common/lvgl_v9/demos/flex_layout \
-	-I../../../../../apps/common/lvgl_v9/demos/map \
-	-I../../../../../apps/common/lvgl_v9/src/stdlib \
 
 
 # 需要编译的 .c 文件
 c_SRC_FILES := \
 	../../../../../apps/common/c++/cpp_run_init.c \
+	../../../../../apps/common/camera/GC1084_DVP/GC1084_DVP.c \
+	../../../../../apps/common/camera/GC1084_DVP/GC1084_DVP_ae.c \
+	../../../../../apps/common/camera/GC1084_DVP/GC1084_DVP_awb.c \
+	../../../../../apps/common/camera/GC1084_DVP/GC1084_DVP_iq.c \
+	../../../../../apps/common/camera/N5_DVP/N5_DVP.c \
+	../../../../../apps/common/camera/SP140A_dvp/sp140a_dvp.c \
+	../../../../../apps/common/camera/SP140A_dvp/sp140a_dvp_ae.c \
+	../../../../../apps/common/camera/SP140A_dvp/sp140a_dvp_awb.c \
+	../../../../../apps/common/camera/SP140A_dvp/sp140a_dvp_iq.c \
+	../../../../../apps/common/camera/TVP5150A_DVP.c \
+	../../../../../apps/common/camera/bf20a6/bf20a6.c \
+	../../../../../apps/common/camera/gc0308/gc0308.c \
+	../../../../../apps/common/camera/gc1084_mipi/gc1084_mipi.c \
+	../../../../../apps/common/camera/gc1084_mipi/gc1084_mipi_ae.c \
+	../../../../../apps/common/camera/gc1084_mipi/gc1084_mipi_awb.c \
+	../../../../../apps/common/camera/gc1084_mipi/gc1084_mipi_iq.c \
+	../../../../../apps/common/camera/gc2145_mipi/gc2145_mipi.c \
+	../../../../../apps/common/camera/h63p_dvp/h63p_dvp.c \
+	../../../../../apps/common/camera/h63p_dvp/h63p_dvp_ae.c \
+	../../../../../apps/common/camera/h63p_dvp/h63p_dvp_awb.c \
+	../../../../../apps/common/camera/h63p_dvp/h63p_dvp_iq.c \
+	../../../../../apps/common/camera/h63p_mipi/h63p_mipi.c \
+	../../../../../apps/common/camera/h63p_mipi/h63p_mipi_ae.c \
+	../../../../../apps/common/camera/h63p_mipi/h63p_mipi_awb.c \
+	../../../../../apps/common/camera/h63p_mipi/h63p_mipi_iq.c \
+	../../../../../apps/common/camera/isp_scenes.c \
+	../../../../../apps/common/camera/isp_tools.c \
+	../../../../../apps/common/camera/nt99141.c \
+	../../../../../apps/common/camera/ov2659/ov2659.c \
+	../../../../../apps/common/camera/sc1245_dvp/sc1245.c \
+	../../../../../apps/common/camera/sc1245_dvp/sc1245_ae.c \
+	../../../../../apps/common/camera/sc1245_dvp/sc1245_awb.c \
+	../../../../../apps/common/camera/sc1245_dvp/sc1245_iq.c \
+	../../../../../apps/common/camera/sc1336_mipi/sc1336_mipi.c \
+	../../../../../apps/common/camera/sc1336_mipi/sc1336_mipi_ae.c \
+	../../../../../apps/common/camera/sc1336_mipi/sc1336_mipi_awb.c \
+	../../../../../apps/common/camera/sc1336_mipi/sc1336_mipi_iq.c \
+	../../../../../apps/common/camera/sc1345_mipi/SC1345_mipi.c \
+	../../../../../apps/common/camera/sc1345_mipi/SC1345_mipi_ae.c \
+	../../../../../apps/common/camera/sc1345_mipi/SC1345_mipi_awb.c \
+	../../../../../apps/common/camera/sc1345_mipi/SC1345_mipi_iq.c \
+	../../../../../apps/common/camera/sc1346_mipi/SC1346_mipi.c \
+	../../../../../apps/common/camera/sc1346_mipi/SC1346_mipi_ae.c \
+	../../../../../apps/common/camera/sc1346_mipi/SC1346_mipi_awb.c \
+	../../../../../apps/common/camera/sc1346_mipi/SC1346_mipi_iq.c \
+	../../../../../apps/common/camera/xs9950_mipi/xs9950_mipi.c \
 	../../../../../apps/common/config/log_config/lib_driver_config.c \
 	../../../../../apps/common/config/log_config/lib_power_config.c \
 	../../../../../apps/common/config/log_config/lib_system_config.c \
@@ -286,9 +327,6 @@ c_SRC_FILES := \
 	../../../../../apps/common/lvgl_v9/demos/benchmark/lv_demo_benchmark.c \
 	../../../../../apps/common/lvgl_v9/demos/keypad_encoder/lv_demo_keypad_encoder.c \
 	../../../../../apps/common/lvgl_v9/demos/lv_demos.c \
-	../../../../../apps/common/lvgl_v9/demos/map/graph_tile.c \
-	../../../../../apps/common/lvgl_v9/demos/map/map_route.c \
-	../../../../../apps/common/lvgl_v9/demos/map/map_tiles.c \
 	../../../../../apps/common/lvgl_v9/demos/music/assets/img_lv_demo_music_btn_corner_large.c \
 	../../../../../apps/common/lvgl_v9/demos/music/assets/img_lv_demo_music_btn_list_pause.c \
 	../../../../../apps/common/lvgl_v9/demos/music/assets/img_lv_demo_music_btn_list_pause_large.c \
@@ -916,7 +954,6 @@ c_SRC_FILES := \
 	../../../../../apps/common/system/device_mount.c \
 	../../../../../apps/common/system/init.c \
 	../../../../../apps/common/system/init_expand.c \
-	../../../../../apps/common/system/mem_mmu.c \
 	../../../../../apps/common/system/perf_counter/example/main.c \
 	../../../../../apps/common/system/perf_counter/perf_counter.c \
 	../../../../../apps/common/system/version.c \

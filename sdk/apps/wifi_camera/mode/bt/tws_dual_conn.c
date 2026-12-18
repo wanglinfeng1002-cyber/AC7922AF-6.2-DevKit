@@ -19,7 +19,6 @@
 #define LOG_INFO_ENABLE
 #define LOG_CLI_ENABLE
 #include "debug.h"
-#include "app_memory.h"
 
 
 #define MAX_PAGE_DEVICE_NUM 2
@@ -193,7 +192,7 @@ static bool add_device_2_page_list(u8 *mac_addr, u32 timeout)
         }
     }
 
-    info = app_malloc(sizeof(*info));
+    info = malloc(sizeof(*info));
     info->timer = 0;
     info->timeout = jiffies + msecs_to_jiffies(timeout);
     memcpy(info->mac_addr, mac_addr, 6);
@@ -218,7 +217,7 @@ static void del_device_from_page_list(u8 *mac_addr)
             if (info->timer) {
                 sys_timeout_del(info->timer);
             }
-            app_free(info);
+            free(info);
             return;
         }
     }
@@ -237,7 +236,7 @@ static void clr_device_in_page_list(void)
         if (info->timer) {
             sys_timeout_del(info->timer);
         }
-        app_free(info);
+        free(info);
     }
 }
 
@@ -512,7 +511,7 @@ static void dual_conn_page_device_timeout(void *p)
             info->timer = 0;
             list_del(&info->entry);
             if (time_after(jiffies, info->timeout)) {
-                app_free(info);
+                free(info);
             } else {
                 list_add_tail(&info->entry, &g_dual_conn.page_head);
             }
@@ -815,7 +814,7 @@ static void rx_device_info(u8 *data, int len)
         }
     }
 
-    app_free(data);
+    free(data);
 
     if (tws_api_get_role() == TWS_ROLE_MASTER) {
         tws_dual_conn_state_handler();
@@ -828,7 +827,7 @@ static void tws_page_device_info_sync(void *_data, u16 len, bool rx)
         return;
     }
 
-    u8 *data = app_malloc(len);
+    u8 *data = malloc(len);
     memcpy(data, _data, len);
     int msg[4] = { (int)rx_device_info, 2, (int)data, len};
     os_taskq_post_type("app_core", Q_CALLBACK, 4, msg);

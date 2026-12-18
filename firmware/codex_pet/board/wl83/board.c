@@ -3,14 +3,11 @@
 #include "device/includes.h"
 #include "device/uart.h"
 #include "device/iic.h"
-#include "device/gpio.h"
 #include "asm/includes.h"
 #include "asm/pwm.h"
+#include "device/gpio.h"
 #include "otg.h"
 #include "sgm41542s.h"
-#include "devkit_backlight.h"
-#include "syscfg/syscfg_id.h"
-#include "user_cfg_id.h"
 
 #if TCFG_LCD_ENABLE
 #include "lcd_driver.h"
@@ -60,6 +57,9 @@ UART2_PLATFORM_DATA_END();
 
 
 #if TCFG_SD0_ENABLE
+#if TCFG_SD0_DAT_WIDTH != 4
+#error "DevKit SD0 requires all four data lines (DAT0..DAT3)"
+#endif
 SD0_PLATFORM_DATA_BEGIN(sd0_data)
     .port                   = TCFG_SD0_PORTS,
     .port_group             = TCFG_SD0_PORTS_GROUP,
@@ -179,7 +179,6 @@ static const struct gpcnt_platform_data gpcnt_data = {
 
 
 #if TCFG_IIC_ENABLE
-#if 0
 HW_IIC0_PLATFORM_DATA_BEGIN(hw_iic0_data) ///< 硬件IIC0为增强型IIC
 #if TCFG_HW_IIC0_ROLE == IIC_ROLE_MASTER
     .role                   = IIC_ROLE_MASTER,
@@ -208,7 +207,6 @@ HW_IIC1_PLATFORM_DATA_BEGIN(hw_iic1_data) ///< 硬件IIC1为普通型IIC
     .internal_pull_up_enable= 1,
     .timeout_cnt            = 40,
 HW_IIC1_PLATFORM_DATA_END()
-#endif
 
 SW_IIC_PLATFORM_DATA_BEGIN(sw_iic2_data)
     .clk_pin                = TCFG_SW_IIC2_SCL_IO,
@@ -474,6 +472,10 @@ const tp_platform_data_t *tp_get_platform_data(void)
 #endif
 
 
+#if defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE && TCFG_USB_SLAVE_MSD_ENABLE
+extern const struct device_operations codex_udisk_dev_ops;
+#endif
+
 REGISTER_DEVICES(device_table) = {
 
 #if TCFG_UART0_ENABLE
@@ -490,6 +492,11 @@ REGISTER_DEVICES(device_table) = {
 
 #if TCFG_SD1_ENABLE
     { "sd1", &sd_dev_ops, (void *)&sd1_data },
+#endif
+
+#if defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE && TCFG_USB_SLAVE_MSD_ENABLE
+    /* 🔌 Codex Pet 驱动 U 盘: 资源区只读 FAT 镜像的块设备 (codex_udisk_jieli.c) */
+    { "codex_udisk", &codex_udisk_dev_ops, NULL },
 #endif
 
 #if TCFG_CAN_ENABLE
@@ -579,12 +586,8 @@ static const p33_io_wakeup_config_t wakeup_port0 = {
 };
 #endif
 
-#if (defined CONFIG_DEBUG_ENABLE) && ((TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DPA) || (TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DMA))
 static u32 fusb_io_con = 0;
-#endif
-#if (defined CONFIG_DEBUG_ENABLE) && ((TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DPB) || (TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DMB))
 static u32 husb_io_con = 0;
-#endif
 
 // 进入、退出低功耗函数回调状态，函数单核操作、关中断，请勿做耗时操作
 void sleep_enter_callback(u8 step)
@@ -796,47 +799,12 @@ static void devkit_prepare_display_power(void)
     s_charger_iic = NULL;
 }
 
-#if CONFIG_HW_TEST_MODE
-#define BACKLIGHT_DEFAULT_PERCENT 80
-#else
-#define BACKLIGHT_DEFAULT_PERCENT 65
-#endif
 
-static uint8_t s_bl_duty = BACKLIGHT_DEFAULT_PERCENT;
-static uint8_t s_bl_saved_duty = BACKLIGHT_DEFAULT_PERCENT;
-static bool s_bl_config_loaded;
+static u8 s_bl_duty = 65;
 
-uint8_t devkit_backlight_get_percent(void)
+
+static void devkit_backlight_apply(u8 pct)
 {
-    if (!s_bl_config_loaded) {
-        uint8_t stored;
-        if (syscfg_read(CFG_CODEX_BRIGHTNESS, &stored, sizeof(stored)) == (int)sizeof(stored) &&
-            stored >= DEVKIT_BACKLIGHT_MIN_PERCENT && stored <= 100) {
-            s_bl_saved_duty = s_bl_duty = stored;
-        }
-        s_bl_config_loaded = true;
-    }
-    return s_bl_duty;
-}
-
-void devkit_backlight_save_percent(void)
-{
-    uint8_t percent = s_bl_duty;
-    if (percent == s_bl_saved_duty) return;
-    int ret = syscfg_write(CFG_CODEX_BRIGHTNESS, &percent, sizeof(percent));
-    if (ret == (int)sizeof(percent)) {
-        s_bl_saved_duty = percent;
-        printf("[亮度] 已保存 %u%%\n", (unsigned)percent);
-    } else {
-        printf("[亮度] 保存失败 (%d)\n", ret);
-    }
-}
-
-void devkit_backlight_set_percent(u8 pct)
-{
-    if (pct > 100) {
-        pct = 100;
-    }
     if (pct == 0) {
         if (s_bl_pwm) {
             dev_close(s_bl_pwm);
@@ -846,7 +814,6 @@ void devkit_backlight_set_percent(u8 pct)
         gpio_direction_output(TCFG_LCD_BL_IO, 0);
         return;
     }
-    s_bl_duty = pct;
     if (!s_bl_pwm) {
         s_bl_pwm = dev_open("pwm1", NULL);
     }
@@ -867,6 +834,14 @@ void devkit_backlight_set_percent(u8 pct)
     s_bl_is_on = 1;
 }
 
+void devkit_backlight_set_percent(u8 pct)
+{
+    if (pct > 100) pct = 100;
+    if (pct) s_bl_duty = pct;
+    devkit_backlight_apply(pct);
+}
+
+
 void devkit_backlight_pwm_set(u8 on)
 {
     if (!on) {
@@ -876,11 +851,11 @@ void devkit_backlight_pwm_set(u8 on)
     if (s_bl_is_on) {
         return;
     }
-    const u8 target = devkit_backlight_get_percent();
+    const u8 target = s_bl_duty ? s_bl_duty : 65;
     const u8 steps[] = { 15, 40, target };
     for (unsigned i = 0; i < ARRAY_SIZE(steps); ++i) {
         u8 d = steps[i] > target ? target : steps[i];
-        devkit_backlight_set_percent(d);
+        devkit_backlight_apply(d);
         if (d < target) {
             msleep(50);
         }
@@ -927,6 +902,8 @@ static void devkit_sd0_bus_recover(void)
     static const u8 k_cmd12[6] = { 0x4C, 0x00, 0x00, 0x00, 0x00, 0x61 };
     static const u8 k_cmd0[6]  = { 0x40, 0x00, 0x00, 0x00, 0x00, 0x95 };
 
+    gpio_set_mode(IO_PORTA_08, GPIO_INPUT_PULL_UP_10K); /* SD_D1 */
+    gpio_set_mode(IO_PORTA_09, GPIO_INPUT_PULL_UP_10K); /* SD_D2 */
     gpio_set_mode(IO_PORTA_10, GPIO_INPUT_PULL_UP_10K); /* SD_D3/CS 保持高电平 */
     gpio_set_mode(IO_PORTA_06, GPIO_INPUT_PULL_UP_10K); /* SD_CMD 保持高电平 */
     gpio_set_mode(IO_PORTA_05, GPIO_INPUT_PULL_UP_10K); /* SD_D0 保持高电平 */

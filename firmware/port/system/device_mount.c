@@ -54,6 +54,7 @@ static u8 sd_mount_fail_cnt[2];
 static OS_MUTEX sd_mutex;
 static char sd_active_root[24] = CONFIG_ROOT_PATH;
 
+
 extern u32 timer_get_ms(void);
 #define SD_MOUNT_RETRY_COOLDOWN_MS 500u
 
@@ -139,7 +140,8 @@ static void sd_select_active_partition(struct imount *mt, const char *mount_path
         snprintf(cand, sizeof(cand), "%s/%c/", mount_path, letter);
         snprintf(chipmoe_dir, sizeof(chipmoe_dir), "%schipmoe", cand);
 
-        int has_font = sd_asset_readable(cand, "chipmoe/font.otf");
+        int has_font = sd_asset_readable(cand, "chipmoe/font.otf") ||
+                       sd_asset_readable(cand, "chipmoe/fonts/MISANS.TTF");
         int has_gpt = sd_asset_readable(cand, "chipmoe/gpt/idle_calm.mjpg") ||
                       sd_asset_readable(cand, "chipmoe/gpt/wake.mjpg");
         int has_gem = sd_asset_readable(cand, "chipmoe/gemini/idle_calm.mjpg") ||
@@ -361,43 +363,6 @@ int storage_device_ready(void)
     return false;
 #endif
 }
-
-#if TCFG_SD0_ENABLE || TCFG_SD1_ENABLE
-static u8 sd_recheck_sector[512] __attribute__((aligned(32)));
-
-int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
-{
-    if (cap_mb_out) *cap_mb_out = 0;
-    if (force_remount) unmount_sd_to_fs(SDX_DEV);
-    if (!storage_device_ready()) return 0;
-
-    u32 capacity = 0, block_size = 0;
-    void *fd = dev_open(SDX_DEV, 0);
-    bool readable = false;
-    if (fd) {
-        dev_ioctl(fd, IOCTL_GET_CAPACITY, (u32)&capacity);
-        dev_ioctl(fd, IOCTL_GET_BLOCK_SIZE, (u32)&block_size);
-        if (!block_size) block_size = 512;
-
-        /* Capacity can be cached. Read a real sector to detect a removed SD card. */
-        readable = block_size != sizeof(sd_recheck_sector) || dev_bulk_read(fd, sd_recheck_sector, 0, 1) == 1;
-        dev_close(fd);
-    }
-    if (!readable) {
-        unmount_sd_to_fs(SDX_DEV);
-        return 0;
-    }
-    if (cap_mb_out) *cap_mb_out = (u32)(((u64)capacity * (u64)block_size) / (1024u * 1024u));
-    return 1;
-}
-#else
-int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
-{
-    (void)force_remount;
-    if (cap_mb_out) *cap_mb_out = 0;
-    return 0;
-}
-#endif
 
 int sdcard_storage_device_ready(const char *sd_name)
 {

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".hw_fft.data.bss")
+#pragma data_seg(".hw_fft.data")
+#pragma const_seg(".hw_fft.text.const")
+#pragma code_seg(".hw_fft.text")
 #endif
 /*
  ****************************************************************

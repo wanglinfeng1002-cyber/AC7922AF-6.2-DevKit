@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".a2dp_streamctrl.data.bss")
+#pragma data_seg(".a2dp_streamctrl.data")
+#pragma const_seg(".a2dp_streamctrl.text.const")
+#pragma code_seg(".a2dp_streamctrl.text")
 #endif
 
 #include "btstack/a2dp_media_codec.h"
@@ -209,7 +209,7 @@ static void a2dp_stream_adaptive_detect_handler(struct a2dp_stream_control *ctrl
 
 void *a2dp_stream_control_plan_select(void *stream, int low_latency, u32 codec_type, u8 plan)
 {
-    struct a2dp_stream_control *ctrl = (struct a2dp_stream_control *)media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(struct a2dp_stream_control));
+    struct a2dp_stream_control *ctrl = (struct a2dp_stream_control *)zalloc(sizeof(struct a2dp_stream_control));
 
     if (!ctrl) {
         return NULL;
@@ -546,7 +546,7 @@ void a2dp_stream_control_free(void *_ctrl)
     }
     spin_unlock(&ctrl->lock);
 
-    media_free(ctrl);
+    free(ctrl);
 }
 
 #endif

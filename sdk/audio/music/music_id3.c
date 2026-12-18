@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".music_id3.data.bss")
+#pragma data_seg(".music_id3.data")
+#pragma const_seg(".music_id3.text.const")
+#pragma code_seg(".music_id3.text")
 #endif
 #include "system/includes.h"
 #include "app_config.h"
@@ -125,7 +125,7 @@ static const u8 ID3_V2_FRAME_ID[][4] = {
 static void id3_v2_analysis(void *file, void *buf)
 {
 #define FRAME_DAT_MAX		512
-    u8 *frame_dat = media_malloc(AUD_MODULE_AUDIO_PLAYER, FRAME_DAT_MAX);
+    u8 *frame_dat = malloc(FRAME_DAT_MAX);
     u8  frame_hdl[ID3_V2_FRAME_SIZE];
     u32 frame_len;
     struct id3_v2_hdl *hdl = (struct id3_v2_hdl *)buf;
@@ -181,7 +181,7 @@ static void id3_v2_analysis(void *file, void *buf)
         addr += ID3_V2_FRAME_SIZE + frame_len;
     }
 
-    media_free(frame_dat);
+    free(frame_dat);
 }
 #endif
 
@@ -190,7 +190,7 @@ void id3_obj_post(MP3_ID3_OBJ **obj)
     if (obj == NULL || (*obj) == NULL) {
         return ;
     }
-    media_free(*obj);
+    free(*obj);
     *obj = NULL;
 }
 
@@ -208,7 +208,7 @@ MP3_ID3_OBJ *id3_v1_obj_get(void *file)
 
     need_buf_size = ID3_SIZEOF_ALIN(sizeof(MP3_ID3_OBJ), 4)
                     + ID3_SIZEOF_ALIN(ID3_V1_HEADER_SIZE, 4);
-    need_buf = (u8 *)media_malloc(AUD_MODULE_AUDIO_PLAYER, need_buf_size);
+    need_buf = (u8 *)zalloc(need_buf_size);
     if (need_buf == NULL) {
         log_error("malloc err !!\n");
         return NULL;
@@ -241,7 +241,7 @@ __id3_v1_err:
     fseek(file, cur_fptr, SEEK_SET);
 
     if (need_buf) {
-        media_free(need_buf);
+        free(need_buf);
     }
     return NULL;
 }
@@ -278,7 +278,7 @@ MP3_ID3_OBJ *id3_v2_obj_get(void *file)
         need_buf_size = ID3_SIZEOF_ALIN(sizeof(MP3_ID3_OBJ), 4)
                         + ID3_SIZEOF_ALIN(tag_len, 4);
 
-        need_buf = (u8 *)media_malloc(AUD_MODULE_AUDIO_PLAYER, need_buf_size);
+        need_buf = (u8 *)zalloc(need_buf_size);
         if (need_buf == NULL) {
             log_error("no space for id3 v2  %d\n", tag_len);
             goto __id3_v2_err;
@@ -306,7 +306,7 @@ __id3_v2_err:
     fseek(file, cur_fptr, SEEK_SET);
 
     if (need_buf) {
-        media_free(need_buf);
+        free(need_buf);
     }
     return NULL;
 }

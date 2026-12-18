@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".voice_mic_data.data.bss")
+#pragma data_seg(".voice_mic_data.data")
+#pragma const_seg(".voice_mic_data.text.const")
+#pragma code_seg(".voice_mic_data.text")
 #endif
 
 #include "app_config.h"
@@ -253,7 +253,7 @@ int audio_smart_voice_aec_open(void)
         log_info("voice_aec_hdl is alreadly open !!!");
         return -1;
     }
-    struct voice_aec_hdl_t *hdl = media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct voice_aec_hdl_t));
+    struct voice_aec_hdl_t *hdl = zalloc(sizeof(struct voice_aec_hdl_t));
     if (hdl == NULL) {
         log_error("hdl malloc fail !!!");
         return -1;
@@ -274,14 +274,14 @@ int audio_smart_voice_aec_open(void)
         hdl->ref_tmpbuf_len = VOICE_MIC_DATA_PERIOD_FRAMES * sizeof(int) * hdl->ref_channel * hdl->multiple_cnt;
     }
 
-    hdl->ref_tmpbuf = media_malloc(AUD_MODULE_SMART_VOICE, hdl->ref_tmpbuf_len);
-    hdl->adc_tmpbuf = media_malloc(AUD_MODULE_SMART_VOICE, hdl->ref_tmpbuf_len);
+    hdl->ref_tmpbuf = zalloc(hdl->ref_tmpbuf_len);
+    hdl->adc_tmpbuf = zalloc(hdl->ref_tmpbuf_len);
     cbuf_init(&hdl->aec_cbuf, hdl->aec_data_buf, sizeof(hdl->aec_data_buf));
     if (__this->adc_ref_en && __this->adc_ref_mic_ch) {
-        hdl->aec_hw_ref_data_buf = media_malloc(AUD_MODULE_SMART_VOICE, 640 * HW_REF_BUF_NUM);
+        hdl->aec_hw_ref_data_buf = malloc(640 * HW_REF_BUF_NUM);
         cbuf_init(&hdl->aec_hw_ref_cbuf, hdl->aec_hw_ref_data_buf, 640 * HW_REF_BUF_NUM);
         for (int i = 0; i < HW_REF_BUF_NUM; i++) {
-            hdl->hw_ref_tmpbuf[i] = media_malloc(AUD_MODULE_SMART_VOICE, 512);
+            hdl->hw_ref_tmpbuf[i] = malloc(512);
         }
     }
     struct audio_aec_init_param_t init_param = {
@@ -298,15 +298,15 @@ void audio_smart_voice_aec_close(void)
 {
     if (voice_aec_hdl) {
         audio_aec_close();
-        media_free(voice_aec_hdl->ref_tmpbuf);
-        media_free(voice_aec_hdl->adc_tmpbuf);
+        free(voice_aec_hdl->ref_tmpbuf);
+        free(voice_aec_hdl->adc_tmpbuf);
         if (__this->adc_ref_en && __this->adc_ref_mic_ch) {
-            media_free(voice_aec_hdl->aec_hw_ref_data_buf);
+            free(voice_aec_hdl->aec_hw_ref_data_buf);
             for (int i = 0; i < HW_REF_BUF_NUM; i++) {
-                media_free(voice_aec_hdl->hw_ref_tmpbuf[i]);
+                free(voice_aec_hdl->hw_ref_tmpbuf[i]);
             }
         }
-        media_free(voice_aec_hdl);
+        free(voice_aec_hdl);
 
         voice_aec_hdl = NULL;
     }
@@ -398,7 +398,7 @@ void audio_main_adc_suspend_in_core_task(u8 all_channel)
         return;
     }
     int argv[5];
-    OS_SEM *sem = media_malloc(AUD_MODULE_SMART_VOICE, sizeof(OS_SEM));
+    OS_SEM *sem = malloc(sizeof(OS_SEM));
     os_sem_create(sem, 0);
 
     argv[0] = (int)audio_main_adc_suspend_handler;
@@ -421,7 +421,7 @@ void audio_main_adc_suspend_in_core_task(u8 all_channel)
 
     os_sem_pend(sem, 100);
 exit:
-    media_free(sem);
+    free(sem);
 }
 
 void kws_aec_data_output(void *priv, s16 *data, int len)
@@ -469,7 +469,7 @@ static int audio_main_adc_mic_open(struct voice_mic_data *voice)
         log_info("audio main adc mic already  open !!!");
         return 0;
     }
-    voice->main_adc = media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct main_adc_context));
+    voice->main_adc = zalloc(sizeof(struct main_adc_context));
 
     if (!voice->main_adc) {
         return -ENOMEM;
@@ -515,7 +515,7 @@ static int audio_main_adc_mic_open(struct voice_mic_data *voice)
     }
     log_info("mic sample data len %d", buf_len);
     if (buf_len) {
-        voice->main_adc->mic_sample_data = media_malloc(AUD_MODULE_SMART_VOICE, buf_len);
+        voice->main_adc->mic_sample_data = zalloc(buf_len);
     }
 
     /*配置使用哪个mic做语音识别*/
@@ -580,14 +580,14 @@ static void audio_main_adc_mic_close(struct voice_mic_data *voice, u8 all_channe
         audio_adc_del_output_handler(&adc_hdl, &voice->main_adc->dma_output);
         if (voice->main_adc->dma_buf) {
             /*mic close时会自动释放内存*/
-            /* media_free(voice->main_adc->dma_buf); */
+            /* free(voice->main_adc->dma_buf); */
             voice->main_adc->dma_buf = NULL;
         }
         if (voice->main_adc->mic_sample_data) {
-            media_free(voice->main_adc->mic_sample_data);
+            free(voice->main_adc->mic_sample_data);
             voice->main_adc->mic_sample_data = NULL;
         }
-        media_free(voice->main_adc);
+        free(voice->main_adc);
         voice->main_adc = NULL;
     }
 }
@@ -595,7 +595,7 @@ static void audio_main_adc_mic_close(struct voice_mic_data *voice, u8 all_channe
 void *voice_mic_data_open(u8 source, int buffer_size, int sample_rate)
 {
     if (!__this) {
-        __this = media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct voice_mic_data) + buffer_size);
+        __this = zalloc(sizeof(struct voice_mic_data) + buffer_size);
     }
 
     if (!__this) {
@@ -644,7 +644,7 @@ void voice_mic_data_close(void *mic)
     aec_uart_close();
 #endif
     if (voice) {
-        media_free(voice);
+        free(voice);
     }
     __this = NULL;
 }
@@ -676,14 +676,14 @@ void voice_mic_data_switch_source(void *mic, u8 source, int buffer_size, int sam
 
 void *voice_mic_data_capture(int sample_rate, void *priv, void (*output)(void *priv, s16 *data, int len))
 {
-    struct voice_mic_capture_channel *ch = (struct voice_mic_capture_channel *)media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct voice_mic_capture_channel));
+    struct voice_mic_capture_channel *ch = (struct voice_mic_capture_channel *)zalloc(sizeof(struct voice_mic_capture_channel));
 
     if (!ch) {
         return NULL;
     }
     voice_mic_data_open(VOICE_VAD_MIC, 2048, sample_rate);
     if (!__this) {
-        media_free(ch);
+        free(ch);
         return NULL;
     }
     ch->priv = priv;
@@ -702,7 +702,7 @@ void voice_mic_data_stop_capture(void *mic)
 
     if (ch) {
         list_del(&ch->entry);
-        media_free(ch);
+        free(ch);
     }
 
     if (list_empty(&__this->head)) {

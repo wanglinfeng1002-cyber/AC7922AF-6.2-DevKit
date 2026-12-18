@@ -172,7 +172,7 @@ void *lv_mem_alloc(size_t size)
 #endif
         MEM_TRACE("allocated at %p", alloc);
     } else {
-        alloc = ui_malloc(size);
+        alloc = malloc(size);
     }
     return alloc;
 }
@@ -193,7 +193,7 @@ void lv_mem_free(void *data)
 
 #if LV_MEM_CUSTOM == 0
     if ((uint32_t)data < (uint32_t)work_mem_int || (uint32_t)data >= (uint32_t)work_mem_int + sizeof(work_mem_int)) {
-        ui_free(data);
+        free(data);
         return;
     }
 
@@ -229,14 +229,14 @@ void *lv_mem_realloc(void *data_p, size_t new_size)
         return &zero_mem;
     }
 
-    if (data_p == &zero_mem || !data_p) {
+    if (data_p == &zero_mem) {
         return lv_mem_alloc(new_size);
     }
 
 #if LV_MEM_CUSTOM == 0
     void *new_p;
     if ((uint32_t)data_p < (uint32_t)work_mem_int || (uint32_t)data_p >= (uint32_t)work_mem_int + sizeof(work_mem_int)) {
-        return ui_realloc(data_p, new_size);
+        return realloc(data_p, new_size);
     } else {
 #if LV_USE_MEM_MONITOR || LV_USE_MEM_MONITOR_JUST_PRINTF
         size_t old_size = 0;
@@ -254,13 +254,8 @@ void *lv_mem_realloc(void *data_p, size_t new_size)
 #endif
         } else {
             LV_LOG_ERROR("couldn't realloc memory (%lu bytes)", (unsigned long)new_size);
-            void *fallback = ui_malloc(new_size);
-            if (fallback) {
-                size_t old_size = lv_tlsf_block_size(data_p);
-                lv_memcpy(fallback, data_p, old_size < new_size ? old_size : new_size);
-            }
             lv_mem_free(data_p);
-            return fallback;
+            return malloc(new_size);
         }
     }
 #else

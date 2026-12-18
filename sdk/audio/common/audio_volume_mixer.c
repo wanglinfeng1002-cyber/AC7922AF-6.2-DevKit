@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 /*
  ******************************************************************************************
  *							Volume Mixer
@@ -257,7 +251,7 @@ static void set_aec_dac_gain(u8 value)
     aec_dac_gain = value;
 }
 
-int audio_volume_init(void)
+static int audio_volume_init(void)
 {
     s16 default_volume;
     s16 __music_volume = -1;
@@ -306,7 +300,7 @@ int audio_volume_init(void)
 
     return 0;
 }
-/* __initcall(audio_volume_init); */
+__initcall(audio_volume_init);
 
 /*
  *************************************************************
@@ -1789,21 +1783,3 @@ int uac_get_spk_vol(void)
     return 0;
 }
 
-void audio_volume_mixer_uninit(void)
-{
-    TIMER_ENTER_CRITICAL();
-    if (__this->save_vol_timer) {
-        u16 timer = __this->save_vol_timer;
-        __this->save_vol_timer = 0;
-        __this->save_vol_cnt = 0;
-        TIMER_EXIT_CRITICAL();
-        sys_timer_del(timer);
-    } else {
-        TIMER_EXIT_CRITICAL();
-    }
-
-    if (__this->fade_timer) {
-        usr_timer_del(__this->fade_timer);
-        __this->fade_timer = 0;
-    }
-}

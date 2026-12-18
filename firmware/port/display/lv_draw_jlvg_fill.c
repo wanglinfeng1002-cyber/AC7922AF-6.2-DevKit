@@ -6,6 +6,7 @@
 
 #if LV_USE_DRAW_JLVG
 #if (LV_USE_DRAW_JLVG_FILL_ENABLE == 1)
+#include "src/misc/lv_area_private.h"
 
 //#define LOG_TAG_CONST       UI
 #define LOG_TAG             "[lv_gpu]"
@@ -325,9 +326,9 @@ void lv_draw_jlvg_fill(lv_draw_unit_t *draw_unit, const lv_draw_fill_dsc_t *dsc,
     // 配置 paint
     jlvg_paint_t *draw_paint;
     if (dsc->grad.dir == (lv_grad_dir_t)LV_GRAD_DIR_NONE) {
-        draw_paint = &paint_color;
+        draw_paint = (jlvg_paint_t *)&paint_color;
     } else {
-        draw_paint = &paint_linear;
+        draw_paint = (jlvg_paint_t *)&paint_linear;
     }
 
     // 配置 blend mode

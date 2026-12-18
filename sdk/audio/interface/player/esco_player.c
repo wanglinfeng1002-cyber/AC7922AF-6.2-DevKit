@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".esco_player.data.bss")
+#pragma data_seg(".esco_player.data")
+#pragma const_seg(".esco_player.text.const")
+#pragma code_seg(".esco_player.text")
 #endif
 #include "jlstream.h"
 #include "esco_player.h"
@@ -41,7 +41,7 @@ int esco_player_open(u8 *bt_addr)
         return -EFAULT;
     }
 
-    player = media_malloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = malloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
@@ -89,7 +89,7 @@ int esco_player_open(u8 *bt_addr)
 __exit1:
     jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
     return err;
 }
 
@@ -150,7 +150,7 @@ void esco_player_close(void)
     jlstream_stop(player->stream, 0);
     jlstream_release(player->stream);
 
-    media_free(player);
+    free(player);
     g_esco_player = NULL;
 
 #if TCFG_AUDIO_SIDETONE_ENABLE

@@ -1,7 +1,6 @@
 
 
 #include "sc1245_ae.h"
-#include "video_config.h"
 #include "sc1245.h"
 
 #include "asm/isp_alg.h"

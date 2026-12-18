@@ -1112,12 +1112,5 @@ int ftruncate(FILE *file, u32 size);
 /* ----------------------------------------------------------------------------*/
 char fgetc(FILE *file);
 
-// fs memory wrappers
-void *fs_malloc(size_t size);
-
-void *fs_zalloc(size_t size);
-
-void  fs_free(void *mem);
-
 #endif  /* __FS_H__ */
 

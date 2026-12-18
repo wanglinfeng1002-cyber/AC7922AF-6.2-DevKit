@@ -653,12 +653,13 @@ u16 tone_player_get_fname_uuid(const char *fname)
     return JBHash((u8 *)fname, strlen(fname));
 }
 
-int tone_player_global_init(void)
+static int __tone_player_init(void)
 {
     spin_lock_init(&lock);
     os_mutex_create(&g_tone_mutex);
     return 0;
 }
+__initcall(__tone_player_init);
 
 #if FILE_DEC_REPEAT_EN
 static struct audio_repeat_mode_param rep = {0};

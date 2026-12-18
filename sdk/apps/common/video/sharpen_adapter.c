@@ -1,5 +1,4 @@
 #include "device/device.h"
-#include "video_config.h"
 #include "os/os_api.h"
 #include "generic/lbuf.h"
 #include "spinlock.h"

@@ -5,7 +5,6 @@
  ******************************************************************************************/
 
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "gc1084_mipi_iq.h"
 
 static u8 gamma_65_65_plus_poly_40_70_192_200[256] = {

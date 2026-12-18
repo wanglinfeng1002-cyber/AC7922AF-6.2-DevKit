@@ -10,21 +10,30 @@
 #include <stdio.h>
 #include "lvgl.h"
 #include "codex_pet_font.h"
+#include "codex_emoji_font.h"
 #include "lv_port_disp.h"
 #include "lv_port_indev.h"
 #include "lv_port_fs.h"
 #include "system/includes.h"
 #include "os/os_api.h"
+#if   defined(CONFIG_EVEREST)
+#include "everest/everest.h"
+#endif
 
 extern uint32_t timer_get_ms(void);
 extern int storage_device_ready(void);
 extern const char *codex_sd_root_path(void);
 extern lv_display_t *lv_port_get_disp(uint8_t id);
-extern void codex_hw_test_ui_create(lv_display_t *disp);
+extern void codex_pet_ui_create(lv_display_t *disp);
 
 #define CODEX_SD_FONT_REL "chipmoe/font.otf"
 
-/* 共享字体 (供 codex_hw_test.c 引用) */
+/* 🅰️ Codex UI 共享字体 (供 codex_main.c / codex_gpt_mjpg.c 通过 extern 引用) */
+#if defined(CONFIG_EVEREST)
+const lv_font_t *codex_font_small  = NULL;
+const lv_font_t *codex_font_normal = NULL;
+const lv_font_t *codex_font_big    = NULL;
+#else
 const lv_font_t *codex_font_small  = &font_dingtalk_20;
 const lv_font_t *codex_font_normal = &font_dingtalk_20;
 const lv_font_t *codex_font_big    = &font_dingtalk_40;
@@ -96,23 +105,26 @@ static void codex_load_commercial_font(void)
     printf("ℹ️ 使用内置字体 + 彩色 Emoji 层兜底\n");
 #endif
 
-    codex_font_small  = base_small;
-    codex_font_normal = base_normal;
-    codex_font_big    = base_big;
+    codex_font_small  = codex_emoji_wrap_font(base_small);
+    codex_font_normal = codex_emoji_wrap_font(base_normal);
+    codex_font_big    = codex_emoji_wrap_font(base_big);
     log_squared_glyph("body", codex_font_normal);
     log_squared_glyph("title", codex_font_big);
 }
+#endif
 
 void lvgl_v9_gui_init(void)
 {
-    printf("🎨 LVGL v9 硬件测试界面初始化开始\n");
+    printf("🎨 LVGL v9 + Codex Pet 初始化开始\n");
 
     lv_init();
     lv_tick_set_cb(&timer_get_ms);
     lv_port_fs_init();
 
     /* 先在背光未开启的干净电源环境下挂载 SD0 并加载思源黑体，再初始化 LCD 与触摸 */
+#if !defined(CONFIG_EVEREST)
     codex_load_commercial_font();
+#endif
 
     lv_port_disp_init();
     lv_port_indev_init();
@@ -122,8 +134,12 @@ void lvgl_v9_gui_init(void)
         printf("❌ LCD0 未创建, UI 无法显示\n");
         return;
     }
-    codex_hw_test_ui_create(main_disp);
-    printf("✅ 硬件测试 UI 初始化完成\n");
+#if   defined(CONFIG_EVEREST)
+    everest_start();
+#else
+    codex_pet_ui_create(main_disp);
+    printf("✅ Codex Pet UI 初始化完成\n");
+#endif
 }
 
 #endif

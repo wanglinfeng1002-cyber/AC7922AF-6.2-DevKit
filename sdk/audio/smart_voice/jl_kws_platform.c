@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".jl_kws_platform.data.bss")
+#pragma data_seg(".jl_kws_platform.data")
+#pragma const_seg(".jl_kws_platform.text.const")
+#pragma code_seg(".jl_kws_platform.text")
 #endif
 
 #define LOG_TAG_CONST SMART_VOICE
@@ -306,7 +306,7 @@ int audio_smart_voice_detect_create(u8 model, u8 mic, int buffer_size)
         return 0;
     }
 
-    struct smart_voice_context *sv = (struct smart_voice_context *)media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct smart_voice_context));
+    struct smart_voice_context *sv = (struct smart_voice_context *)zalloc(sizeof(struct smart_voice_context));
     if (!sv) {
         goto __err;
     }
@@ -329,7 +329,7 @@ int audio_smart_voice_detect_create(u8 model, u8 mic, int buffer_size)
 
 __err:
     if (sv) {
-        media_free(sv);
+        free(sv);
     }
     return err;
 }
@@ -343,7 +343,7 @@ void audio_smart_voice_detect_close(void)
 #if SMART_VOICE_DEBUG_KWS_RESULT
         smart_voice_kws_dump_close(this_sv->dump_hdl);
 #endif
-        OS_SEM *sem = (OS_SEM *)media_malloc(AUD_MODULE_SMART_VOICE, sizeof(OS_SEM));
+        OS_SEM *sem = (OS_SEM *)malloc(sizeof(OS_SEM));
         os_sem_create(sem, 0);
         for (int i = 0; i < 10; i++) {
             err = smart_voice_core_post_msg(2, SMART_VOICE_MSG_MIC_CLOSE, (int)sem);
@@ -357,14 +357,14 @@ void audio_smart_voice_detect_close(void)
             os_sem_pend(sem, 0);
         }
         os_sem_del(sem, OS_DEL_ALWAYS);
-        media_free(sem);
+        free(sem);
         smart_voice_core_free();
-        media_free(this_sv);
+        free(this_sv);
         this_sv = NULL;
     }
 
     if (config_wanson_asr_enable) {
-        OS_SEM *sem = (OS_SEM *)media_malloc(AUD_MODULE_SMART_VOICE, sizeof(OS_SEM));
+        OS_SEM *sem = (OS_SEM *)malloc(sizeof(OS_SEM));
         os_sem_create(sem, 0);
         for (int i = 0; i < 10; i++) {
             err = smart_voice_core_post_msg(2, SMART_VOICE_MSG_MIC_CLOSE, (int)sem);
@@ -378,7 +378,7 @@ void audio_smart_voice_detect_close(void)
             os_sem_pend(sem, 0);
         }
         os_sem_del(sem, OS_DEL_ALWAYS);
-        media_free(sem);
+        free(sem);
         smart_voice_core_free();
         wanson_asr_hdl_free();
     }

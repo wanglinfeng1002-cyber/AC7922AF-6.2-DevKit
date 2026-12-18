@@ -17,7 +17,6 @@
 -I../../../../include_lib/utils/syscfg
 -I../../../../include_lib/utils/event
 -I../../../../include_lib/btstack
--I../../../../apps/common/video
 -I../../../../apps/common
 -I../../../../apps/common/usb
 -I../../../../apps/common/usb/device
@@ -95,8 +94,6 @@
 -I../../../../apps/common/lvgl_v8/demos/amap/gps/map
 -I../../../../apps/common/lvgl_v8/demos/amap/gps
 -I../../../../apps/common/lvgl_v8/demos/amap
--I../../../../apps/common/lvgl_v8/demos/map
--I../../../../apps/common/lvgl_v8/src/misc
 -I../../../../apps/common/lvgl_v8/src/draw/jl/jl_dma2d
 -I../../../../include_lib/net/curl
 -I../../../../include_lib/net/lwip_2_2_0/lwip/src/include/compat/posix

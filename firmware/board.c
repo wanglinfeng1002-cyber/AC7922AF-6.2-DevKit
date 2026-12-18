@@ -160,9 +160,8 @@ int board_start_backlight(void)
         return -1;
     }
     pwm_config_t config = { .pwm_ch = PWM_TIMER2_OPCH, .point_bit = 1 };
-    const unsigned levels[] = { 10, 20, 30 };
-    config.duty = levels[0];
     int ret = dev_ioctl(pwm, IOCTL_PWM_SET_RUN, (u32)&config);
+    const unsigned levels[] = { 10, 20, 30 };
     for (unsigned i = 0; !ret && i < ARRAY_SIZE(levels); ++i) {
         config.duty = levels[i];
         ret = dev_ioctl(pwm, IOCTL_PWM_SET_DUTY, (u32)&config);

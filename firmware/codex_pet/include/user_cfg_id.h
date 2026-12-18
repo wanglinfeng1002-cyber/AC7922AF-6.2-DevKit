@@ -2,7 +2,7 @@
 #define _USER_CFG_ID_H_
 
 //=================================================================================//
-//                            与APP CASE相关配置项[1 ~ 50]                         //
+//                            与APP CASE相关配置项[1 ~ 59]                         //
 //=================================================================================//
 #define CFG_VOLUME_ENHANCEMENT_MODE         1
 
@@ -43,6 +43,4 @@
 
 #define CFG_OTA_PART_SIZE               20  //保存ota固件包总长度
 #define CFG_CODEX_PROVIDER_MODE         45  //保存上次选择的 AI 助手 (0=ChatGPT, 1=Gemini)
-#define CFG_CODEX_BRIGHTNESS            46  /* 工作台和硬件测试页的屏幕亮度 10~100 */
-#define CFG_CODEX_PROMPT_VOLUME         47  /* 板载提示音音量 0~100 */
 #endif /* #ifndef _USER_CFG_ID_H_ */
