@@ -1,3 +1,0 @@
-		
-	*(.power_driver.data)
-

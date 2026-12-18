@@ -44,6 +44,7 @@ static struct {
     u8 adc_stride;
     u8 started;
     u8 uac_active;
+    u8 usb_volume;
     u32 sample_rate;
     u32 uac_rate;
     volatile codex_mic_pcm_cb_t ambient_cb;
@@ -59,6 +60,8 @@ static u32 s_umic_cb_cnt = 0;
 static s16 s_umic_max_pk = 0;
 static u32 s_umic_tx_cnt = 0;
 static u32 s_umic_tx_underrun = 0;
+static u32 s_umic_tx_silent, s_umic_tx_muted;
+static bool s_umic_primed;
 
 static int umic_init(void)
 {
@@ -195,7 +198,7 @@ static void umic_adc_output(void *priv, s16 *data, int len)
         for (int i = 0; i < n; i++) {
             mono[i] = data[i * stride + seq];
         }
-        if (s_umic.uac_active) {
+        if (s_umic.uac_active && s_umic.usb_volume) {
             const u32 bytes = (u32)n * sizeof(s16);
             /* Drop the newest samples when full so only consumers advance read pointers. */
             if (cbuf_is_write_able(&s_umic.ring, bytes))
@@ -222,8 +225,25 @@ static int umic_usb_tx_cb(void *priv, void *buf, int len)
     if (s_umic.uac_active) {
         s_umic_tx_cnt++;
         const u32 avail = cbuf_get_data_len(&s_umic.ring);
-        if (avail) read = cbuf_read(&s_umic.ring, buf, avail < (u32)len ? avail : (u32)len);
-        if (read < (u32)len) s_umic_tx_underrun++;
+        const unsigned gain = s_umic.usb_volume;
+        if (!gain) {
+            ++s_umic_tx_muted;
+        } else if (!s_umic_primed && avail < UMIC_IRQ_POINTS * sizeof(s16) * 2) {
+            /* 充电消隐和预缓冲是预期静音，与播放期间的缺样分开统计。 */
+            ++s_umic_tx_silent;
+        } else {
+            s_umic_primed = true;
+            if (avail) read = cbuf_read(&s_umic.ring, buf, avail < (u32)len ? avail : (u32)len);
+            if (read < (u32)len) {
+                ++s_umic_tx_underrun;
+                s_umic_primed = false;
+            }
+            if (gain < 100) {
+                s16 *samples = buf;
+                for (u32 i = 0; i < read / sizeof(s16); ++i)
+                    samples[i] = (int)samples[i] * (int)gain / 100;
+            }
+        }
     }
     spin_unlock(&s_umic_irq_lock);
     if (read < (u32)len) memset((u8 *)buf + read, 0, (u32)len - read);
@@ -344,10 +364,14 @@ void codex_usb_mic_set_ambient_listener(codex_mic_pcm_cb_t cb)
 static void umic_stop_uac(usb_dev usb_id)
 {
     spin_lock(&s_umic_irq_lock);
+    const bool was_active = s_umic.uac_active;
     s_umic.uac_active = 0;
     spin_unlock(&s_umic_irq_lock);
     set_uac_mic_tx_handler(usb_id, NULL, NULL);
     umic_vad_stop();
+    if (was_active)
+        UMIC_LOG("USB close tx=%u startup=%u mute=%u underrun=%u", s_umic_tx_cnt,
+                 s_umic_tx_silent, s_umic_tx_muted, s_umic_tx_underrun);
 }
 
 static void umic_stop(usb_dev usb_id)
@@ -360,10 +384,26 @@ static void umic_stop(usb_dev usb_id)
     os_mutex_post(&s_umic_mutex);
 }
 
+static void umic_volume(unsigned volume)
+{
+    spin_lock(&s_umic_irq_lock);
+    if (!volume || !s_umic.usb_volume) {
+        /* 静音前采到的数据不能在解除静音时发出。 */
+        if (s_umic.uac_active) cbuf_init(&s_umic.ring, s_umic.ring_mem, sizeof(s_umic.ring_mem));
+        s_umic_primed = false;
+    }
+    s_umic.usb_volume = volume > 100 ? 100 : volume;
+    spin_unlock(&s_umic_irq_lock);
+    UMIC_LOG("USB vol=%u%%", s_umic.usb_volume);
+}
+
 static void umic_start(usb_dev usb_id, u32 sample_rate)
 {
     if (!s_umic_mutex_ready || os_mutex_pend(&s_umic_mutex, 0)) return;
     if (!sample_rate) sample_rate = 48000;
+    u16 volume = 0;
+    uac_mic_stream_get_volume(usb_id, &volume);
+    umic_volume(volume);
     if (s_umic.uac_active && s_umic.uac_rate == sample_rate) {
         set_uac_mic_tx_handler(usb_id, NULL, umic_usb_tx_cb);
         os_mutex_post(&s_umic_mutex);
@@ -375,6 +415,8 @@ static void umic_start(usb_dev usb_id, u32 sample_rate)
     if (s_umic.started || umic_hw_open(sample_rate) == 0) {
         cbuf_init(&s_umic.ring, s_umic.ring_mem, sizeof(s_umic.ring_mem));
         s_umic_tx_cnt = s_umic_tx_underrun = 0;
+        s_umic_tx_silent = s_umic_tx_muted = 0;
+        s_umic_primed = false;
         umic_vad_start(sample_rate);
         spin_lock(&s_umic_irq_lock);
         s_umic.uac_active = 1;
@@ -401,6 +443,9 @@ static int codex_uac_event_handler(struct sys_event *e)
     case USB_AUDIO_MIC_OPEN:
     case USB_AUDIO_MIC_RESTART:
         umic_start(usb_id, sr);
+        return 1;
+    case USB_AUDIO_SET_MIC_VOL:
+        umic_volume((u16)event->value);
         return 1;
     case USB_AUDIO_MIC_CLOSE:
         umic_stop(usb_id);
