@@ -89,6 +89,19 @@ python -X utf8 -m unittest discover -s tests -v
 
 查看 [更新记录](CHANGELOG.md) 了解 SDK 版本和产测功能的变化。
 
+## 其他玩法与分支
+
+每个分支对应一种独立玩法，已剥离无关模块，按需检出对应分支即可构建：
+
+| 玩法 | 分支 | 简介 | 浏览 |
+| --- | --- | --- | --- |
+| Mac 双模副屏 | `mac-display` | USB 2.0 HS + 2.4 GHz Wi-Fi 原生 macOS 扩展副屏、四向旋转与触摸回传 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/mac-display) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/mac-display) |
+| 黑猫工位桌宠 | `angry-cat-desk` | 五角色互动桌宠副屏 + 极简 Windows Raw Input 键鼠同步弹窗上位机 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/angry-cat-desk) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/angry-cat-desk) |
+| Codex 宠物终端 | `codex-pet` | USB CDC+MSC 复合设备，实时展示电脑端 AI 会话消息、额度与动态宠物 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/codex-pet) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/codex-pet) |
+| 3D 赛博鱼缸 | `cyber-aquarium` | 宽屏 2.5D/3D 水族景观、多物种与角色动画、双屏联机与 TF 素材同步 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/cyber-aquarium) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/cyber-aquarium) |
+| 植物大战僵尸 | `pvz` | 《植物大战僵尸》1280×452 宽屏 58 FPS 双缓冲原生触控移植固件 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/pvz) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/pvz) |
+| 極彩夜行·重击 | `chroma-impact` | 《極彩夜行·重击》1.4.1 宽屏原生移植与多点触控动作固件 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/chroma-impact) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/chroma-impact) |
+
 ## 许可
 
 Copyright © 2026 Sila。原创板级配置、硬件测试代码、构建与测试脚本及文档采用 [木兰宽松许可证，第 2 版（MulanPSL-2.0）](LICENSE)。

@@ -89,6 +89,19 @@ python -X utf8 -m unittest discover -s tests -v
 
 See [CHANGELOG.md](CHANGELOG.md) for SDK and hardware-test release history.
 
+## Other Applications & Playstyle Branches
+
+Each branch contains a clean, standalone application without unrelated modules. Clone the branch you want directly:
+
+| Application | Branch | Highlights | Browse |
+| --- | --- | --- | --- |
+| macOS Dual-Mode Display | `mac-display` | Native macOS extended monitor over USB 2.0 HS & 2.4 GHz Wi-Fi with 4-way rotation & touch | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/mac-display) · [EN README](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/mac-display/README_EN.md) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/mac-display) |
+| Angry Cat Desk Pet | `angry-cat-desk` | 5-character interactive desk pet + minimal Windows Raw Input USB tray companion | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/angry-cat-desk) · [EN README](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/angry-cat-desk/README_EN.md) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/angry-cat-desk) |
+| Codex Pet Terminal | `codex-pet` | USB CDC+MSC companion showing AI session status, quota, and dynamic pet avatars | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/codex-pet) · [EN README](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/codex-pet/README_EN.md) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/codex-pet) |
+| 3D Cyber Aquarium | `cyber-aquarium` | Wide-screen 2.5D/3D aquarium with multi-species animations, dual-screen link & TF sync | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/cyber-aquarium) · [EN README](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/cyber-aquarium/README_EN.md) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/cyber-aquarium) |
+| Plants vs. Zombies | `pvz` | Native 1280×452 wide-screen ~58 FPS double-buffered touch port with audio | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/pvz) · [EN README](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/pvz/README_EN.md) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/pvz) |
+| Chroma Impact | `chroma-impact` | Native wide-screen port of Chroma Impact 1.4.1 with multi-touch gameplay | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/chroma-impact) · [EN README](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/chroma-impact/README_EN.md) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/chroma-impact) |
+
 ## License
 
 Copyright © 2026 Sila. Original board configurations, hardware test code, build/test scripts, and documentation are licensed under the [Mulan Permissive Software License, Version 2 (MulanPSL-2.0)](LICENSE).
