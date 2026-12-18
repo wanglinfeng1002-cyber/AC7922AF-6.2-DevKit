@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".file_player.data.bss")
+#pragma data_seg(".file_player.data")
+#pragma const_seg(".file_player.text.const")
+#pragma code_seg(".file_player.text")
 #endif
 #include "file_player.h"
 #include "music/music_player.h"
@@ -55,17 +55,17 @@ static void music_player_free(struct file_player *player)
 {
     if (--player->ref == 0) {
         if (player->break_point_flag == 1) {
-            media_free(player->break_point);
+            free(player->break_point);
             player->break_point = NULL;
             player->break_point_flag = 0;
         }
 #if FILE_DEC_AB_REPEAT_EN
         if (player->ab_buf) {
-            media_free(player->ab_buf);
+            free(player->ab_buf);
             player->ab_buf = NULL;
         }
 #endif
-        media_free(player);
+        free(player);
 #if FILE_DEC_DEST_PLAY || FILE_DEC_REPEAT_EN
         if (player == g_file_player.cur_player) {
             g_file_player.cur_player = NULL;
@@ -109,7 +109,7 @@ static void music_player_callback(void *_player_id, int event)
         //恢复播放还原ab断点信息
         if (player->ab_buf) {
             music_file_ab_repeat_reset(player, AUDIO_IOCTRL_CMD_RSET_BREAKPOINT_AB, player->ab_buf);
-            media_free(player->ab_buf);
+            free(player->ab_buf);
             player->ab_buf = NULL;
         }
 #endif
@@ -279,7 +279,7 @@ int music_file_player_pp(struct file_player *music_player)
             if (!music_player->ab_buf) {
                 int size = music_file_ab_repeat_reset(music_player, AUDIO_IOCTRL_CMD_GET_BREAKPOINT_AB_SZIE, NULL); //获取AB断点信息需要的buffer
                 if (size > 0) {
-                    music_player->ab_buf = media_zalloc(AUD_MODULE_AUDIO_PLAYER, size);
+                    music_player->ab_buf = zalloc(size);
                 }
             }
             if (music_player->ab_buf) {
@@ -567,12 +567,12 @@ static int music_file_ab_repeat_set(int ab_cmd, int ab_mode, struct file_player 
    @note
    使用示例：
     int size = music_file_ab_repeat_reset(file_player, AUDIO_IOCTRL_CMD_GET_BREAKPOINT_AB_SZIE, NULL); //获取AB断点信息需要的buffer
-    int *buf = media_zalloc(AUD_MODULE_AUDIO_PLAYER, size);
+    int *buf = zalloc(size);
     music_file_ab_repeat_reset(file_player, AUDIO_IOCTRL_CMD_GET_BREAKPOINT_AB, buf); //保存AB断点信息
     music_file_player_pp(file_player); //暂停播放
     music_file_player_pp(file_player); //恢复播放
     music_file_ab_repeat_reset(file_player, AUDIO_IOCTRL_CMD_RSET_BREAKPOINT_AB, buf);//重设AB断点信息
-    media_free(buf);
+    free(buf);
 }
 */
 /*----------------------------------------------------------------------------*/
@@ -943,7 +943,7 @@ __exit0:
     return err;
 }
 
-static int __music_player_init(struct file_player *player, void *file, struct audio_dec_breakpoint *dbp)
+static int music_player_init(struct file_player *player, void *file, struct audio_dec_breakpoint *dbp)
 {
     player->ref         = 1;
     player->file        = file;
@@ -952,7 +952,7 @@ static int __music_player_init(struct file_player *player, void *file, struct au
     player->coexist     = STREAM_COEXIST_AUTO;
 
     if (dbp == NULL) {
-        player->break_point = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct audio_dec_breakpoint) + BREAKPOINT_DATA_LEN);
+        player->break_point = zalloc(sizeof(struct audio_dec_breakpoint) + BREAKPOINT_DATA_LEN);
         player->break_point->data_len = BREAKPOINT_DATA_LEN;
         player->break_point_flag = 1;
     } else {
@@ -979,12 +979,12 @@ static struct file_player *music_player_create(void *file, struct audio_dec_brea
         return NULL;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
 
-    __music_player_init(player, file, dbp);
+    music_player_init(player, file, dbp);
 
     return player;
 }
@@ -1114,7 +1114,7 @@ struct file_player *get_music_file_player(void) //返回第一个打开的音乐
 
 struct midi_player *midi_ctrl_player_open(void)
 {
-    struct midi_player *player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct midi_player));
+    struct midi_player *player = zalloc(sizeof(struct midi_player));
     if (!player) {
         return NULL;
     }
@@ -1139,7 +1139,7 @@ struct midi_player *midi_ctrl_player_open(void)
 __exit1:
     jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
     return NULL;
 }
 
@@ -1150,16 +1150,18 @@ void midi_ctrl_player_close(struct midi_player *player)
     }
     jlstream_stop(player->stream, 50);
     jlstream_release(player->stream);
-    media_free(player);
+    free(player);
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"music");
 }
 
-int music_player_init(void)
+static int __music_player_init(void)
 {
     INIT_LIST_HEAD(&g_file_player.head);
     os_mutex_create(&g_file_player.mutex);
     return 0;
 }
+__initcall(__music_player_init);
+
 
 #if TCFG_LE_AUDIO_STREAM_ENABLE
 static int le_audio_music_file_player_start(struct file_player *player)

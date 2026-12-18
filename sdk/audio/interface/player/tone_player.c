@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".tone_player.data.bss")
+#pragma data_seg(".tone_player.data")
+#pragma const_seg(".tone_player.text.const")
+#pragma code_seg(".tone_player.text")
 #endif
 #include "tone_player.h"
 #include "fs/resfile.h"
@@ -75,7 +75,7 @@ void tone_player_free_no_callback(struct tone_player *player)
 {
     if (--player->ref == 0) {
         tone_file_close(player);
-        media_free(player);
+        free(player);
     }
 }
 
@@ -87,7 +87,7 @@ void tone_player_free(struct tone_player *player)
 
     if (--player->ref == 0) {
         tone_file_close(player);
-        media_free(player);
+        free(player);
     }
     if (callback) {
         callback(cb_priv, STREAM_EVENT_STOP);
@@ -453,14 +453,14 @@ static struct tone_player *tone_player_create(const char *file_name)
 {
     struct tone_player *player;
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
 
     int err = tone_player_init(player, file_name);
     if (err) {
-        media_free(player);
+        free(player);
         return NULL;
     }
 
@@ -641,12 +641,13 @@ u16 tone_player_get_fname_uuid(const char *fname)
     return JBHash((u8 *)fname, strlen(fname));
 }
 
-int tone_player_global_init(void)
+static int __tone_player_init(void)
 {
     spin_lock_init(&lock);
     os_mutex_create(&g_tone_mutex);
     return 0;
 }
+__initcall(__tone_player_init);
 
 #if FILE_DEC_REPEAT_EN
 static struct audio_repeat_mode_param rep = {0};
@@ -690,7 +691,7 @@ static void fileplay_player_callback(void *priv, int event)
         jlstream_release(player->stream);
         tone_file_close(player);
         g_stream_index &= ~BIT(player->stream_index);
-        media_free(player);
+        free(player);
         break;
     }
 }

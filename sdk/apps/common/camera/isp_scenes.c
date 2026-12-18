@@ -1,5 +1,4 @@
 #include "system/includes.h"
-#include "video_config.h"
 #include "app_config.h"
 #include "asm/debug.h"
 #include "video/isp.h"
@@ -293,22 +292,6 @@ static int user_isp_cfg_init(struct user_isp_cfg *cfg)
     }
 
     return 0;
-}
-
-//释放scene配置缓冲: buf在内部堆而cfg状态在sdram, 须在DDR下电前调用(video已停止)
-void user_isp_cfg_mem_release(void)
-{
-    for (int ch = 0; ch < 2; ch++) {
-        struct user_isp_cfg *cfg = isp_cfg[ch];
-        for (int i = 0; i < MAX_ISP_SCENES; i++) {
-            if (cfg->scenes[i].buf) {
-                free(cfg->scenes[i].buf);
-                cfg->scenes[i].buf = NULL;
-                cfg->scenes[i].size = 0;
-            }
-        }
-        cfg->state = USER_CFG_STATE_UNINIT;
-    }
 }
 
 int load_default_camera_config(u32 lv, void *arg)

@@ -19,9 +19,7 @@
 #define TCFG_AUDIO_DAC_CONNECT_MODE         DAC_OUTPUT_MONO_L
 #define TCFG_AUDIO_DAC_MODE                 DAC_MODE_DIFF
 #define TCFG_DAC_PERFORMANCE_MODE           DAC_MODE_HIGH_PERFORMANCE
-#undef TCFG_AUDIO_DAC_LIGHT_CLOSE_ENABLE
 #define TCFG_AUDIO_DAC_LIGHT_CLOSE_ENABLE   0
-#undef TCFG_AUDIO_VCM_CAP_EN
 #define TCFG_AUDIO_VCM_CAP_EN               1
 #define TCFG_AUDIO_DAC_BUFFER_TIME_MS       50
 #define TCFG_DAC_POWER_LEVEL                0x3
@@ -29,15 +27,16 @@
 #define TCFG_AUDIO_DIGITAL_GAIN             0
 /* 🎤 AC7922AF_DevKit 板载差分模拟麦: PC10=MIC_BIAS, PC11=MIC1P, PC12=MIC1N */
 #undef TCFG_AUDIO_ADC_ENABLE
-#define TCFG_AUDIO_ADC_ENABLE               1
+#define DEVKIT_BOARD_MIC_ENABLE               1
+#define TCFG_AUDIO_ADC_ENABLE               DEVKIT_BOARD_MIC_ENABLE
 #undef TCFG_MIC_IO_PORT
 #define TCFG_MIC_IO_PORT                    {-1, -1, IO_PORTC_11, IO_PORTC_12}
 #undef TCFG_MIC_CHANNEL_NUM
 #define TCFG_MIC_CHANNEL_NUM                1
 #undef TCFG_AUDIO_ADC_ALL_CHANNEL_OPEN
-#define TCFG_AUDIO_ADC_ALL_CHANNEL_OPEN     1
+#define TCFG_AUDIO_ADC_ALL_CHANNEL_OPEN     DEVKIT_BOARD_MIC_ENABLE
 #undef TCFG_ADC0_ENABLE
-#define TCFG_ADC0_ENABLE                    1
+#define TCFG_ADC0_ENABLE                    DEVKIT_BOARD_MIC_ENABLE
 #undef TCFG_ADC0_MODE
 #define TCFG_ADC0_MODE                      1
 #undef TCFG_ADC0_AIN_SEL
@@ -53,7 +52,7 @@
 #undef TCFG_ADC0_POWER_IO
 #define TCFG_ADC0_POWER_IO                  0
 #undef TCFG_ADC1_ENABLE
-#define TCFG_ADC1_ENABLE                    1
+#define TCFG_ADC1_ENABLE                    DEVKIT_BOARD_MIC_ENABLE
 #undef TCFG_ADC1_MODE
 #define TCFG_ADC1_MODE                      AUDIO_MIC_CAP_DIFF_MODE
 #undef TCFG_ADC1_AIN_SEL
@@ -85,7 +84,6 @@
 #define TCFG_AUDIO_GLOBAL_SAMPLE_RATE       48000
 #define TCFG_DAC_NODE_ENABLE                1
 #define TCFG_TONE_NODE_ENABLE               1
-#undef TCFG_KEY_TONE_NODE_ENABLE
 #define TCFG_KEY_TONE_NODE_ENABLE           0
 #define TCFG_FILE_PACKAGE_NODE_ENABLE       1
 #define TCFG_MIXER_NODE_ENABLE              1
@@ -94,8 +92,8 @@
 
 //*********************************************************************************//
 //                                  SD 卡配置                                        //
-//   AC7922AF_DevKit 原理图 (PA5..PA10): Micro-SD 接在 SD0 固定组 B，1-bit 24MHz。   //
-//   用于播放 TF 卡根目录 chipmoe/gpt/*.mjpg 角色动画 (360x360 @ 12fps)。           //
+//   AC7922AF_DevKit 原理图 (PA5..PA10): Micro-SD 接在 SD0 固定组 B，4-bit 24MHz。   //
+//   CLK / CMD = PA7 / PA6，DAT0..3 = PA5 / PA8 / PA9 / PA10。           //
 //*********************************************************************************//
 #undef TCFG_SD0_ENABLE
 #undef TCFG_SD_ALWAY_ONLINE_ENABLE
@@ -112,7 +110,7 @@
 #define TCFG_SD0_ENABLE                     1
 #define TCFG_SD_ALWAY_ONLINE_ENABLE         1
 #define TCFG_KEEP_CARD_AT_ACTIVE_STATUS     1
-#define TCFG_SD0_DAT_WIDTH                  1
+#define TCFG_SD0_DAT_WIDTH                  4
 #define TCFG_SD0_DET_MODE                   SD_CMD_DECT
 #define TCFG_SD0_CLK                        24000000
 #define TCFG_SD0_DET_IO                     -1
@@ -331,8 +329,12 @@
 #define TCFG_TP_CST816D_ENABLE              0
 #define TCFG_TP_AXS15260_ENABLE             1
 
-/* 统一使用翻转 180° 的横屏方向，触摸镜像跟随显示方向。 */
+/* 工作台相对原横屏翻转 180°，触摸的两个镜像标志同时取反。 */
+#ifdef CONFIG_DEVKIT_WORKSPACE
 #define TCFG_AXS15260D_REVERSE_LANDSCAPE    1
+#else
+#define TCFG_AXS15260D_REVERSE_LANDSCAPE    0
+#endif
 #define TCFG_TP_SWAP_X_Y                    1
 #define TCFG_TP_X_MIRROR                    TCFG_AXS15260D_REVERSE_LANDSCAPE
 #define TCFG_TP_Y_MIRROR                    (!TCFG_AXS15260D_REVERSE_LANDSCAPE)
@@ -370,11 +372,8 @@
 //*********************************************************************************//
 #define TCFG_USB_DEVICE                     3
 #define TCFG_PC_ENABLE                      1
-#undef TCFG_UDISK_ENABLE
 #define TCFG_UDISK_ENABLE                   0
-#undef TCFG_HOST_CDC_ENABLE
 #define TCFG_HOST_CDC_ENABLE                0
-#undef TCFG_HID_HOST_ENABLE
 #define TCFG_HID_HOST_ENABLE                0
 #define TCFG_AOA_ENABLE                     0
 #define TCFG_ADB_ENABLE                     0
@@ -385,7 +384,6 @@
 #define TCFG_HOST_HUB_ENABLE                0
 #define TCFG_USB_CDC_BACKGROUND_RUN         0
 #define USB_HOST_NO_APP_MODE                0
-#undef USB_PC_NO_APP_MODE
 #define USB_PC_NO_APP_MODE                  1
 #define USB_MALLOC_ENABLE                   1
 #define TCFG_MSD_CDROM_ENABLE               0
@@ -397,20 +395,20 @@
  * 所以 PRINTER class 实际不会被 register, Windows 只看到 CDC ACM. */
 #define TCFG_USB_SLAVE_CDC_ENABLE           1
 #define TCFG_USB_SLAVE_PRINTER_ENABLE       1
-#define TCFG_USB_SLAVE_MSD_ENABLE           0
+#define TCFG_USB_SLAVE_MSD_ENABLE           1
+/* 驱动 U 盘只读: MSD 在 MODE SENSE 里置 WP 位, WRITE(10) 以 DATA PROTECT 拒绝。 */
 #define USB_MSD_WRITE_PROTECT_ENABLE        1
 #define TCFG_USB_SLAVE_AUDIO_ENABLE         1
-#define TCFG_USB_SLAVE_HID_ENABLE           0
-#define CONFIG_CODEX_HID_KEYBOARD           0
+/* 桌面屏的媒体控制走 CDC，不需要向电脑注册键盘。 */
+#define CONFIG_CODEX_HID_KEYBOARD           1
+#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MASSSTORAGE_CLASS | MIC_CLASS | HID_CLASS)
+/* 避开 MSD(EP1)、CDC(EP2)、MIC(EP3)，HID 键盘独立使用 EP4 */
 #define HID_EP_IN                           4
 #define HID_EP_OUT                          4
 #define TCFG_USB_SLAVE_MIDI_ENABLE          0
 #define TCFG_USB_SLAVE_UVC_ENABLE           0
 #define TCFG_USB_SLAVE_RNDIS_ENABLE         0
-#undef USB_DEVICE_CLASS_CONFIG
-#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MIC_CLASS)
-#undef USB_DEVICE_CLASS_CONFIG_2_0
-#define USB_DEVICE_CLASS_CONFIG_2_0         (CDC_CLASS | MIC_CLASS)
+#define USB_DEVICE_CLASS_CONFIG_2_0         USB_DEVICE_CLASS_CONFIG
 
 /* 关掉 xfz1986 副屏伪装 (VID:PID=303A:2987), 启用 Codex Pet 伪装 (VID:PID=303A:4001) */
 #undef CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE

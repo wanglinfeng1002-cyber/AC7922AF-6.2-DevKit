@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".dev_flow_player.data.bss")
+#pragma data_seg(".dev_flow_player.data")
+#pragma const_seg(".dev_flow_player.text.const")
+#pragma code_seg(".dev_flow_player.text")
 #endif
 #include "jlstream.h"
 #include "sdk_config.h"
@@ -107,7 +107,7 @@ int dev_flow_player_open(u32 code_type, u8 ch_mode, u32 sr)
         return -EFAULT;
     }
 
-    player = media_malloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = malloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
@@ -146,7 +146,7 @@ int dev_flow_player_open(u32 code_type, u8 ch_mode, u32 sr)
 __exit1:
     jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
     return err;
 }
 
@@ -168,7 +168,7 @@ void dev_flow_player_close(void)
     jlstream_stop(player->stream, 50);
     jlstream_release(player->stream);
 
-    media_free(player);
+    free(player);
     g_dev_flow_player = NULL;
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"dev_flow");

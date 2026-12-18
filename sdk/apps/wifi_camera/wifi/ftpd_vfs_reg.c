@@ -1,6 +1,4 @@
 #include "app_config.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "ftpserver/stupid-ftpd.h"
 #include "net_update.h"
 

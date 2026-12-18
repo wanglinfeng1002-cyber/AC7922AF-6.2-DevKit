@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spatial_effects_process.data.bss")
+#pragma data_seg(".spatial_effects_process.data")
+#pragma const_seg(".spatial_effects_process.text.const")
+#pragma code_seg(".spatial_effects_process.text")
 #endif
 #include "app_config.h"
 #include "spatial_effects_process.h"
@@ -104,10 +104,10 @@ int audio_spatial_effects_data_handler(u8 out_channel, s16 *data, u16 len)
         // printf("s");
         if (effect->fade_flag) {
             if (effect->tmp_buf_len < len) {
-                media_free(effect->tmp_buf);
+                free(effect->tmp_buf);
                 effect->tmp_buf = NULL;
                 effect->tmp_buf_len = len;
-                effect->tmp_buf = media_malloc(AUD_MODULE_SPATIAL_ADV, effect->tmp_buf_len);
+                effect->tmp_buf = zalloc(effect->tmp_buf_len);
             }
 
             memcpy(effect->tmp_buf, data, len);
@@ -165,7 +165,7 @@ int audio_effect_process_start(void)
         printf("aud_effect is already open !!!");
         return -1;
     }
-    effect = media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(aud_effect_t));
+    effect = zalloc(sizeof(aud_effect_t));
     printf("audio_dec_effect_process_start,need bufsize:%d\n", (int)sizeof(aud_effect_t));
     if (effect == NULL) {
         printf("aud_effect malloc fail !!!");
@@ -174,7 +174,7 @@ int audio_effect_process_start(void)
 
     effect->bit_width = get_spatial_effect_node_bit_width();
     effect->tmp_buf_len = 1024;
-    effect->tmp_buf = media_malloc(AUD_MODULE_SPATIAL_ADV, effect->tmp_buf_len);
+    effect->tmp_buf = zalloc(effect->tmp_buf_len);
 
     effect->spatial_audio = audio_spatial_effects_open();
     effect->state = 1;
@@ -202,10 +202,10 @@ int audio_effect_process_stop(void)
         audio_spatial_effects_close(effect->spatial_audio);
         effect->spatial_audio = NULL;
         if (effect->tmp_buf) {
-            media_free(effect->tmp_buf);
+            free(effect->tmp_buf);
             effect->tmp_buf = NULL;
         }
-        media_free(effect);
+        free(effect);
         aud_effect = NULL;
     }
     return 0;

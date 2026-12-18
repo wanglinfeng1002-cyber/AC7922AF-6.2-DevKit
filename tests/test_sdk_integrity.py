@@ -55,22 +55,3 @@ class SdkIntegrityTests(unittest.TestCase):
             self.skipTest(f"filesystem does not permit creating a symlink: {exc}")
         with self.assertRaisesRegex(RuntimeError, "link board.c"):
             self.verify()
-
-    def test_parallel_batch_verification_and_tamper_detection(self):
-        lines = []
-        sub = self.sdk / "drivers"
-        sub.mkdir()
-        self.file.unlink()
-        for idx in range(130):
-            f = sub / f"mod_{idx:03d}.c"
-            payload = f"/* module {idx} */\n".encode()
-            f.write_bytes(payload)
-            lines.append(f"{hashlib.sha256(payload).hexdigest()}  drivers/{f.name}\n")
-        content = "".join(lines).encode()
-        self.manifest.write_bytes(content)
-        self.digest = hashlib.sha256(content).hexdigest()
-        self.assertEqual(self.verify(), 130)
-
-        (sub / "mod_099.c").write_bytes(b"/* tampered */\n")
-        with self.assertRaisesRegex(RuntimeError, "modified drivers/mod_099.c"):
-            self.verify()

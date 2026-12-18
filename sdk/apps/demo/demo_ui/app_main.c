@@ -16,10 +16,10 @@ const struct irq_info irq_info_table[] = {
 
 /*任务列表 */
 const struct task_info task_info_table[] = {
-    {"app_core",            15,     2048,	  1024, 0, 0, 1},
-    {"sys_event",           29,     512,	   0,   0, 0, 1},
-    {"systimer",            14,     256, 	   0,   0, 0, 1},
-    {"sys_timer",            9,     512,	  128,  0, 0, 1},
+    {"app_core",            15,     2048,	  1024 },
+    {"sys_event",           29,     512,	   0 },
+    {"systimer",            14,     256, 	   0 },
+    {"sys_timer",            9,     512,	  128 },
 
     {0, 0, 0, 0, 0},
 };
@@ -64,87 +64,11 @@ void jl_gui_init(void)
 }
 #endif
 
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-extern u32 bss_size;
-extern u32 bss_begin;
-extern u32 data_vma;
-extern u32 data_lma;
-extern u32 data_size;
-extern const int LZ4_DATA_CODE_ENABLE;
-
-#include "asm/cache.h"
-#include "asm/dma.h"
-#include "device/device.h"
-
-void ddr_exit_hibernate(void);
-void ddr_enter_hibernate(void);
-void app_load_data(void);
-void dma_startup_memcopy(void *src, void *dst, u32 len);
-
-static void ui_load_to_ext_memory(void)
-{
-    printf("bss_size:%x  bss_addr:%x  data_lma:%x  data_vma:%x  data_size:%d", &bss_size, &bss_begin, &data_lma, &data_vma, &data_size);
-
-    ddr_exit_hibernate();
-
-    os_time_dly(10);
-
-    if (LZ4_DATA_CODE_ENABLE) {
-        app_load_data();
-    } else {
-        DcuFlushinvAll();
-        dma_copy_sync(NO_CACHE_ADDR(&data_vma), &data_lma, &data_size);
-    }
-
-    dma_memset_sync(NO_CACHE_ADDR(&bss_begin), 0, &bss_size);
-
-    devices_reinit();
-
-#if TCFG_TP_DRIVER_ENABLE
-    int tp_init(void);
-    tp_init();
-#endif
-
-    lvgl_main_task_init();
-}
-
-static void ui_unload_to_ext_memory(void)
-{
-    lvgl_main_task_uninit();
-#if TCFG_TP_DRIVER_ENABLE
-    int tp_deinit(void);
-    tp_deinit();
-#endif
-    devices_uninit();
-    os_time_dly(10);
-    DcuFlushinvAll();
-    DcuWaitIdle();
-    ddr_enter_hibernate();
-}
-
-static void ui_ext_memory_test(void *p)
-{
-    static u8 sec(.volatile_ram) trigger = 1;
-
-    if (trigger) {
-        ui_unload_to_ext_memory();
-    } else {
-        ui_load_to_ext_memory();
-    }
-
-    trigger = !trigger;
-}
-
-#endif
 
 void app_main(void)
 {
     printf("\n\n\n ------------demo ui run %s-------------\n\n\n", __TIME__);
     int lvgl_main_task_init(void);
     lvgl_main_task_init();
-
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    sys_timer_add(NULL, ui_ext_memory_test, 10000);
-#endif
 }
 

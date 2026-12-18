@@ -18,7 +18,6 @@
 #include "video/fb.h"
 #include "asm/jldma2d.h"
 #include "lcd_config.h"
-#include "app_memory.h"
 // 动态展示部分
 #define interval_dir_x 210
 #define interval_dir_y 170
@@ -40,7 +39,6 @@ static u8 pipeline_state;
 static pipe_core_t *pipe_core;
 static OS_SEM sem;
 
-extern const int config_ext_memory_manager_enable;
 #define USE_DMA2D_CONVERT 1
 
 //公版800*480屏幕
@@ -153,9 +151,6 @@ static int jpeg_decode_scale(const char *path, u8 *img_buf, u16 dst_w, u16 dst_h
 static lv_img_dsc_t image_dsc_list[IMG_BUF_NUM];
 static u8 *img_buf_list[IMG_BUF_NUM];
 
-static bool last_item_down_pressed = false;  // 跟踪是否在最后一个文件按下过向下键
-static bool first_item_up_pressed = false;   // 跟踪是否在第一个文件按下过向上键
-static bool page_turned = false;  // 跟踪是否发生了翻页
 static u32 cur_page = 1;
 static u32 total_file_num = 0;
 static u32 total_file_page = 0;
@@ -169,57 +164,11 @@ u8 deleting_flag = 0;
 
 static void send_msg2file_num(void)
 {
-    lv_ui_video_file *ui_scr = ui_get_scr_ptr(&guider_ui, GUI_SCREEN_VIDEO_FILE);
-    if (!ui_scr) {
-        return;
-    }
-
-    lv_obj_t *contain = lv_obj_get_child(ui_scr->video_file, 3);
-    if (!contain) {
-        return;
-    }
-
-    // 获取当前焦点对象
-    lv_obj_t *focused_obj = lv_group_get_focused(lv_group_get_default());
-    if (!focused_obj) {
-        return;
-    }
-
-    // 计算当前焦点在容器中的索引
-    uint32_t child_cnt = lv_obj_get_child_cnt(contain);
-    uint32_t focused_idx = 0;
-    bool found = false;
-
-    for (focused_idx = 0; focused_idx < child_cnt; focused_idx++) {
-        if (lv_obj_get_child(contain, focused_idx) == focused_obj) {
-            found = true;
-            break;
-        }
-    }
-
-    if (!found) {
-        return;
-    }
-
-    // 计算当前焦点对应的实际文件编号
-    // 当前页的起始文件编号 = (cur_page - 1) * ONE_PAGE_MAX_NUM
-    // 当前焦点的文件编号 = 当前页起始 + 焦点索引
-    int current_file_num = (cur_page - 1) * ONE_PAGE_MAX_NUM + focused_idx + 1;
-
-    // 确保不超过总文件数
-    if (current_file_num > total_file_num) {
-        current_file_num = total_file_num;
-    }
-
-    // 获取显示缓冲区
     char *num = lvgl_module_msg_get_ptr(GUI_MODEL_MSG_ID_FILE_NUM, 24);
-    if (num) {
-        sprintf(num, "%d\n/\n%d", current_file_num, total_file_num);
-        lvgl_module_msg_send_ptr(num, 0);
-
-        printf("[send_msg2file_num] current_file: %d, total_file: %d, cur_page: %d, focused_idx: %d\n",
-               current_file_num, total_file_num, cur_page, focused_idx);
-    }
+    int cur_file = line * 3 + (cur_page - 1) * ONE_PAGE_MAX_NUM + SCREEN_MAX_DISP_NUM;
+    cur_file = cur_file < total_file_num ? cur_file : total_file_num;
+    sprintf(num, "%d\n/\n%d", cur_file, total_file_num);
+    lvgl_module_msg_send_ptr(num, 0);
 }
 
 
@@ -350,8 +299,7 @@ static void video_dir_view_9_event_handler(lv_event_t *e)  //文件夹回调
                     full_path[len + 1] = '\0';
                 }
             }
-            dir_path =  ui_malloc((strlen(full_path) + 1));
-
+            dir_path = malloc(strlen(full_path) + 1);
             if (!dir_path) {
                 printf("dir_path malloc err \n");
                 return;
@@ -558,7 +506,7 @@ static void video_file_view_1_event_handler(lv_event_t *e)  //录像文件控件
         const char *text1 = lv_label_get_text(label); //文件名
         const char *text2 = lv_label_get_text(ui_scr->video_file_lbl_path); //路径
         char *file_path;
-        ui_asprintf(&file_path, "%s%s", text2, text1);
+        asprintf(&file_path, "%s%s", text2, text1);
         printf("cur path: %s\n", file_path);
 #if LV_USE_GUIBUILDER_SIMULATOR
 #else
@@ -567,8 +515,7 @@ static void video_file_view_1_event_handler(lv_event_t *e)  //录像文件控件
         if (fd) {
             browser_open_file(fd, text2, text1);
         }
-        ui_free(file_path);
-
+        free(file_path);
         /*fclose(fd);   */
 #endif
         gui_scr_t *screen = gui_scr_get(GUI_SCREEN_VIDEO_PLAY);
@@ -577,10 +524,6 @@ static void video_file_view_1_event_handler(lv_event_t *e)  //录像文件控件
         }
         ui_load_scr_anim(ui, screen, LV_SCR_LOAD_ANIM_NONE, 100, 100, true, true, false);
 
-    }
-    break;
-    case LV_EVENT_FOCUSED: {
-        send_msg2file_num();
     }
     break;
     default:
@@ -633,17 +576,6 @@ static void next_page(void)
     end = start + remain;
     update_img_text(start, end, 0);
     dec_list_cur_page(cur_page); //保存当前页数在结构体
-    // 翻页后聚焦到第一个元素
-    if (lv_obj_get_child_cnt(contain) > 0) {
-        lv_obj_t *first_child = lv_obj_get_child(contain, 0);
-        if (first_child) {
-            lv_group_focus_obj(first_child);
-            printf("[next_page] focus set to child 0\n");
-        }
-    }
-    // 重置状态标志
-    last_item_down_pressed = false;
-    first_item_up_pressed = false;
 }
 
 static void prev_page(void)
@@ -670,12 +602,6 @@ static void prev_page(void)
     last_line = line;
     line_h = IMG_CONT_H + IMG_CONT_ROW_SPACE;
     max_scroll_val = (line_h * ceil((float)create_num / 3) - line_h * 2);
-    if (max_scroll_val < 0) {
-        max_scroll_val = 0;
-    }
-
-    /* 更新布局并滚动到底部 */
-    lv_obj_update_layout(contain);
     lv_obj_scroll_to_y(contain, max_scroll_val, LV_ANIM_OFF);
 
     start = (line * 3) + (cur_page - 1) * ONE_PAGE_MAX_NUM;
@@ -685,17 +611,8 @@ static void prev_page(void)
     update_img_text(start, end, 0);
     dec_list_cur_page(cur_page); //保存当前页数在结构体
 
-    // 翻页后聚焦到最后一个元素
-    if (lv_obj_get_child_cnt(contain) > 0) {
-        lv_obj_t *last_child = lv_obj_get_child(contain, create_num - 1);
-        if (last_child) {
-            lv_group_focus_obj(last_child);
-            printf("[prev_page] focus set to child %d\n", create_num - 1);
-        }
-    }
-    last_item_down_pressed = false;
-    first_item_up_pressed = false;
 }
+
 static void add_img_text(lv_obj_t *obj)
 {
     //img
@@ -838,7 +755,7 @@ static void update_img_text(int start_index, int end_index, u8 dir)
             lv_obj_add_flag(img_lock_flag, LV_OBJ_FLAG_HIDDEN);  //文件未加锁，去掉加锁标识
         }
         fclose(fp);
-        ui_asprintf(&full_name, "%s%s", dir_path, name);
+        asprintf(&full_name, "%s%s", dir_path, name);
         //缩略图
         if (strcmp(lv_fs_get_ext(name), "jpg") == 0 || strcmp(lv_fs_get_ext(name), "JPG") == 0) {
             lv_obj_add_flag(img_label, LV_OBJ_FLAG_HIDDEN);
@@ -942,139 +859,52 @@ void scroll_update_position(int scroll_val)
     }
     last_line = line;
 }
-bool file_list_up(void)
+
+void file_list_up(void)
 {
     lv_ui_video_file *ui_scr = ui_get_scr_ptr(&guider_ui, GUI_SCREEN_VIDEO_FILE);
     if (!ui_scr) {
-        return false;
+        return;
     }
-
     lv_obj_t *contain = lv_obj_get_child(ui_scr->video_file, 3);
-    if (!contain) {
-        return false;
+
+    int cur_scroll_val = lv_obj_get_scroll_y(contain);
+    int line_h = IMG_CONT_H + IMG_CONT_ROW_SPACE;
+    int set_val = cur_scroll_val - line_h;
+    int min_scroll_val = 0;
+    if (set_val < min_scroll_val) {
+        set_val = min_scroll_val;
+        lv_obj_scroll_to_y(contain, set_val, LV_ANIM_OFF);
+        prev_page();
+    } else {
+        lv_obj_scroll_to_y(contain, set_val, LV_ANIM_OFF);
     }
-
-    // 获取当前焦点对象
-    lv_obj_t *focused_obj = lv_group_get_focused(lv_group_get_default());
-    if (!focused_obj) {
-        return false;
-    }
-
-    // 计算当前焦点在容器中的索引
-    uint32_t child_cnt = lv_obj_get_child_cnt(contain);
-    uint32_t focused_idx = 0;
-    bool found = false;
-
-    for (focused_idx = 0; focused_idx < child_cnt; focused_idx++) {
-        if (lv_obj_get_child(contain, focused_idx) == focused_obj) {
-            found = true;
-            break;
-        }
-    }
-
-    if (!found) {
-        return false;
-    }
-
-    printf("[file_list_up] focused_idx=%d, create_num=%d, cur_page=%d, first_item_up_pressed=%d\n",
-           focused_idx, create_num, cur_page, first_item_up_pressed);
-
-    // 检查是否是当前页的第一个文件
-    if (focused_idx == 0) {
-        // 如果是第一页的第一个文件，不允许向上翻页
-        if (cur_page <= 1) {
-            printf("[file_list_up] at first item of first page, block navigation\n");
-            first_item_up_pressed = false;
-            return true;  // 返回 true 表示要阻断按键处理
-        }
-
-        // 如果已经在第一个文件，且之前按下过向上键，现在翻页
-        if (first_item_up_pressed) {
-            printf("[file_list_up] at first item and up key pressed again, page %d/%d, will turn to prev page\n",
-                   cur_page, total_file_page);
-            first_item_up_pressed = false;  // 重置标志
-            prev_page();
-            return true;  // 返回 true 表示发生了翻页，需要阻断
-        } else {
-            // 第一次在第一个文件按下向上键，设置标志，但不翻页
-            printf("[file_list_up] at first item first time, set flag, no page turn\n");
-            first_item_up_pressed = true;
-            return true;  // 返回 true 阻止 LVGL 的焦点移动
-        }
-    }
-
-    // 如果不是第一个文件，重置标志，让 LVGL 处理正常焦点移动
-    first_item_up_pressed = false;
-    printf("[file_list_up] not at first item, idx %d, let LVGL handle focus\n", focused_idx);
-    return false;
 }
-bool file_list_down(void)
+
+void file_list_down(void)
 {
     lv_ui_video_file *ui_scr = ui_get_scr_ptr(&guider_ui, GUI_SCREEN_VIDEO_FILE);
     if (!ui_scr) {
-        return false;
+        return;
     }
-
     lv_obj_t *contain = lv_obj_get_child(ui_scr->video_file, 3);
-    if (!contain) {
-        return false;
+
+    int cur_scroll_val = lv_obj_get_scroll_y(contain);
+    int line_h = IMG_CONT_H + IMG_CONT_ROW_SPACE;
+    int set_val = cur_scroll_val + line_h;
+
+    int max_scroll_val = (line_h * ceil((float)create_num / 3) - line_h * 2);
+    if (set_val > max_scroll_val) {
+        set_val = max_scroll_val;
+        lv_obj_scroll_to_y(contain, set_val, LV_ANIM_OFF);
+        next_page();
+    } else {
+        lv_obj_scroll_to_y(contain, set_val, LV_ANIM_OFF);
     }
-
-    // 获取当前焦点对象
-    lv_obj_t *focused_obj = lv_group_get_focused(lv_group_get_default());
-    if (!focused_obj) {
-        return false;
-    }
-
-    // 计算当前焦点在容器中的索引
-    uint32_t child_cnt = lv_obj_get_child_cnt(contain);
-    uint32_t focused_idx = 0;
-    bool found = false;
-
-    for (focused_idx = 0; focused_idx < child_cnt; focused_idx++) {
-        if (lv_obj_get_child(contain, focused_idx) == focused_obj) {
-            found = true;
-            break;
-        }
-    }
-
-    if (!found) {
-        return false;
-    }
-
-    printf("[file_list_down] focused_idx=%d, create_num=%d, cur_page=%d, last_item_down_pressed=%d\n",
-           focused_idx, create_num, cur_page, last_item_down_pressed);
-
-    // 检查是否是当前页的最后一个文件
-    if (focused_idx == create_num - 1) {
-        // 如果是最后一页的最后一个文件，不允许向下翻页
-        if (cur_page >= total_file_page) {
-            printf("[file_list_down] at last item of last page, block navigation\n");
-            last_item_down_pressed = false;
-            return true;  // 返回 true 表示要阻断按键处理
-        }
-
-        // 如果已经在最后一个文件，且之前按下过向下键，现在翻页
-        if (last_item_down_pressed) {
-            printf("[file_list_down] at last item and down key pressed again, page %d/%d, will turn to next page\n",
-                   cur_page, total_file_page);
-            last_item_down_pressed = false;  // 重置标志
-            next_page();
-            return true;  // 返回 true 表示发生了翻页，需要阻断
-        } else {
-            // 第一次在最后一个文件按下向下键，设置标志，但不翻页
-            printf("[file_list_down] at last item first time, set flag, no page turn\n");
-            last_item_down_pressed = true;
-            return true;  // 返回 true 阻止 LVGL 的焦点移动
-        }
-    }
-
-    // 如果不是最后一个文件，重置标志，让 LVGL 处理正常焦点移动
-    last_item_down_pressed = false;
-    printf("[file_list_down] not at last item, idx %d/%d, let LVGL handle focus\n",
-           focused_idx, create_num - 1);
-    return false;
 }
+
+
+
 //页面加载
 void video_dir_screen_load(void)
 {
@@ -1092,7 +922,7 @@ void video_dir_screen_load(void)
         return;
     }
     if (dir_path) {
-        ui_free(dir_path);
+        free(dir_path);
         dir_path = NULL;
     }
     u8 name[128];
@@ -1246,8 +1076,7 @@ static void dec_img_task(void)
                 int update_num = msg[3];
 
                 jpeg2yuv_with_pipeline(full_name, img_buf_list[img_index], IMG_W, IMG_H);
-                ui_free(full_name);
-
+                free(full_name);
                 if (!update_num) {
                     pipeline_state = PIPELINE_IDLE;
                     //刷新UI
@@ -1327,7 +1156,7 @@ void video_file_screen_load(void)
         for (int i = 0; i < IMG_BUF_NUM; i++) {
             printf("----%d---%s\n", __LINE__, __func__);
             u32 size = IMG_W * IMG_H * 2;
-            img_buf_list[i] = ui_malloc(size);
+            img_buf_list[i] = malloc(size);
             if (img_buf_list[i] == NULL) {
                 printf("img_buf_list[%d] malloc fail \n", i);
                 break;
@@ -1404,8 +1233,7 @@ void video_file_screen_unload(void)
     }
     for (int i = 0; i < IMG_BUF_NUM; i++) {
         if (img_buf_list[i]) {
-            ui_free(img_buf_list[i]);
-
+            free(img_buf_list[i]);
             img_buf_list[i] = NULL;
         }
     }
@@ -1519,17 +1347,14 @@ static u8 *get_avi_first_frame(FILE *fd, u32 *jpeg_size)
         if (check_fourcc(fourcc, "00dc")) {
             read_times = 0;
             *jpeg_size = size;
-            u8 *jpeg_buf =  NULL;
-            jpeg_buf = ui_malloc(size);
-
+            u8 *jpeg_buf = malloc(size);
             if (!jpeg_buf) {
                 printf("jpeg_buf malloc fail\n");
                 return NULL;
             }
             if (fread(jpeg_buf, size, 1, fd) != size) {
                 printf("jpeg fread err\n");
-
-                ui_free(jpeg_buf);
+                free(jpeg_buf);
                 return NULL;
             }
             return jpeg_buf;
@@ -1557,8 +1382,7 @@ static u8 *get_frame_buf(const char *path, u32 *size)
 
     if (strcmp(lv_fs_get_ext(path), "jpg") == 0 || strcmp(lv_fs_get_ext(path), "JPG") == 0) {
         file_len = flen(fd);
-        file_buf = ui_malloc(file_len);
-
+        file_buf = malloc(file_len);
         if (!file_buf) {
             printf("buf malloc err ...\n");
             goto err;
@@ -1585,7 +1409,7 @@ err:
         fclose(fd);
     }
     if (file_buf) {
-        ui_free(file_buf);
+        free(file_buf);
     }
     return NULL;
 }
@@ -1852,8 +1676,7 @@ exit:
         memset(img_buf, 0x00, dst_w * dst_h * 2);
     }
     if (frame_buf) {
-        ui_free(frame_buf);
-
+        free(frame_buf);
         frame_buf = NULL;
     }
     return err;

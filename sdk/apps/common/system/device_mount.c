@@ -4,7 +4,6 @@
 #include "asm/sfc_norflash_api.h"
 #include "fs/fs.h"
 #include "system/init.h"
-#include "system/malloc.h"
 #include "sdio/sdmmc.h"
 #include "generic/ascii.h"
 #include "app_config.h"
@@ -664,5 +663,4 @@ static int sdfile_fat_mount_init(void)
 }
 platform_initcall(sdfile_fat_mount_init);
 #endif
-
 

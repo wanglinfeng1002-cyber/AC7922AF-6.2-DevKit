@@ -5,6 +5,7 @@
 #include "usb_config.h"
 #include "device/device.h"
 #include "app_config.h"
+#include <stddef.h>
 
 #if TCFG_DEV_MANAGER_ENABLE
 #include "dev_manager.h"
@@ -849,7 +850,7 @@ static void write_10(const struct usb_device_t *usb_device)
     lba_num = ((u16)(msd_handle[usb_id]->cbw.LengthH) << 8) | (msd_handle[usb_id]->cbw.LengthL);
     u8 cur_lun = msd_handle[usb_id]->cbw.bCBWLUN;
 
-#if USB_MSD_WRITE_PROTECT_ENABLE
+#if   USB_MSD_WRITE_PROTECT_ENABLE
     if (msd_lun_write_protected(usb_id, cur_lun)) {
         /* 只读介质: 不接收数据阶段, 直接 STALL 并以 DATA PROTECT 应答。 */
         stall_error(usb_device, 1, DATA_PROTECT);
@@ -1086,7 +1087,7 @@ void USB_MassStorage(const struct usb_device_t *usb_device)
         case READ_FORMAT_CAPACITIES://0x23
             read_format_capacity(usb_device);
             break;
-#if TCFG_MSD_CDROM_ENABLE
+#if   TCFG_MSD_CDROM_ENABLE
         case READ_TOC:
             msd_read_cdrom_top(usb_device);
             break;

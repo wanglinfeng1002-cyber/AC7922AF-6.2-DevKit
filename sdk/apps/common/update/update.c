@@ -223,7 +223,7 @@ void update_mode_api_v2(UPDATA_TYPE type, void (*priv_param_fill_hdl)(UPDATA_PAR
 {
     u16 update_param_len = sizeof(UPDATA_PARM) + UPDATE_PRIV_PARAM_LEN;
 
-    UPDATA_PARM *p = update_malloc(update_param_len);
+    UPDATA_PARM *p = malloc(update_param_len);
 
     if (p) {
         memset((u8 *)p, 0x00, sizeof(UPDATA_PARM));
@@ -250,7 +250,7 @@ void update_mode_api_v2(UPDATA_TYPE type, void (*priv_param_fill_hdl)(UPDATA_PAR
             priv_update_jump_handle(type);
         }
 
-        update_free(p);
+        free(p);
     } else {
         ASSERT(p, "malloc update param err \n");
     }

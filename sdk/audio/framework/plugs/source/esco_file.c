@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".esco_file.data.bss")
+#pragma data_seg(".esco_file.data")
+#pragma const_seg(".esco_file.text.const")
+#pragma code_seg(".esco_file.text")
 #endif
 #include "classic/hci_lmp.h"
 #include "source_node.h"
@@ -155,7 +155,7 @@ static enum stream_node_state esco_get_frame(void *_hdl, struct stream_frame **_
 
 static void *esco_init(void *priv, struct stream_node *node)
 {
-    struct esco_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct esco_file_hdl *hdl = zalloc(sizeof(*hdl));
     if (!hdl) {
         return NULL;
     }
@@ -287,7 +287,7 @@ static void esco_release(void *_hdl)
 {
     struct esco_file_hdl *hdl = (struct esco_file_hdl *)_hdl;
 
-    media_free(hdl);
+    free(hdl);
 }
 
 REGISTER_SOURCE_NODE_PLUG(esco_file_plug) = {

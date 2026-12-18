@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".tws_tone_player.data.bss")
+#pragma data_seg(".tws_tone_player.data")
+#pragma const_seg(".tws_tone_player.text.const")
+#pragma code_seg(".tws_tone_player.text")
 #endif
 #include "tws_tone_player.h"
 #include "os/os_api.h"
@@ -73,10 +73,11 @@ extern int ring_player_start(struct tone_player *player);
 extern int tws_conn_system_clock_init(u8 factor);
 extern u32 tws_conn_master_to_local_time(u32 usec);
 
-int tws_tone_player_init(void)
+static int __tws_tone_player_init(void)
 {
     return os_mutex_create(&g_tws_tone_mutex);
 }
+early_initcall(__tws_tone_player_init);
 
 static bool tws_tone_player_runing(void)
 {
@@ -171,7 +172,7 @@ static int tws_tone_player_callback(void *_player, enum stream_event event)
         }
         int func_uuid = player->func_uuid;
         int fname_uuid = player->player.fname_uuid;
-        media_free(player);
+        free(player);
         if (func_uuid) {
             tws_player_callback(fname_uuid, func_uuid, event);
         }
@@ -364,7 +365,7 @@ static void tws_tone_play_in_task(struct tws_tone_message *msg)
 
     log_info("tws_tone_play: %x, %s", msg->timestamp, file_name);
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         goto __exit0;
     }
@@ -376,7 +377,7 @@ static void tws_tone_play_in_task(struct tws_tone_message *msg)
 
     int err = tone_player_init(&player->player, player->file_list[0]);
     if (err) {
-        media_free(player);
+        free(player);
         goto __exit0;
     }
 
@@ -412,14 +413,14 @@ __exit0:
     tws_tone_reference_clock_close(msg->reference_clk);
     tws_files_callback((void *)(msg->func_uuid), STREAM_EVENT_STOP);
 __exit1:
-    media_free(msg);
+    free(msg);
 }
 
 static void tws_tone_file_data_in_irq(void *data, u16 len, bool rx)
 {
     int msg[4];
 
-    u8 *buf = media_malloc(AUD_MODULE_AUDIO_PLAYER, len);
+    u8 *buf = malloc(len);
     if (!buf) {
         goto __err;
     }
@@ -438,7 +439,7 @@ static void tws_tone_file_data_in_irq(void *data, u16 len, bool rx)
         return;
     }
     if (buf) {
-        media_free(buf);
+        free(buf);
         buf = NULL;
     }
     if (rx) {
@@ -478,14 +479,14 @@ static int __play_tws_tone_file_with_calllback(const char *file_name, enum strea
         return -EBUSY;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
 
     int err = tone_player_init(player, file_name);
     if (err) {
-        media_free(player);
+        free(player);
         return err;
     }
 
@@ -505,14 +506,14 @@ static int __play_tws_tone_files_with_calllback(const char *const file_name[], u
         return -EBUSY;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
 
     int err = tone_player_init(player, file_name[0]);
     if (err) {
-        media_free(player);
+        free(player);
         return err;
     }
 
@@ -552,7 +553,7 @@ static int __tws_play_tone_file(const char *const file_list[], u8 file_num,
 
     if (scene == STREAM_SCENE_TWS_TONE &&
         (tws_tone_player_runing() || tone_player_runing() || g_tws_tone_adding)) {
-        struct tws_tone_file *file = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*file));
+        struct tws_tone_file *file = zalloc(sizeof(*file));
         if (file) {
             strcpy(file->name, file_list[0]);
             file->delay_time    = delay_msec;
@@ -610,7 +611,7 @@ static int __tws_play_tone_file(const char *const file_list[], u8 file_num,
 
                 if (file_num == 1) {
                     err = play_tws_tone_file_alone_with_callback(file_list[0], (void *)func_uuid,
-                          tws_files_callback);
+                            tws_files_callback);
                 } else {
                     err = play_tws_tone_files_with_callback(file_list, file_num, (void *)func_uuid,
                                                             tws_files_callback);
@@ -629,7 +630,7 @@ static void tws_play_tone_try_timeout(void *arg)
         const char *fname = file->name;
         __tws_play_tone_file(&fname, 1, file->delay_time,
                              file->scene, file->coexist, file->func_uuid, 0);
-        media_free(file);
+        free(file);
     }
 }
 

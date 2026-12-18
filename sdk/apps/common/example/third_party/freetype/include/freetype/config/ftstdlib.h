@@ -139,15 +139,10 @@
  */
 
 
-extern void *ui_malloc(size_t size);
-extern void *ui_realloc(void *ptr, size_t size);
-extern void *ui_calloc(size_t nmemb, size_t size);
-extern void ui_free(void *ptr);
-
-#define ft_scalloc   ui_calloc
-#define ft_sfree     ui_free
-#define ft_smalloc   ui_malloc
-#define ft_srealloc  ui_realloc
+#define ft_scalloc   calloc
+#define ft_sfree     free
+#define ft_smalloc   malloc
+#define ft_srealloc  realloc
 
 
 /**************************************************************************

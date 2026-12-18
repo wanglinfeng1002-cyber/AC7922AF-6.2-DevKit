@@ -33,7 +33,6 @@
 /* #define LOG_DUMP_ENABLE */
 #define LOG_CLI_ENABLE
 #include "debug.h"
-#include "app_memory.h"
 
 
 #define MUSIC_DEV_ONLINE_START_AFTER_MOUNT_EN			0
@@ -375,7 +374,7 @@ static void music_player_play_success(void *priv, int parm)
 
     int unicode = 0;
     int name_buf_need_len = 128;
-    u8 *music_file_name = app_zalloc(name_buf_need_len);
+    u8 *music_file_name = zalloc(name_buf_need_len);
     int music_file_name_len = fget_name(__this->player_hd->file, music_file_name, name_buf_need_len);
     if ((music_file_name[0] == '\\') && (music_file_name[1] == 'U')) {
         unicode = 1;
@@ -383,11 +382,11 @@ static void music_player_play_success(void *priv, int parm)
         log_info("cur file(unicode) = %s, len = %d, unicode = %d", music_file_name + 2, music_file_name_len - 2, unicode);
         /* put_buf(music_file_name, music_file_name_len + 2); */
 #if 1
-        char *utf8 = app_zalloc(2 * name_buf_need_len);
+        char *utf8 = zalloc(2 * name_buf_need_len);
         if (utf8) {
             int Unicode2UTF8(char *utf8_buf, u16 * pUniBuf, int uni_len);
             Unicode2UTF8(utf8, (u16 *)music_file_name + 1, (music_file_name_len - 2) / 2);
-            app_free(utf8);
+            free(utf8);
             utf8 = NULL;
         }
 #endif
@@ -396,7 +395,7 @@ static void music_player_play_success(void *priv, int parm)
     }
 
     if (music_file_name) {
-        app_free(music_file_name);
+        free(music_file_name);
     }
 
     music_save_breakpoint(0);
@@ -1451,14 +1450,6 @@ static int local_music_state_machine(struct application *app, enum app_state sta
 
 static int scandisk_break_event_handler(struct sys_event *event)
 {
-
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI/业务模块已卸载, 其静态数据在sdram不可访问, 事件直接放行给app_core
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return 0;
-    }
-#endif
     struct key_event *key = (struct key_event *)event->payload;
     struct device_event *device = (struct device_event *)event->payload;
 

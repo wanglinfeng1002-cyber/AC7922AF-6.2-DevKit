@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".breakpoint.data.bss")
+#pragma data_seg(".breakpoint.data")
+#pragma const_seg(".breakpoint.text.const")
+#pragma code_seg(".breakpoint.text")
 #endif
 #include "breakpoint.h"
 #include "app_config.h"
@@ -24,7 +24,7 @@
 
 breakpoint_t *breakpoint_handle_creat(void)
 {
-    breakpoint_t *bp = (breakpoint_t *)media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(breakpoint_t) + BREAKPOINT_DATA_LEN);
+    breakpoint_t *bp = (breakpoint_t *)zalloc(sizeof(breakpoint_t) + BREAKPOINT_DATA_LEN);
     bp->dbp.data_len = BREAKPOINT_DATA_LEN;
     return bp;
 }
@@ -32,7 +32,7 @@ breakpoint_t *breakpoint_handle_creat(void)
 void breakpoint_handle_destroy(breakpoint_t **bp)
 {
     if (bp && *bp) {
-        media_free(*bp);
+        free(*bp);
         *bp = NULL;
     }
 }

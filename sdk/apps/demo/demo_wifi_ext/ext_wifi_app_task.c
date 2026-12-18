@@ -371,7 +371,7 @@ static void ext_wifi_app_task(void *priv)
     iperf_test();
 #endif
 
-#if 0 //爱科微8800d40 scan示例
+#if 1 //爱科微8800d40 scan示例
     while (1) {
         u8 channels[] = {1, 6, 11, 36, 44, 48, 52, 149, 157};
 

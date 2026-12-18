@@ -21,7 +21,6 @@
 /* #define LOG_DUMP_ENABLE */
 #define LOG_CLI_ENABLE
 #include "debug.h"
-#include "app_memory.h"
 
 
 #define MIC_EFFECT_CHANNEL_MAX	AUDIO_ADC_MAX_NUM
@@ -94,7 +93,7 @@ int mic_effect_player_open(void)
         return -EFAULT;
     }
 
-    struct mic_effect_player *player = app_zalloc(sizeof(*player));
+    struct mic_effect_player *player = zalloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
@@ -168,7 +167,7 @@ int mic_effect_player_open(void)
     return 0;
 
 __exit0:
-    app_free(player);
+    free(player);
 
     return -1;
 }
@@ -193,7 +192,7 @@ void mic_effect_player_close(void)
         }
     }
 
-    app_free(player);
+    free(player);
     g_mic_effect_player = NULL;
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"mic_effect");

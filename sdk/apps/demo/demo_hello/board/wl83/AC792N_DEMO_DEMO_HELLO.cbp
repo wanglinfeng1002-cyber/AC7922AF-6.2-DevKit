@@ -26,9 +26,6 @@
 <Add option="-mllvm -pi32v2-large-program=true" />
 <Add option="-fms-extensions" />
 <Add option="-DSUPPORT_MS_EXTENSIONS" />
-<Add option="-DAUDIO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DVIDEO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DUI_SUPPORT_MS_EXTENSIONS" />
 <Add option="-w" />
 <Add option="-DCONFIG_RELEASE_ENABLE" />
 <Add option="-DCONFIG_CPU_WL83" />

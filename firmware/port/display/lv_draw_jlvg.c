@@ -7,6 +7,8 @@
 #if LV_USE_DRAW_JLVG
 
 #include "draw/lv_draw_buf_private.h"
+#include "src/misc/lv_area_private.h"
+#include "asm/dcache.h"
 #include "draw/sw/lv_draw_sw.h"
 
 
@@ -300,7 +302,8 @@ static void _jlvg_execute_drawing(lv_draw_jlvg_unit_t *u)
     lv_area_move(&clip_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
     lv_area_t draw_area;
-    lv_area_copy(&draw_area, &t->area);
+    /* Clip and synchronize the destination using the transformed bounds. */
+    lv_area_copy(&draw_area, &t->_real_area);
     lv_area_move(&draw_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
     if (!lv_area_intersect(&draw_area, &draw_area, &clip_area)) {
@@ -344,7 +347,7 @@ static void _jlvg_execute_drawing(lv_draw_jlvg_unit_t *u)
         lv_draw_image_dsc_t new_draw_dsc = *draw_dsc;
         new_draw_dsc.src = layer_to_draw->draw_buf;
         lv_image_dsc_t *image = (lv_image_dsc_t *)new_draw_dsc.src;
-        DcuFlushRegion(image->data, image->data_size);
+        DcuFlushRegion((u32 *)image->data, image->data_size);
         lv_draw_jlvg_img(draw_unit, &new_draw_dsc, &t->area);
 #endif
         break;

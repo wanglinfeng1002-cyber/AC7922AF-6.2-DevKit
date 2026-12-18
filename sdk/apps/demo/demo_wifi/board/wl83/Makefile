@@ -97,9 +97,6 @@ CXXFLAGS :=
 # 宏定义
 DEFINES := \
 	-DSUPPORT_MS_EXTENSIONS \
-	-DAUDIO_SUPPORT_MS_EXTENSIONS \
-	-DVIDEO_SUPPORT_MS_EXTENSIONS \
-	-DUI_SUPPORT_MS_EXTENSIONS \
 	-DCONFIG_RELEASE_ENABLE \
 	-DCONFIG_CPU_WL83 \
 	-DMAX_AUDIO_ADC_CHANNEL_NUM=2 \
@@ -173,7 +170,6 @@ c_SRC_FILES := \
 	../../../../../apps/common/rf_fcc_tool/wifi_adaptivity.c \
 	../../../../../apps/common/system/init.c \
 	../../../../../apps/common/system/init_expand.c \
-	../../../../../apps/common/system/mem_mmu.c \
 	../../../../../apps/common/system/perf_counter/example/main.c \
 	../../../../../apps/common/system/perf_counter/perf_counter.c \
 	../../../../../apps/common/system/version.c \

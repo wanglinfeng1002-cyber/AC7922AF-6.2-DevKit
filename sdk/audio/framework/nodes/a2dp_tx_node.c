@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".a2dp_tx_node.data.bss")
+#pragma data_seg(".a2dp_tx_node.data")
+#pragma const_seg(".a2dp_tx_node.text.const")
+#pragma code_seg(".a2dp_tx_node.text")
 #endif
 
 #include "jlstream.h"
@@ -470,7 +470,7 @@ static int a2dp_tx_start(struct a2dp_tx_hdl *hdl)
     hdl->sbc_input_len = subbands * blocks * channels * 2;
 
     if (!hdl->ts) {
-        hdl->ts = media_zalloc(AUD_MODULE_FRAMEWORK_NODE, sizeof(struct audio_bt_emitter_timestamp));
+        hdl->ts = zalloc(sizeof(struct audio_bt_emitter_timestamp));
         if (!hdl->ts) {
             return -1;
         }
@@ -491,7 +491,7 @@ static int a2dp_tx_start(struct a2dp_tx_hdl *hdl)
     }
 
     ASSERT(hdl->packet_size != 0);
-    hdl->packet = media_malloc(AUD_MODULE_FRAMEWORK_NODE, hdl->packet_size);
+    hdl->packet = malloc(hdl->packet_size);
     if (!hdl->packet) {
         log_error("a2dp tx packet buffer error.");
     }
@@ -500,7 +500,7 @@ static int a2dp_tx_start(struct a2dp_tx_hdl *hdl)
     hdl->temp_packet_num = 0;
 
     for (int i = 0; i < A2DP_SEND_ONCE_PACKET_NUM - 1; ++i) {
-        hdl->temp_packet[i].packet = media_malloc(AUD_MODULE_FRAMEWORK_NODE, hdl->packet_size);
+        hdl->temp_packet[i].packet = malloc(hdl->packet_size);
         if (!hdl->temp_packet[i].packet) {
             break;
         }
@@ -531,14 +531,14 @@ static int a2dp_tx_stop(struct a2dp_tx_hdl *hdl)
     }
     for (int i = 0; i < A2DP_SEND_ONCE_PACKET_NUM - 1; ++i) {
         if (hdl->temp_packet[i].packet) {
-            media_free(hdl->temp_packet[i].packet);
+            free(hdl->temp_packet[i].packet);
             hdl->temp_packet[i].packet = NULL;
         }
     }
 #endif
 
     if (hdl->packet) {
-        media_free(hdl->packet);
+        free(hdl->packet);
         hdl->packet = NULL;
     }
 
@@ -548,7 +548,7 @@ static int a2dp_tx_stop(struct a2dp_tx_hdl *hdl)
         if (hdl->ts->id) {
             sys_s_hi_timer_del(hdl->ts->id);
         }
-        media_free(hdl->ts);
+        free(hdl->ts);
         hdl->ts = NULL;
     }
     spin_unlock(&hdl->lock);
@@ -585,7 +585,7 @@ static int a2dp_tx_mount_syncts(struct a2dp_tx_hdl *hdl, void *syncts, u32 times
         }
     }
 
-    node = (struct a2dp_tx_sync_node *)media_zalloc(AUD_MODULE_FRAMEWORK_NODE, sizeof(struct a2dp_tx_sync_node));
+    node = (struct a2dp_tx_sync_node *)zalloc(sizeof(struct a2dp_tx_sync_node));
     if (!node) {
         return -1;
     }
@@ -621,7 +621,7 @@ static void a2dp_tx_unmount_syncts(struct a2dp_tx_hdl *hdl, void *syncts)
 unmount:
     /*g_printf("a2dp tx unmount syncts : 0x%x\n", syncts);*/
     list_del(&node->entry);
-    media_free(node);
+    free(node);
 }
 
 static int a2dp_tx_syncts_handler(struct a2dp_tx_hdl *hdl, struct audio_syncts_ioc_params *params)
@@ -688,7 +688,7 @@ static void a2dp_tx_release(struct stream_node *node)
     struct a2dp_tx_hdl *hdl = (struct a2dp_tx_hdl *)node->private_data;
 
     if (hdl) {
-        media_free(hdl);
+        free(hdl);
     }
 }
 

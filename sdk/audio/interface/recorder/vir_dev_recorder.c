@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".vir_dev_recorder.data.bss")
+#pragma data_seg(".vir_dev_recorder.data")
+#pragma const_seg(".vir_dev_recorder.text.const")
+#pragma code_seg(".vir_dev_recorder.text")
 #endif
 #include "jlstream.h"
 #include "encoder_fmt.h"
@@ -99,7 +99,7 @@ void *vir_dev_recorder_open(struct vir_voice_param *param)
         return NULL;
     }
 
-    struct vir_dev_recorder *recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(*recorder));
+    struct vir_dev_recorder *recorder = zalloc(sizeof(*recorder));
     if (!recorder) {
         return NULL;
     }
@@ -202,7 +202,7 @@ void *vir_dev_recorder_open(struct vir_voice_param *param)
 __exit1:
     jlstream_release(recorder->stream);
 __exit0:
-    media_free(recorder);
+    free(recorder);
     return NULL;
 }
 
@@ -217,7 +217,7 @@ int vir_dev_recorder_close(void *priv)
     jlstream_stop(recorder->stream, 50);
     jlstream_release(recorder->stream);
 
-    media_free(recorder);
+    free(recorder);
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_RECORDER, (int)"vir_voice");
 
@@ -548,7 +548,7 @@ void virtual_input_enc_test()
     }
 
     //测试的外部数据缓存cbuf
-    __this->inbuf_cache = media_malloc(AUD_MODULE_AUDIO_RECORDER, 10 * 1024);
+    __this->inbuf_cache = malloc(10 * 1024);
     if (!__this->inbuf_cache) {
         printf("inbuf_cache malloc fail");
     }

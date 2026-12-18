@@ -5,6 +5,8 @@
 #include "lv_draw_jlvg.h"
 
 #if LV_USE_DRAW_JLVG
+#include "asm/dcache.h"
+#include <math.h>
 
 //#define LOG_TAG_CONST       UI
 #define LOG_TAG             "[lv_gpu]"

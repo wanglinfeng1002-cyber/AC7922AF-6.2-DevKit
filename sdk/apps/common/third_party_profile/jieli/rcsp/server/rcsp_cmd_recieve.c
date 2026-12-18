@@ -725,8 +725,7 @@ void rcsp_cmd_recieve(void *priv, u8 OpCode, u8 OpCode_SN, u8 *data, u16 len, u1
         break;
 #if ((TCFG_DEV_MANAGER_ENABLE && RCSP_FILE_OPT) || RCSP_TONE_FILE_TRANSFER_ENABLE)
     case JL_OPCODE_ACTION_PREPARE:
-// #if (RCSP_MODE != RCSP_MODE_EARPHONE)
-#if (!TCFG_USER_TWS_ENABLE)
+#if (RCSP_MODE != RCSP_MODE_EARPHONE)
         app_rcsp_task_prepare(1, data[0], OpCode_SN);
 #else
         file_trans_init(1, ble_con_handle, spp_remote_addr);

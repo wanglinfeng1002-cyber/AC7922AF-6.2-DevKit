@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".iis_file.data.bss")
+#pragma data_seg(".iis_file.data")
+#pragma const_seg(".iis_file.text.const")
+#pragma code_seg(".iis_file.text")
 #endif
 
 #include "source_node.h"
@@ -148,7 +148,7 @@ static void iis_rx_handle(void *priv, void *buf, int len)
         //申请cbuffer
         hdl->buf_len = hdl->irq_points * (hdl->bit_width ? 4 : 2) * AUDIO_CH_NUM(hdl->channel_mode);
         int buf_len = hdl->irq_points * (hdl->bit_width ? 4 : 2) * AUDIO_CH_NUM(hdl->channel_mode) * 3;
-        hdl->cache_buf = media_malloc(AUD_MODULE_ALNK, buf_len);
+        hdl->cache_buf = malloc(buf_len);
         if (hdl->cache_buf) {
             cbuf_init(&hdl->cache_cbuffer, hdl->cache_buf, buf_len);
         }
@@ -265,7 +265,7 @@ static void iis_rx_init(struct iis_file_hdl *hdl)
  */
 static void *iis_file_init(void *source_node, struct stream_node *node)
 {
-    struct iis_file_hdl *hdl = media_zalloc(AUD_MODULE_ALNK, sizeof(*hdl));
+    struct iis_file_hdl *hdl = zalloc(sizeof(*hdl));
 
     log_debug("--- iis_file_init ---");
 
@@ -350,7 +350,7 @@ static void iis_file_stop(struct iis_file_hdl *hdl)
             iis_hdl[hdl->module_idx] = NULL;
         }
         if (hdl->cache_buf) {
-            media_free(hdl->cache_buf);
+            free(hdl->cache_buf);
             hdl->cache_buf = NULL;
         }
         hdl->state = AUDIO_IIS_STATE_CLOSE;
@@ -404,7 +404,7 @@ static void iis_release(void *_hdl)
 
     log_debug("--- iis_release ---");
 
-    media_free(hdl);
+    free(hdl);
     hdl = NULL;
 }
 

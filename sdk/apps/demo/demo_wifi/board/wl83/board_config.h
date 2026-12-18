@@ -10,9 +10,14 @@
 //不同板子外设配置文件，如有新的板子，在这里同理添加
 #include "board_demo.h"
 
+#ifdef CONFIG_NO_SDRAM_ENABLE
+#undef  __SDRAM_SIZE__
+#define __SDRAM_SIZE__    0
+#else
 #if (__SDRAM_SIZE__ == 0)
 #ifndef CONFIG_NO_SDRAM_ENABLE
 #define CONFIG_NO_SDRAM_ENABLE
+#endif
 #endif
 #endif
 

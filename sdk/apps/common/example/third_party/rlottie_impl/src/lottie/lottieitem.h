@@ -1,4 +1,3 @@
-extern void ui_free(void *ptr);
 /*
  * Copyright (c) 2020 Samsung Electronics Co., Ltd. All rights reserved.
 
@@ -155,7 +154,7 @@ public:
     ~Drawable() noexcept
     {
         if (mCNode && mCNode->mGradient.stopPtr) {
-            ui_free(mCNode->mGradient.stopPtr);
+            free(mCNode->mGradient.stopPtr);
         }
     }
 };
@@ -596,11 +595,10 @@ protected:
     void         updatePath(VPath &path, int frameNo) final;
     model::Rect *mData{nullptr};
 
-    bool hasChanged(int prevFrame, int curFrame) final
-    {
+    bool hasChanged(int prevFrame, int curFrame) final {
         return (mData->mPos.changed(prevFrame, curFrame) ||
-                mData->mSize.changed(prevFrame, curFrame) ||
-                mData->roundnessChanged(prevFrame, curFrame));
+        mData->mSize.changed(prevFrame, curFrame) ||
+        mData->roundnessChanged(prevFrame, curFrame));
     }
 };
 
@@ -612,10 +610,9 @@ public:
 private:
     void            updatePath(VPath &path, int frameNo) final;
     model::Ellipse *mData{nullptr};
-    bool            hasChanged(int prevFrame, int curFrame) final
-    {
+    bool            hasChanged(int prevFrame, int curFrame) final {
         return (mData->mPos.changed(prevFrame, curFrame) ||
-                mData->mSize.changed(prevFrame, curFrame));
+        mData->mSize.changed(prevFrame, curFrame));
     }
 };
 
@@ -627,8 +624,7 @@ public:
 private:
     void         updatePath(VPath &path, int frameNo) final;
     model::Path *mData{nullptr};
-    bool         hasChanged(int prevFrame, int curFrame) final
-    {
+    bool         hasChanged(int prevFrame, int curFrame) final {
         return mData->mShape.changed(prevFrame, curFrame);
     }
 };
@@ -642,15 +638,14 @@ private:
     void             updatePath(VPath &path, int frameNo) final;
     model::Polystar *mData{nullptr};
 
-    bool hasChanged(int prevFrame, int curFrame) final
-    {
+    bool hasChanged(int prevFrame, int curFrame) final {
         return (mData->mPos.changed(prevFrame, curFrame) ||
-                mData->mPointCount.changed(prevFrame, curFrame) ||
-                mData->mInnerRadius.changed(prevFrame, curFrame) ||
-                mData->mOuterRadius.changed(prevFrame, curFrame) ||
-                mData->mInnerRoundness.changed(prevFrame, curFrame) ||
-                mData->mOuterRoundness.changed(prevFrame, curFrame) ||
-                mData->mRotation.changed(prevFrame, curFrame));
+        mData->mPointCount.changed(prevFrame, curFrame) ||
+        mData->mInnerRadius.changed(prevFrame, curFrame) ||
+        mData->mOuterRadius.changed(prevFrame, curFrame) ||
+        mData->mInnerRoundness.changed(prevFrame, curFrame) ||
+        mData->mOuterRoundness.changed(prevFrame, curFrame) ||
+        mData->mRotation.changed(prevFrame, curFrame));
     }
 };
 

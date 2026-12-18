@@ -26,9 +26,6 @@
 <Add option="-mllvm -pi32v2-large-program=true" />
 <Add option="-fms-extensions" />
 <Add option="-DSUPPORT_MS_EXTENSIONS" />
-<Add option="-DAUDIO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DVIDEO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DUI_SUPPORT_MS_EXTENSIONS" />
 <Add option="-w" />
 <Add option="-DCONFIG_RELEASE_ENABLE" />
 <Add option="-DCONFIG_CPU_WL83" />
@@ -140,8 +137,6 @@
 <Add directory="../../../../apps/common/lvgl_v8/demos/amap/gps/map" />
 <Add directory="../../../../apps/common/lvgl_v8/demos/amap/gps" />
 <Add directory="../../../../apps/common/lvgl_v8/demos/amap" />
-<Add directory="../../../../apps/common/lvgl_v8/demos/map" />
-<Add directory="../../../../apps/common/lvgl_v8/src/misc" />
 <Add directory="../../../../apps/common/lvgl_v8/src/draw/jl/jl_dma2d" />
 <Add directory="../../../../apps/wifi_bbm/lvgl_v8_ui_app/generated" />
 <Add directory="../../../../apps/wifi_bbm/lvgl_v8_ui_app/generated/gui_events" />
@@ -905,12 +900,6 @@
 <Unit filename="../../../../apps/common/lvgl_v8/demos/keypad_encoder/lv_demo_keypad_encoder.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/lvgl_v8/demos/keypad_encoder/lv_demo_keypad_encoder.h" />
 <Unit filename="../../../../apps/common/lvgl_v8/demos/lv_demos.h" />
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/graph_tile.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/graph_tile.h" />
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_route.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_route.h" />
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_tiles.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/lvgl_v8/demos/map/map_tiles.h" />
 <Unit filename="../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_corner_large.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause_large.c"><Option compilerVer="CC"/></Unit>
@@ -1711,7 +1700,6 @@
 <Unit filename="../../../../apps/common/video/simple_avi_unpkg.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/common/video/simple_avi_unpkg.h" />
 <Unit filename="../../../../apps/common/video/user_video_rec.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../apps/common/video/video_config.h" />
 <Unit filename="../../../../apps/wifi_bbm/app_main.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/wifi_bbm/app_msg.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../apps/wifi_bbm/audio/mic_effect.c"><Option compilerVer="CC"/></Unit>
@@ -1913,6 +1901,7 @@
 <Unit filename="../../../../audio/cpu/wl83/audio_dai/audio_pdm.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../audio/cpu/wl83/audio_dai/audio_pdm.h" />
 <Unit filename="../../../../audio/cpu/wl83/audio_setup.c"><Option compilerVer="CC"/></Unit>
+<Unit filename="../../../../audio/cpu/wl83/media_memory_manager.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../audio/effect/audio_dc_offset_remove.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../audio/effect/audio_dc_offset_remove.h" />
 <Unit filename="../../../../audio/effect/audio_pitch_speed_api.c"><Option compilerVer="CC"/></Unit>
@@ -2586,7 +2575,6 @@
 <Unit filename="../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_struct.h" />
 <Unit filename="../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_types.h" />
 <Unit filename="../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_values.h" />
-<Unit filename="../../../../include_lib/net/net_memory.h" />
 <Unit filename="../../../../include_lib/net/network_download/net_audio_buf.h" />
 <Unit filename="../../../../include_lib/net/network_download/net_download.h" />
 <Unit filename="../../../../include_lib/net/server/ctp_server.h" />
@@ -2602,8 +2590,10 @@
 <Unit filename="../../../../include_lib/newlib/include/machine/_default_types.h" />
 <Unit filename="../../../../include_lib/newlib/include/machine/_types.h" />
 <Unit filename="../../../../include_lib/newlib/include/machine/ieeefp.h" />
+<Unit filename="../../../../include_lib/newlib/include/machine/malloc.h" />
 <Unit filename="../../../../include_lib/newlib/include/machine/time.h" />
 <Unit filename="../../../../include_lib/newlib/include/machine/types.h" />
+<Unit filename="../../../../include_lib/newlib/include/malloc.h" />
 <Unit filename="../../../../include_lib/newlib/include/newlib.h" />
 <Unit filename="../../../../include_lib/newlib/include/strings.h" />
 <Unit filename="../../../../include_lib/newlib/include/sys/_default_fcntl.h" />

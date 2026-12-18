@@ -18,9 +18,6 @@
 #define LV_CONF_H
 
 /* If you need to include anything here, do it inside the `__ASSEMBLY__` guard */
-#if  0 && defined(__ASSEMBLY__)
-#include "my_include.h"
-#endif
 
 #define BOOL_DEFINE_CONFLICT
 #include <stdint.h>
@@ -995,7 +992,7 @@
 
 /** Cache count of glyphs in FreeType, i.e. number of glyphs that can be cached.
  *  The higher the value, the more memory will be used. */
-#if defined(CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT)
+#ifdef CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT
 #define LV_FREETYPE_CACHE_FT_GLYPH_CNT CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT
 #else
 #define LV_FREETYPE_CACHE_FT_GLYPH_CNT 256
@@ -1367,10 +1364,10 @@
 *======================*/
 
 /** Enable examples to be built with the library. */
-#define LV_BUILD_EXAMPLES 0
+#define LV_BUILD_EXAMPLES 1
 
 /** Build the demos */
-#define LV_BUILD_DEMOS 0
+#define LV_BUILD_DEMOS 1
 
 /*===================
  * DEMO USAGE

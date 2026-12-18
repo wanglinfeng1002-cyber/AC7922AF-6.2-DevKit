@@ -10,7 +10,6 @@
 #include "event/bt_event.h"
 #include "event/device_event.h"
 #include "event/net_event.h"
-#include "net_memory.h"
 #include "wifi/wifi_connect.h"
 #include "asm/gpio.h"
 #include "asm/clock.h"
@@ -28,6 +27,9 @@
 #if (THIRD_PARTY_PROTOCOLS_SEL & MULTI_BOX_ADV_EN)
 #include "multi_box_adv/multi_box_adv.h"
 #endif
+
+
+
 #if TCFG_USB_SLAVE_ENABLE || TCFG_USB_HOST_ENABLE
 #include "usb_stack.h"
 #endif
@@ -60,13 +62,6 @@ const struct irq_info irq_info_table[] = {
 
 
 /*创建使用 os_task_create_static 或者task_create 接口的 静态任务堆栈*/
-/*
- * 注意: 动态开关DDR(CONFIG_EXT_MEMORY_POWEROFF_ENABLE)下, 应用层bss整体
- * 重定向到sdram, 这些静态栈也落在sdram(见sdk.map的.bss@0x18xxxxxx)。
- * 按demo_ui改成stack_in_ram=1可挪到内部RAM, 但本工程内部RAM堆放不下
- * (约需15KB), 暂保持原样——代价: DDR下电期间这些任务不可运行,
- * 恢复时bss清零也会破坏其栈, 完整下电流程待内存腾挪后再打开。
- */
 #define SYS_TIMER_STK_SIZE 512
 #define SYS_TIMER_Q_SIZE 256
 static u8 sys_timer_tcb_stk_q[sizeof(StaticTask_t) + SYS_TIMER_STK_SIZE * 4 + sizeof(struct task_queue) + SYS_TIMER_Q_SIZE] ALIGNE(4);
@@ -81,70 +76,111 @@ static u8 sys_event_tcb_stk_q[sizeof(StaticTask_t) + SYS_EVENT_STK_SIZE * 4] ALI
 #define APP_CORE_Q_SIZE 1024
 static u8 app_core_tcb_stk_q[sizeof(StaticTask_t) + APP_CORE_STK_SIZE * 4 + sizeof(struct task_queue) + APP_CORE_Q_SIZE] ALIGNE(4);
 
+/*创建使用  thread_fork 接口的 静态任务堆栈*/
+#define WIFI_TASKLET_STK_SIZE 1400
+static u8 wifi_tasklet_tcb_stk_q[sizeof(struct thread_parm) + WIFI_TASKLET_STK_SIZE * 4] ALIGNE(4);
+
+#define WIFI_CMDQ_STK_SIZE 300
+static u8 wifi_cmdq_tcb_stk_q[sizeof(struct thread_parm) + WIFI_CMDQ_STK_SIZE * 4] ALIGNE(4);
+
+#define WIFI_MLME_STK_SIZE 900
+static u8 wifi_mlme_tcb_stk_q[sizeof(struct thread_parm) + WIFI_MLME_STK_SIZE * 4] ALIGNE(4);
+
+#define WIFI_RX_STK_SIZE 256
+static u8 wifi_rx_tcb_stk_q[sizeof(struct thread_parm) + WIFI_RX_STK_SIZE * 4] ALIGNE(4);
+
 
 /*任务列表 */
 const struct task_info task_info_table[] = {
-    { "app_core",            15,     APP_CORE_STK_SIZE,	  APP_CORE_Q_SIZE,		 app_core_tcb_stk_q },
-    { "sys_event",           29,     SYS_EVENT_STK_SIZE,	   0, 					 sys_event_tcb_stk_q },
-    { "systimer",            14,     SYSTIMER_STK_SIZE, 	   0,					 systimer_tcb_stk_q },
-    { "sys_timer",            9,     SYS_TIMER_STK_SIZE,	  SYS_TIMER_Q_SIZE,		 sys_timer_tcb_stk_q },
-    { "thread_fork_kill",    25,     256,      0 },
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //动态开关DDR常驻执行任务, DDR下电期间存活, 栈在内部RAM(见ddr_switch_demo.c)
-    { "ddr_switch",          12,    1024,      0,   0, 0, 1 },
+    {"thread_fork_kill",    25,      256,   0     },
+    {"app_core",            15,     APP_CORE_STK_SIZE,	  APP_CORE_Q_SIZE,		 app_core_tcb_stk_q },
+    {"sys_event",           29,     SYS_EVENT_STK_SIZE,	   0, 					 sys_event_tcb_stk_q },
+    {"systimer",            14,     SYSTIMER_STK_SIZE, 	   0,					 systimer_tcb_stk_q },
+    {"sys_timer",            9,     SYS_TIMER_STK_SIZE,	  SYS_TIMER_Q_SIZE,		 sys_timer_tcb_stk_q },
+    {"dlog",                 1,      256,   128   },
+    {"audio_server",        16,      512,   64    },
+    {"audio_mix",           28,      512,   0     },
+    {"audio_encoder",       12,      384,   64    },
+    {"mp3_encoder",         13,      768,   0     },
+    {"vir_dev_task",        14,      256,   0     },
+    {"vad_encoder",         14,      768,   0     },
+    {"aec_encoder",         13,     1024,   0     },
+    {"dns_encoder",         13,      512,   0     },
+    {"msbc_encoder",        13,      256,   0     },
+    {"sbc_encoder",         13,      512,   0     },
+    {"adpcm_encoder",       13,      512,   0     },
+    {"dynamic_huffman0",    15,		300,	32    },
+    {"dynamic_huffman1",    15,		300,	32    },
+
+
+    {"echo_deal",           11,     1024,   32    },
+    {"uac_sync",            20,      512,   0     },
+    {"uac_play0",           26,      512,   32    },
+    {"uac_play1",           26,      512,   32    },
+    {"uac_record0",         26,      512,   0     },
+    {"uac_record1",         26,      512,   0     },
+#if (RCSP_MODE)
+    {"rcsp",            	4,       768,   128  },
+    {"dev_mg",              3,       512,   512  },
+#endif//RCSP_MODE
+#if (TCFG_DEV_MANAGER_ENABLE)
+    {"file_bs",              1,       768,   0  },
+    {"ftran_back",           1,       512,   0  },
 #endif
-    { "dlog",                 1,     256,    128 },
-    { "dynamic_huffman0",    15,     300,     32 },
-    { "dynamic_huffman1",    15,     300,     32 },
-    { "usb_msd",              1,     512,    128 },
-    { "uda_main",             2,    7000,      0 },
-    { "update",              21,     512,     32 },
-    { "dw_update",           21,     512,     32 },
+    {"usb_msd0",             1,      512,   128   },
+    {"usb_msd1",             1,      512,   128   },
+    {"uda_main",             2,     7000,   0     },
+
+    {"update",              21,      512,   32    },
+    {"dw_update",           21,      512,   32    },
 
 #ifdef CONFIG_WIFI_ENABLE
-    { "iperf_test",          15,    1024,      0 },
-    { "tcpip_thread",        16,     800,      0 },
-    { "tasklet",             10,    1400,      0 },
-    { "RtmpMlmeTask",        17,     900,      0 },
-    { "RtmpCmdQTask",        17,     300,      0 },
-    { "wl_rx_irq_thread",    16,     256,      0 },
+    {"iperf_test",          15,     1024,   0     },
+    {"tcpip_thread",        16,      800,   0     },
+    {"tasklet",             10,     WIFI_TASKLET_STK_SIZE,   0,		 wifi_tasklet_tcb_stk_q	 },//通过调节任务优先级平衡WIFI收发占据总CPU的比重
+    {"RtmpMlmeTask",        17,     WIFI_MLME_STK_SIZE,  	 0, 	 wifi_mlme_tcb_stk_q	 },
+    {"RtmpCmdQTask",        17,     WIFI_CMDQ_STK_SIZE,   	 0,  	 wifi_cmdq_tcb_stk_q	 },
+    {"wl_rx_irq_thread",    16,     WIFI_RX_STK_SIZE,    	 0,  	 wifi_rx_tcb_stk_q  	 },
 
-    { "ctp_server",          28,     600,     64 },
-    { "net_video_server",    16,     256,     64 },
-    { "net_avi0",            18,     600,    600 },
-    { "net_avi1",            18,     600,    600 },
-    { "net_mov0",            18,     600,    600 },
-    { "net_mov1",            18,     600,    600 },
-    { "mov_unpkg0",          18,     600,    600 },
-    { "stream_avi0",         18,     320,    600 },
-    { "stream_avi1",         18,     320,    600 },
-    { "stream_mov0",         18,     320,    600 },
-    { "stream_mov1",         18,     320,    600 },
+    {"ctp_server",          28,     600,   64    },
+    {"net_video_server",    16,     256,   64 	 },
+    {"net_avi0",            18,     600,   600	 },
+    {"net_avi1",            18,     600,   600	 },
+    {"net_mov0",            18,     600,   600	 },
+    {"net_mov1",            18,     600,   600	 },
+    {"mov_unpkg0",          18,     600,   600	 },
+    {"stream_avi0",         18,     320,   600	 },
+    {"stream_avi1",         18,     320,   600	 },
+    {"stream_mov0",         18,     320,   600	 },
+    {"stream_mov1",         18,     320,   600	 },
+
+
+
 #endif
 #ifdef CONFIG_BT_ENABLE
-    { "btencry",             14,     512,    128 },
-    { "btctrler",            19,     512,    384, 0, 0, 1 },
-    { "btstack",             18,     768,    384, 0, 0, 1 },
-#if (RCSP_MODE)
-    { "rcsp",                17,     768,    128 },
-#if RCSP_FILE_OPT
-    { "rcsp_file_bs",        10,     768,    128 },
-    { "ftran_back",          10,     768,    128 },
+    {"btencry",             14,      512,   128   },
+    {"btctrler",            19,      512,   384   },
+    {"btstack",             18,      768,   384   },
 #endif
-#endif//RCSP_MODE
-#endif
+    {"wl80_test",            1,     2048,   64    },
 
-    { "video_server",        16,     768,    128 },
-    { "video_engine_server", 10,    1024,   1024 },
-    { "video_engine_task",   10,    2048,      0 },
-    { "vpkg_server",         16,     512,    128 },
-    { "avi0",                28,     320,     64 },
-    { "avi1",                28,     320,     64 },
-    { "avi2",                28,     320,     64 },
-    { "jpg_dec",             10,    1024,     32 },
-    { "video_dec_server",    16,    1024,    256 },
-    { "vunpkg_server",       16,    1024,    128 },
-    { "lvgl_v8_main_task",   25,    8192,   1024 },
+    {"video_server",        16,      768,   128   },
+    {"video_engine_server", 10,     1024,   1024  },
+    {"video_engine_task",   10,     2048,   0     },
+
+    {"vpkg_server",         16,      512,   128   },
+
+
+
+
+
+    {"avi0",                28,      320,   64    },
+    {"avi1",                28,      320,   64    },
+    {"avi2",                28,      320,   64    },
+    {"jpg_dec",             10,     1024,   32    },
+    {"video_dec_server",    16,     1024,   256   },
+    {"vunpkg_server",       16,     1024,   128   },
+    {"lvgl_v8_main_task",   25,     8192,  1024   },
 
 #ifdef CONFIG_MEDIA_ENABLE
 #if TCFG_ENC_AMR_16K_ENABLE //16k amr enc
@@ -183,7 +219,21 @@ const struct task_info task_info_table[] = {
     {0, 0},
 };
 
+#if 0
+char task_designated_cpu(const char *task_name)//返回0指定CPU0运行,返回1指定CPU1运行,返回-1 CPU01都可以运行
+{
+    if (!strcmp(task_name, "init")) {
+        return -1;//操作系统第一个任务init任务必须安装在核0,运行完会自动删除
+    }
+    if (!strcmp(task_name, "thread_fork_kill")) {
+        return -1;
+    }
 
+    //用户在此增加指定任务
+
+    return -1;
+}
+#endif
 #ifdef CONFIG_NET_ENABLE
 int net_video_event_hander(void *e)
 {
@@ -196,11 +246,11 @@ int net_video_event_hander(void *e)
         printf("IN NET_EVENT_CMD\n");
         ctp_cmd_analysis(event_arg->topic, event_arg->content, event_arg->cli);
         if (event_arg->content) {
-            net_free(event_arg->content);  //ctp_arg->content由net_calloc分配(ext堆), 须net_free
+            free(event_arg->content);
         }
         event_arg->content = NULL;
         if (event_arg) {
-            net_free(event_arg);  //ctp_arg由net_malloc分配(ext堆), 须net_free
+            free(event_arg);
         }
         event_arg = NULL;
         return true;
@@ -211,6 +261,8 @@ int net_video_event_hander(void *e)
     return false;
 }
 #endif
+
+
 
 /*
  * sd卡插拔事件处理
@@ -229,8 +281,11 @@ static void sd_event_handler(struct device_event *event)
         FILE_LIST_EXIT();
 #endif
         break;
+
+
     }
 }
+
 
 static void power_off_timer_cb(void *p)
 {
@@ -513,6 +568,7 @@ static void logo_poweron_play_end(void)
 #endif
     }
 #endif
+
     key_event_enable();
     touch_event_enable();
 }
@@ -525,12 +581,6 @@ void app_main()
     struct intent it;
     //开机后检测是否需要升级
     fs_update_task();
-
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //创建动态开关DDR常驻执行任务(长按MENU触发, 见ddr_switch_demo.c)
-    void ddr_switch_task_init(void);
-    ddr_switch_task_init();
-#endif
 
 #ifdef CONFIG_VIDEO_IQ_TOOLS_ENABLE
     u8 lcd_tools_main(void);
@@ -598,3 +648,8 @@ void app_main()
 #endif
 
 }
+
+
+
+
+

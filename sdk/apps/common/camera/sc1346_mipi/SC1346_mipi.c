@@ -1,5 +1,4 @@
 #include "app_config.h"
-#include "video_config.h"
 
 #include "iic.h"
 #include "asm/isp_dev.h"
@@ -175,15 +174,15 @@ sensor_ini_regs_t SC1346_mipi_ini_regs[] = {
     0x36e9, 0x28,
     0x37f9, 0x20,
     0x320c, LINE_LENGTH_CLK >> 8,
-                            0x320d, LINE_LENGTH_CLK >> 0,
+    0x320d, LINE_LENGTH_CLK >> 0,
 #if (SENSOR_FPS ==25)
-                            0x320e, FRAME_LENGTH25 >> 8,
-                            0x320f, FRAME_LENGTH25 >> 0,
+    0x320e, FRAME_LENGTH25 >> 8,
+    0x320f, FRAME_LENGTH25 >> 0,
 #else   //30fps
-                            0x320e, FRAME_LENGTH >> 8,
-                            0x320f, FRAME_LENGTH >> 0,
+    0x320e, FRAME_LENGTH >> 8,
+    0x320f, FRAME_LENGTH >> 0,
 #endif
-                            0x0100, 0x01,
+    0x0100, 0x01,
 };
 
 sensor_ini_regs_t SC1346_mipi_ini_regs_60fps[] = {

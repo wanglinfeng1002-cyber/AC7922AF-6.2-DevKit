@@ -1,12 +1,11 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".kws_event.data.bss")
+#pragma data_seg(".kws_event.data")
+#pragma const_seg(".kws_event.text.const")
+#pragma code_seg(".kws_event.text")
 #endif
 #include "app_config.h"
 #include "system/timer.h"
-#include "media_memory.h"
 #include "kws_event.h"
 #include "asr/jl_kws.h"
 #include "key/key_driver.h"
@@ -158,7 +157,7 @@ void *smart_voice_kws_dump_open(int period_time)
     }
 
     struct kws_result_context *ctx = NULL;
-    ctx = media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct kws_result_context) + (sizeof(u32) * ARRAY_SIZE(kws_dump_words)));
+    ctx = zalloc(sizeof(struct kws_result_context) + (sizeof(u32) * ARRAY_SIZE(kws_dump_words)));
 
     if (ctx) {
         ctx->timer = sys_timer_add(ctx, smart_voice_kws_dump_timer, period_time);
@@ -183,7 +182,7 @@ void smart_voice_kws_dump_close(void *_ctx)
     if (config_audio_kws_event_enable) {
         if (ctx->timer) {
             sys_timer_del(ctx->timer);
-            media_free(ctx);
+            free(ctx);
         }
     }
 }

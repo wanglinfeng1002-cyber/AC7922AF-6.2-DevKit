@@ -1,13 +1,12 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".aud_data_export.data.bss")
+#pragma data_seg(".aud_data_export.data")
+#pragma const_seg(".aud_data_export.text.const")
+#pragma code_seg(".aud_data_export.text")
 #endif
 #include "aud_data_export.h"
 #include "system/includes.h"
 #include "online_db_deal.h"
-#include "media_memory.h"
 #include "audio_online_debug.h"
 #include "circular_buf.h"
 #include "app_config.h"
@@ -58,7 +57,7 @@ int audio_data_export_start(u8 ch)
         AUD_DE_LOG("aud_de re-malloc !!!");
         return 0;
     }
-    aud_de = media_zalloc(AUD_MODULE_DEFAULT, sizeof(aud_data_export_t));
+    aud_de = zalloc(sizeof(aud_data_export_t));
     if (aud_de == NULL) {
         AUD_DE_LOG("aud_de malloc  failed!!!");
         return -1;
@@ -92,7 +91,7 @@ void audio_data_export_stop(void)
             aud_de->send_timer = 0;
         }
         aud_de->state = AEC_ST_STOP;
-        media_free(aud_de);
+        free(aud_de);
         aud_de = NULL;
     }
 }

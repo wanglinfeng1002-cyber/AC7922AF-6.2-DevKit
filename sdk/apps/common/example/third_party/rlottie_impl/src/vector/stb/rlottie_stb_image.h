@@ -580,9 +580,9 @@ typedef unsigned char validate_uint32[sizeof(stbi__uint32) == 4 ? 1 : -1];
 #endif
 
 #ifndef STBI_MALLOC
-#define STBI_MALLOC(sz)           ui_malloc(sz)
-#define STBI_REALLOC(p,newsz)     ui_realloc(p,newsz)
-#define STBI_FREE(p)              ui_free(p)
+#define STBI_MALLOC(sz)           malloc(sz)
+#define STBI_REALLOC(p,newsz)     realloc(p,newsz)
+#define STBI_FREE(p)              free(p)
 #endif
 
 #ifndef STBI_REALLOC_SIZED
@@ -6522,7 +6522,7 @@ static void *stbi__tga_load(stbi__context *s, int *x, int *y, int *comp, int req
     //   the things I do to get rid of an error message, and yet keep
     //   Microsoft's C compilers happy... [8^(
     tga_palette_start = tga_palette_len = tga_palette_bits =
-    tga_x_origin = tga_y_origin = 0;
+            tga_x_origin = tga_y_origin = 0;
     //   OK, done
     return tga_data;
 }

@@ -202,7 +202,7 @@ static int __fb_lcd_frame_copy_flush(u8 id, u8 wait_line, u8 *frame_buffer, u16 
     if (statistics_cnt > 0) {
         if (wait_line && g_dmm_line_period) {
             if (dma2d_copy_use_times == NULL) {
-                dma2d_copy_use_times = (u32 *)ui_malloc(CALC_CNT * sizeof(u32));
+                dma2d_copy_use_times = (u32 *)malloc(CALC_CNT * sizeof(u32));
             }
             dev_ioctl(__this->lcd, IOCTL_LCD_RGB_GET_LCD_HANDLE, (u32)&lcd);
             lcd_vert_total = __this->out_h;
@@ -239,7 +239,7 @@ static int __fb_lcd_frame_copy_flush(u8 id, u8 wait_line, u8 *frame_buffer, u16 
                 dmm_line_pend_init(g_dmm_line);
 
                 if (dma2d_copy_use_times) {
-                    ui_free(dma2d_copy_use_times);
+                    free(dma2d_copy_use_times);
                     dma2d_copy_use_times = NULL;
                 }
             }
@@ -295,7 +295,7 @@ static int __fb_lcd_frame_rotate_copy_flush(u8 id, u8 wait_line, u8 *frame_buffe
     //下面是旋转时间统计
     if (statistics_cnt > 0) {
         if (rotate_times == NULL) {
-            rotate_times = (u32 *)ui_malloc(CALC_CNT * sizeof(u32));
+            rotate_times = (u32 *)malloc(CALC_CNT * sizeof(u32));
         }
         dev_ioctl(__this->lcd, IOCTL_LCD_RGB_GET_LCD_HANDLE, (u32)&lcd);
         if (g_dmm_line_period) {
@@ -336,7 +336,7 @@ static int __fb_lcd_frame_rotate_copy_flush(u8 id, u8 wait_line, u8 *frame_buffe
             dmm_line_pend_init(g_dmm_line);
 
             if (rotate_times) {
-                ui_free(rotate_times);
+                free(rotate_times);
                 rotate_times = NULL;
             }
         }
@@ -616,7 +616,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
         // 申请lcd 显存
         for (int i = 0; i < __this->out_buf_num; i++) {
             if (!__this->out_buf[i]) {
-                __this->out_buf[i] = (u32)ui_zalloc(out_buf_size);
+                __this->out_buf[i] = (u32)zalloc(out_buf_size);
                 log_info("fb_lcd_buffer_open out_buf[%d] malloc buf:%x size:%d\n", i, __this->out_buf[i], out_buf_size);
                 ASSERT(__this->out_buf[i], "fb lcd out buffer malloc err!");
                 lcd_out_addr = __this->out_buf[i];

@@ -1,6 +1,4 @@
 #include "packet.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "app_config.h"
 #include "json_c/json.h"
 #include "json_c/json_tokener.h"
@@ -107,7 +105,7 @@ static int json_delet_backslash(char *str)
         return 0;
     }
 
-    buff = net_malloc(len + 1);
+    buff = malloc(len + 1);
     if (!buff) {
         return 0;
     }
@@ -120,7 +118,7 @@ static int json_delet_backslash(char *str)
     }
     memset(str, '\0', len + 1);
     memcpy(str, buff, len);
-    net_free(buff);
+    free(buff);
     return len;
 }
 
@@ -166,7 +164,7 @@ FILE *play_next(struct __packet_info *pinfo)
         return NULL;
     }
     len = flen(fd);
-    buf = net_malloc(len);
+    buf = malloc(len);
     if (!buf) {
         printf("no mem in video playback \n");
         fclose(fd);
@@ -177,14 +175,14 @@ FILE *play_next(struct __packet_info *pinfo)
 
     new_obj = json_tokener_parse(buf);
     if (!new_obj) {
-        net_free(buf);
+        free(buf);
         return NULL;
     }
 
     list_obj = json_object_object_get(new_obj, "file_list");
     if (!list_obj) {
         json_object_put(new_obj);
-        net_free(buf);
+        free(buf);
         return NULL;
     }
     array_num = json_object_array_length(list_obj);
@@ -248,7 +246,7 @@ FILE *play_next(struct __packet_info *pinfo)
     }
 exit:
     json_object_put(new_obj);
-    net_free(buf);
+    free(buf);
     if (!pname) {
         printf("no file !!\n");
         return NULL;
@@ -761,17 +759,17 @@ int update_data(struct __packet_info *pinfo)
 {
 
     if (pinfo->info.stco_tab != NULL) {
-        net_free(pinfo->info.stco_tab);
+        free(pinfo->info.stco_tab);
         pinfo->info.stco_tab = NULL;
     }
 
     if (pinfo->info.stsz_tab != NULL) {
-        net_free(pinfo->info.stsz_tab);
+        free(pinfo->info.stsz_tab);
         pinfo->info.stsz_tab = NULL;
     }
 
     if (pinfo->info.audio_stco_tab != NULL) {
-        net_free(pinfo->info.audio_stco_tab);
+        free(pinfo->info.audio_stco_tab);
         pinfo->info.audio_stco_tab = NULL;
     }
 #if 0
@@ -928,7 +926,7 @@ int find_gps_data(struct __packet_info *pinfo)
         return -1;
     }
     if (gps_data_buf == NULL) {
-        gps_data_buf = net_malloc(MOV_GPS_BUF_LEN);
+        gps_data_buf = malloc(MOV_GPS_BUF_LEN);
         if (!gps_data_buf) {
             fseek(pinfo->fd, 0, SEEK_SET);
             GPS_ERROR();
@@ -1005,7 +1003,7 @@ int send_gps_data_packet(struct __packet_info *pinfo)
 int unfind_gps_data(void)
 {
     if (gps_data_buf != NULL) {
-        net_free(gps_data_buf);
+        free(gps_data_buf);
     }
     gps_data_buf = NULL;
     gps_data_len = 0;

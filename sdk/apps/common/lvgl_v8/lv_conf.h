@@ -19,13 +19,6 @@
 
 #include <stdint.h>
 
-#ifdef UI_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".ui.data.bss")
-#pragma data_seg(".ui.data")
-#pragma const_seg(".ui.text.const")
-#pragma code_seg(".ui.text")
-#endif
-
 #ifndef LV_USE_GUIBUILDER_SIMULATOR
 #define BOOL_DEFINE_CONFLICT
 #include "asm/dpi.h"
@@ -84,9 +77,6 @@
 
 /*1: use custom malloc/free, 0: use the built-in `lv_mem_alloc()` and `lv_mem_free()`*/
 #define LV_MEM_CUSTOM 0
-void *ui_malloc(size_t size);
-void *ui_realloc(void *ptr, size_t size);
-void ui_free(void *ptr);
 #if LV_MEM_CUSTOM == 0
 /*Size of the memory available for `lv_mem_alloc()` in bytes (>= 2kB)*/
 #define LV_MEM_SIZE (1024 * 1024U)          /*[bytes]*/
@@ -98,11 +88,12 @@ void ui_free(void *ptr);
 #undef LV_MEM_POOL_INCLUDE
 #undef LV_MEM_POOL_ALLOC
 #endif
+
 #else       /*LV_MEM_CUSTOM*/
-#define LV_MEM_CUSTOM_INCLUDE <stdlib.h>  /*Header for the dynamic memory function*/
-#define LV_MEM_CUSTOM_ALLOC   ui_malloc
-#define LV_MEM_CUSTOM_FREE    ui_free
-#define LV_MEM_CUSTOM_REALLOC ui_realloc
+#define LV_MEM_CUSTOM_INCLUDE <stdlib.h>   /*Header for the dynamic memory function*/
+#define LV_MEM_CUSTOM_ALLOC   malloc
+#define LV_MEM_CUSTOM_FREE    free
+#define LV_MEM_CUSTOM_REALLOC realloc
 #endif     /*LV_MEM_CUSTOM*/
 
 /*Number of the intermediate memory buffer used during rendering and other internal processing mechanisms.
@@ -919,9 +910,6 @@ void ui_free(void *ptr);
 #define AMAP_USE_CANVAS 0
 #define AMAP_OPEN_INFO 0
 #define MAP_BORDER_GIRD_FIX 1   //无canvas版本地图边界时的网格和残留问题（1是解决（帧率会变低），0是不解决（帧率会变高））
-
-/*Map demo*/
-#define LV_USE_DEMO_MAP 0
 
 /*--END OF LV_CONF_H--*/
 

@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "lyrics/lyrics_api.h"
 #include "fs/fs.h"
 #include "app_config.h"
@@ -34,6 +28,7 @@ static int lrc_analysis_mutex_init(void)
 {
     return os_mutex_create(&mutex);
 }
+late_initcall(lrc_analysis_mutex_init);
 
 static int net_lrc_file_read(void *buf, u32 size, u32 count, FILE *file)
 {
@@ -103,17 +98,13 @@ void *lyric_init(void)
     log_info("lrc need_buf_size=%d---", need_buf_size);
     /* ASSERT(sizeof(lrc_info) >= need_buf_size); */
 
-    if (!os_mutex_valid(&mutex)) {
-        lrc_analysis_mutex_init();
-    }
-
-    LRC_INFO *lrc_info = media_zalloc(AUD_MODULE_DEFAULT, need_buf_size);
+    LRC_INFO *lrc_info = zalloc(need_buf_size);
     if (!lrc_info) {
         return NULL;
     }
 
     if (0 != lrc_param_init(&t_lrc_cfg, lrc_info)) {
-        media_free(lrc_info);
+        free(lrc_info);
         return NULL;
     }
 
@@ -145,7 +136,7 @@ void lyric_exit(void *lrc)
     /* lrc_destroy(lrc_info); */
     os_mutex_post(&mutex);
 
-    media_free(lrc_info);
+    free(lrc_info);
 }
 
 /*----------------------------------------------------------------------------*/

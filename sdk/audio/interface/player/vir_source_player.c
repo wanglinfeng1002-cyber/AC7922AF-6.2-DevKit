@@ -1,16 +1,12 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".vir_source_player.data.bss")
+#pragma data_seg(".vir_source_player.data")
+#pragma const_seg(".vir_source_player.text.const")
+#pragma code_seg(".vir_source_player.text")
 #endif
 
 #include "system/init.h"
 #include "vir_source_player.h"
-#include "app_config.h"
-
-
-#if TCFG_SOURCE_DEV4_NODE_ENABLE
 
 #define LOG_TAG             "[VIR_SOURCE_PLAYER]"
 #define LOG_ERROR_ENABLE
@@ -46,12 +42,14 @@ int vir_source_player_pp(void *player_)
     }
     struct vir_source_player *player = player_;
 
-    if (player->stream) {
+    if (player && player->stream) {
         jlstream_pp_toggle(player->stream, 50);
         player->playing = !player->playing;
+        return 0;
+    } else {
+        log_error("palyer ptr NULL !");
+        return -1;
     }
-
-    return 0;
 }
 
 int vir_source_player_pause(void *player_)
@@ -98,7 +96,7 @@ void *vir_source_player_open(void *file, struct stream_file_ops *ops)
         return NULL;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct vir_source_player));
+    player = zalloc(sizeof(struct vir_source_player));
     if (!player) {
         log_error("zalloc fail!");
         return NULL;
@@ -121,8 +119,10 @@ void *vir_source_player_open(void *file, struct stream_file_ops *ops)
 
     return (void *)player;
 
+__exit1:
+    jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
     return NULL;
 }
 
@@ -171,15 +171,16 @@ void vir_source_player_close(void *player_)
 __stop:
     jlstream_stop(player->stream, 50);
     jlstream_release(player->stream);
-    media_free(player);
+    free(player);
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"vir_source");
 }
 
-int vir_source_player_init(void)
+static int vir_source_player_init(void)
 {
+    log_debug("player init !");
     INIT_LIST_HEAD(&g_vir_source_player.head);
     os_mutex_create(&g_vir_source_player.mutex);
     return 0;
 }
+__initcall(vir_source_player_init);
 
-#endif

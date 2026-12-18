@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".usb_host_mic_node.data.bss")
+#pragma data_seg(".usb_host_mic_node.data")
+#pragma const_seg(".usb_host_mic_node.text.const")
+#pragma code_seg(".usb_host_mic_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -88,22 +88,7 @@ struct usb_host_mic_hdl {
     u32 fade_value;
 };
 
-static struct usb_host_mic_hdl usb_host_mic[USB_MAX_HW_NUM] = {
-    {
-        .sync_list.next = (struct list_head *)((u32)&usb_host_mic[0] + list_offsetof(struct usb_host_mic_hdl, sync_list)),
-        .sync_list.prev = (struct list_head *)((u32)&usb_host_mic[0] + list_offsetof(struct usb_host_mic_hdl, sync_list)),
-        .dev_sync_list.next = (struct list_head *)((u32)&usb_host_mic[0] + list_offsetof(struct usb_host_mic_hdl, dev_sync_list)),
-        .dev_sync_list.prev = (struct list_head *)((u32)&usb_host_mic[0] + list_offsetof(struct usb_host_mic_hdl, dev_sync_list)),
-    },
-#if USB_MAX_HW_NUM > 1
-    {
-        .sync_list.next = (struct list_head *)((u32)&usb_host_mic[1] + list_offsetof(struct usb_host_mic_hdl, sync_list)),
-        .sync_list.prev = (struct list_head *)((u32)&usb_host_mic[1] + list_offsetof(struct usb_host_mic_hdl, sync_list)),
-        .dev_sync_list.next = (struct list_head *)((u32)&usb_host_mic[1] + list_offsetof(struct usb_host_mic_hdl, dev_sync_list)),
-        .dev_sync_list.prev = (struct list_head *)((u32)&usb_host_mic[1] + list_offsetof(struct usb_host_mic_hdl, dev_sync_list)),
-    }
-#endif
-};
+static struct usb_host_mic_hdl usb_host_mic[USB_MAX_HW_NUM];
 
 struct usb_host_mic_node_hdl {
     char name[16];
@@ -244,7 +229,7 @@ static int audio_usb_host_mic_add_syncts_with_timestamp(struct usb_host_mic_hdl 
             return 0;
         }
     }
-    node = (struct audio_usb_host_mic_sync_node *)media_zalloc(AUD_MODULE_FRAMEWORK_NODE, sizeof(struct audio_usb_host_mic_sync_node));
+    node = (struct audio_usb_host_mic_sync_node *)zalloc(sizeof(struct audio_usb_host_mic_sync_node));
     if (!node) {
         spin_unlock(&hdl->lock);
         return 0;
@@ -285,7 +270,7 @@ static void audio_pcmmic_remove_syncts_handle(struct usb_host_mic_hdl *hdl, stru
 __remove_node:
     list_del(&node->entry);
     spin_unlock(&hdl->lock);
-    media_free(node);
+    free(node);
 
     log_debug("del usb_host_mic syncts %x", (u32)syncts);
 }
@@ -512,6 +497,7 @@ static void audio_usb_host_mic_channel_start(struct usb_host_mic_hdl *hdl, struc
 
     if (!audio_usb_host_mic_is_working(hdl)) {
         hdl->fade_value = 0;
+        hdl = hdl;
         hdl->state = USB_HOST_MIC_STATE_OPEN;
         hdl->fifo_state = AUDIO_CFIFO_IDLE;
     }
@@ -520,7 +506,7 @@ static void audio_usb_host_mic_channel_start(struct usb_host_mic_hdl *hdl, struc
         u32 point_size = (!hdl->iport_bit_width) ? 2 : 4;
         u32 usb_host_mic_buf_size = UAC_OUT_BUF_MAX_MS * ((AUDIO_DAC_MAX_SAMPLE_RATE + 999) / 1000) * hdl->fmt.channel * point_size; //20ms延时的buf
         if (!hdl->out_cbuf) {
-            hdl->out_cbuf = media_malloc(AUD_MODULE_FRAMEWORK_NODE, usb_host_mic_buf_size);
+            hdl->out_cbuf = malloc(usb_host_mic_buf_size);
         }
 
         hdl->cfifo.bit_wide = hdl->iport_bit_width;
@@ -561,11 +547,11 @@ static int audio_usb_host_mic_channel_close(struct usb_host_mic_hdl *hdl, struct
             set_usb_host_mic_recorder_tx_handler(hdl->fmt.usb_id, NULL, NULL);
             spin_unlock(&hdl->lock);
             if (hdl->out_cbuf) {
-                media_free(hdl->out_cbuf);
+                free(hdl->out_cbuf);
                 hdl->out_cbuf = NULL;
             }
             if (hdl->frame_buf) {
-                media_free(hdl->frame_buf);
+                free(hdl->frame_buf);
                 hdl->frame_buf = NULL;
             }
             hdl->fade_value = 0;
@@ -697,12 +683,12 @@ static int usb_host_mic_tx_handler(void *priv, void *buf, int len)
         rlen = (pcm_frames << point_offset) * hdl->fmt.channel;
         if (rlen > hdl->frame_len) {
             if (hdl->frame_buf) {
-                media_free(hdl->frame_buf);
+                free(hdl->frame_buf);
                 hdl->frame_buf = NULL;
             }
         }
         if (!hdl->frame_buf) {
-            hdl->frame_buf = media_zalloc(AUD_MODULE_FRAMEWORK_NODE, rlen);
+            hdl->frame_buf = zalloc(rlen);
             hdl->frame_len = rlen;
         }
 
@@ -1003,5 +989,21 @@ REGISTER_STREAM_NODE_ADAPTER(usb_host_mic_node_adapter) = {
     .release    = usb_host_mic_adapter_release,
     .hdl_size   = sizeof(struct usb_host_mic_node_hdl),
 };
+
+static int usb_host_mic_handle_init(void)
+{
+    INIT_LIST_HEAD(&usb_host_mic[0].sync_list);
+    INIT_LIST_HEAD(&usb_host_mic[0].dev_sync_list);
+    spin_lock_init(&usb_host_mic[0].lock);
+
+#if USB_MAX_HW_NUM > 1
+    INIT_LIST_HEAD(&usb_host_mic[1].sync_list);
+    INIT_LIST_HEAD(&usb_host_mic[1].dev_sync_list);
+    spin_lock_init(&usb_host_mic[1].lock);
+#endif
+
+    return 0;
+}
+early_initcall(usb_host_mic_handle_init);
 
 #endif

@@ -1,5 +1,4 @@
 #include "server/video_server.h"
-#include "video_config.h"
 #include "server/server_core.h"
 #include "app_config.h"
 

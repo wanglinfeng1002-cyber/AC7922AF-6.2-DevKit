@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".node_param_update.data.bss")
+#pragma data_seg(".node_param_update.data")
+#pragma const_seg(".node_param_update.text.const")
+#pragma code_seg(".node_param_update.text")
 #endif
 #include "jlstream.h"
 #include "node_uuid.h"
@@ -307,10 +307,10 @@ int eq_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
     struct cfg_info info  = {0};             //节点配置相关信息（参数存储的目标地址、配置项大小）
     int ret = jlstream_read_form_node_info_base(mode_index, node_name, cfg_index, &info);
     if (!ret) {
-        struct eq_tool *tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, info.size);
+        struct eq_tool *tab = zalloc(info.size);
         if (!jlstream_read_form_cfg_data(&info, tab)) {
             printf("user eq cfg parm read err\n");
-            media_free(tab);
+            free(tab);
             return -1;
         }
 
@@ -338,7 +338,7 @@ int eq_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
             jlstream_set_node_param(NODE_UUID_EQ, node_name, &eff, sizeof(eff));//更新滤波器系数
         }
 
-        media_free(tab);
+        free(tab);
         return ret;
     }
     return -1;
@@ -368,15 +368,15 @@ int eq_update_tab_base(u8 mode_index, char *node_name, u8 cfg_index, u8 by_pass)
     struct cfg_info info  = {0};
     int ret = jlstream_read_form_node_info_base(mode_index, node_name, cfg_index, &info);
     if (!ret) {
-        struct eq_tool *tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, info.size);
+        struct eq_tool *tab = zalloc(info.size);
         if (!jlstream_read_form_cfg_data(&info, tab)) {
             printf("user eq cfg parm read err\n");
-            media_free(tab);
+            free(tab);
             return -1;
         }
 
         ret = eq_update_seg_info(node_name, (by_pass != 0xff) ? by_pass : tab->is_bypass, tab->global_gain, tab->seg_num, tab->seg);
-        media_free(tab);
+        free(tab);
     }
     return ret;
 }
@@ -393,10 +393,10 @@ int sw_eq_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
     struct cfg_info info  = {0};             //节点配置相关信息（参数存储的目标地址、配置项大小）
     int ret = jlstream_read_form_node_info_base(mode_index, node_name, cfg_index, &info);
     if (!ret) {
-        struct eq_tool *tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, info.size);
+        struct eq_tool *tab = zalloc(info.size);
         if (!jlstream_read_form_cfg_data(&info, tab)) {
             printf("user eq cfg parm read err\n");
-            media_free(tab);
+            free(tab);
             return -1;
         }
 
@@ -424,7 +424,7 @@ int sw_eq_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
             jlstream_set_node_param(NODE_UUID_SOF_EQ, node_name, &eff, sizeof(eff));//更新滤波器系数
         }
 
-        media_free(tab);
+        free(tab);
         return ret;
     }
     return -1;
@@ -437,15 +437,15 @@ int multiband_drc_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
     if (ret) {
         return -1;
     }
-    u8 *data_buf = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, info.size);
+    u8 *data_buf = zalloc(info.size);
     if (!jlstream_read_form_cfg_data(&info, data_buf)) {
         printf("user mdrc cfg parm read err\n");
-        media_free(data_buf);
+        free(data_buf);
         return -1;
     }
-    struct mdrc_param_tool_set *mdrc_parm = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizeof(struct mdrc_param_tool_set));
+    struct mdrc_param_tool_set *mdrc_parm = zalloc(sizeof(struct mdrc_param_tool_set));
     multiband_drc_param_set(mdrc_parm, data_buf);
-    media_free(data_buf);
+    free(data_buf);
     multiband_drc_param_debug(mdrc_parm);
 
     //common_parm 更新
@@ -453,7 +453,7 @@ int multiband_drc_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
         int type;
         struct mdrc_common_param data;
     };
-    struct mdrc_common_param_update *common_parm = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizeof(struct mdrc_common_param_update));
+    struct mdrc_common_param_update *common_parm = zalloc(sizeof(struct mdrc_common_param_update));
     common_parm->type = COMMON_PARM;
     memcpy(&common_parm->data, &mdrc_parm->common_param, sizeof(struct mdrc_common_param));
     ret = jlstream_set_node_param(NODE_UUID_MDRC, node_name, common_parm, sizeof(struct mdrc_common_param_update));
@@ -464,7 +464,7 @@ int multiband_drc_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
         int len;
         u8 data[0];
     };
-    struct mdrc_drc_param_update *drc_parm = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, wdrc_advance_get_param_size(64) + sizeof(int) * 2);
+    struct mdrc_drc_param_update *drc_parm = zalloc(wdrc_advance_get_param_size(64) + sizeof(int) * 2);
     u8 drc_parm_type[] = {LOW_DRC_PARM, MID_DRC_PARM, HIGH_DRC_PARM, WHOLE_DRC_PARM};
     for (u8 i = 0; i < 4; i++) {
         drc_parm->type = drc_parm_type[i];
@@ -474,9 +474,9 @@ int multiband_drc_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
     }
 
     multiband_drc_param_free(mdrc_parm);
-    media_free(mdrc_parm);
-    media_free(drc_parm);
-    media_free(common_parm);
+    free(mdrc_parm);
+    free(drc_parm);
+    free(common_parm);
     return ret;
 }
 
@@ -487,14 +487,14 @@ int wdrc_advance_update_parm(u8 mode_index, char *node_name, u8 cfg_index)
     if (ret) {
         return -1;
     }
-    wdrc_advance_param_tool_set *wdrc_advance_parm = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, info.size);
+    wdrc_advance_param_tool_set *wdrc_advance_parm = zalloc(info.size);
     if (!jlstream_read_form_cfg_data(&info, wdrc_advance_parm)) {
         printf("user wdrc_advance_parm cfg parm read err\n");
-        media_free(wdrc_advance_parm);
+        free(wdrc_advance_parm);
         return -1;
     }
     ret = jlstream_set_node_param(NODE_UUID_WDRC_ADVANCE, node_name, wdrc_advance_parm, wdrc_advance_get_param_size(wdrc_advance_parm->parm.threshold_num));
-    media_free(wdrc_advance_parm);
+    free(wdrc_advance_parm);
     return ret;
 }
 
@@ -780,7 +780,7 @@ int node_param_update_parm(u16 uuid, u8 mode_index, char *node_name, u8 cfg_inde
         printf("read info err, %s, %s, uuid:0x%x\n", __func__, node_name, uuid);
         return -1;
     }
-    u8 *cfg = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, info.size);
+    u8 *cfg = zalloc(info.size);
     if (!cfg) {
         printf("read alloc err, %s, %s, uuid:0x%x\n", __func__, node_name, uuid);
         return -1;
@@ -788,11 +788,11 @@ int node_param_update_parm(u16 uuid, u8 mode_index, char *node_name, u8 cfg_inde
     ret = jlstream_read_form_cfg_data(&info, cfg);
     if (!ret) {
         printf("read data err, %s, %s, uuid:0x%x\n", __func__, node_name, uuid);
-        media_free(cfg);
+        free(cfg);
         return -1;
     }
     ret = jlstream_set_node_param(uuid, node_name, cfg, ret);
-    media_free(cfg);
+    free(cfg);
     return ret;
 }
 

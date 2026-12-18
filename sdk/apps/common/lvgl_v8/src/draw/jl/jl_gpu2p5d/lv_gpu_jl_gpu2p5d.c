@@ -42,12 +42,6 @@ void lv_draw_jl_gpu2p5d_init(void)
     g_gpu2p5d = jlvg_create();
 }
 
-void lv_draw_jl_gpu2p5d_uninit(void)
-{
-    jlvg_free(g_gpu2p5d);
-    g_gpu2p5d = NULL;
-}
-
 void lv_draw_jl_gpu2p5d_ctx_init(lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx)
 {
     lv_draw_jl_gpu2p5d_ctx_t *gpu2p5d_draw_ctx = (lv_draw_jl_gpu2p5d_ctx_t *)draw_ctx;

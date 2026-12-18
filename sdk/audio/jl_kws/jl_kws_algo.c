@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".jl_kws_algo.data.bss")
+#pragma data_seg(".jl_kws_algo.data")
+#pragma const_seg(".jl_kws_algo.text.const")
+#pragma code_seg(".jl_kws_algo.text")
 #endif
 #include "jl_kws_common.h"
 #include"jlsp_simple_dvad.h"
@@ -62,8 +62,8 @@ static void kws_algo_local_init(void)
     int private_heap_size, share_heap_size;
     jlsp_wake_word_yesno_heap_size(&private_heap_size, &share_heap_size);
     kws_debug("private_heap_size:%d, share_heap_size:%d\n", private_heap_size, share_heap_size);
-    __kws_algo.private_heap = (char *)media_malloc(AUD_MODULE_SMART_VOICE, private_heap_size);
-    __kws_algo.share_heap = (char *)media_malloc(AUD_MODULE_SMART_VOICE, share_heap_size);
+    __kws_algo.private_heap = (char *)zalloc(private_heap_size);
+    __kws_algo.share_heap = (char *)zalloc(share_heap_size);
 
     //===============================//
     //       	 算法初始化          //
@@ -83,7 +83,7 @@ int jl_kws_algo_init(void)
     FILE *fp = NULL;
     void *buf_ptr = NULL;
 
-    buf_ptr = media_malloc(AUD_MODULE_SMART_VOICE, KWS_FRAME_LEN);
+    buf_ptr = zalloc(KWS_FRAME_LEN);
     kws_debug("KWS_FRAME_LEN = 0x%x", KWS_FRAME_LEN);
     if (!buf_ptr) {
         return JL_KWS_ERR_ALGO_NO_BUF;
@@ -155,17 +155,17 @@ void jl_kws_algo_close(void)
     }
 
     if (__kws_algo.frame_buf) {
-        media_free(__kws_algo.frame_buf);
+        free(__kws_algo.frame_buf);
         __kws_algo.frame_buf = NULL;
     }
 
     if (__kws_algo.private_heap) {
-        media_free(__kws_algo.private_heap);
+        free(__kws_algo.private_heap);
         __kws_algo.private_heap = NULL;
     }
 
     if (__kws_algo.share_heap) {
-        media_free(__kws_algo.share_heap);
+        free(__kws_algo.share_heap);
         __kws_algo.share_heap = NULL;
     }
 }

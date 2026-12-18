@@ -476,13 +476,6 @@ void lv_deinit(void)
     lv_uefi_platform_deinit();
 #endif
 
-#if LV_USE_DRAW_JLDMA2D
-    lv_draw_jldma2d_deinit();
-#endif
-
-#if LV_USE_DRAW_JLVG
-    lv_draw_jlvg_deinit();
-#endif
 #if LV_USE_PXP
 #if LV_USE_DRAW_PXP || LV_USE_ROTATE_PXP
     lv_draw_pxp_deinit();

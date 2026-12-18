@@ -646,18 +646,15 @@ RAPIDJSON_NAMESPACE_END
 
 #ifndef RAPIDJSON_MALLOC
 ///! customization point for global \c malloc
-extern void *ui_malloc(size_t size);
-extern void *ui_realloc(void *ptr, size_t new_size);
-extern void ui_free(void *ptr);
-#define RAPIDJSON_MALLOC(size) ui_malloc(size)
+#define RAPIDJSON_MALLOC(size) std::malloc(size)
 #endif
 #ifndef RAPIDJSON_REALLOC
 ///! customization point for global \c realloc
-#define RAPIDJSON_REALLOC(ptr, new_size) ui_realloc(ptr, new_size)
+#define RAPIDJSON_REALLOC(ptr, new_size) std::realloc(ptr, new_size)
 #endif
 #ifndef RAPIDJSON_FREE
 ///! customization point for global \c free
-#define RAPIDJSON_FREE(ptr) ui_free(ptr)
+#define RAPIDJSON_FREE(ptr) std::free(ptr)
 #endif
 
 ///////////////////////////////////////////////////////////////////////////////

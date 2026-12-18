@@ -1,11 +1,10 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".reference_time.data.bss")
+#pragma data_seg(".reference_time.data")
+#pragma const_seg(".reference_time.text.const")
+#pragma code_seg(".reference_time.text")
 #endif
 
-#include "media_memory.h"
 #include "reference_time.h"
 #include "system/includes.h"
 
@@ -70,7 +69,7 @@ int audio_reference_clock_select(void *addr, u8 network)
         return 0;
     }
 
-    struct reference_clock *reference_clock = (struct reference_clock *)media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct reference_clock));
+    struct reference_clock *reference_clock = (struct reference_clock *)zalloc(sizeof(struct reference_clock));
     if (!reference_clock) {
         return -1;
     }
@@ -314,7 +313,7 @@ delete:
     list_del(&clk->entry);
     spin_unlock(&lock);
 
-    media_free(clk);
+    free(clk);
 
     spin_lock(&lock);
     if (!list_empty(&reference_head)) {

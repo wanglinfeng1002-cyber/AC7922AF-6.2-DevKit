@@ -9,9 +9,7 @@
 #include "asm/includes.h"
 #include "app_database.h"
 #include "action.h"
-#include "lcd_config.h"
 
-extern const int config_ext_memory_manager_enable;
 void enter_video_photo_callback(void *priv, int err)
 {
     printf("--->%s()----->%d\n", __func__, __LINE__);
@@ -122,7 +120,7 @@ int gui_set_camera_config(char *label, uint32_t value)
 {
 #if !LV_USE_GUIBUILDER_SIMULATOR
     struct intent *it;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     it->data = label;
     it->exdata = value;
@@ -137,7 +135,7 @@ int gui_get_camera_config(char *label)
 {
 #if !LV_USE_GUIBUILDER_SIMULATOR
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     it->data = label;
     app_send_message(APP_MSG_PHOTO_TAKE_SET_CONFIG, 1, it);

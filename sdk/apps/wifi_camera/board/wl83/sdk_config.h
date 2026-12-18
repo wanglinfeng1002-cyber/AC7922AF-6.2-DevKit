@@ -104,7 +104,7 @@
 // ------------板级配置.json------------
 
 // ------------功能配置.json------------
-#define TCFG_APP_BT_EN                            0                // 蓝牙模式
+#define TCFG_APP_BT_EN                            1                // 蓝牙模式
 #define TCFG_APP_MUSIC_EN                         0                // 音乐模式
 #define TCFG_APP_LINEIN_EN                        0                // LINEIN模式
 #define TCFG_APP_NET_MUSIC_EN                     0                // 网络播放模式
@@ -331,7 +331,7 @@
 #define TCFG_DEC_JLA_ENABLE                       0                // JLA
 #define TCFG_DEC_SPEEX_ENABLE                     0                // SPEEX
 #define TCFG_DEC_MIDI_FILE_ENABLE                 0                // MIDI_FILE
-#define TCFG_DEC_MIDI_CTRL_ENABLE                 0                // MIDI_CTRL
+#define TCFG_DEC_MIDI_CTRL_ENABLE                 1                // MIDI_CTRL
 #define TCFG_DEC_F2A_ENABLE                       0                // F2A
 #define TCFG_DEC_WTG_ENABLE                       0                // WTG
 #define TCFG_DEC_MTY_ENABLE                       1                // MTY

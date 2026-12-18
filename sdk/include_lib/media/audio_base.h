@@ -3,7 +3,6 @@
 
 #include "generic/typedef.h"
 #include "audio_def.h"
-#include "media_memory.h"
 
 #define AUDIO_INPUT_FILE          0x01
 #define AUDIO_INPUT_FRAME         0x02

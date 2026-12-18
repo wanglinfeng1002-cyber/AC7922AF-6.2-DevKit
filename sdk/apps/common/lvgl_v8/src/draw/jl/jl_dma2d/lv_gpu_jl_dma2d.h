@@ -40,8 +40,6 @@ struct _lv_disp_drv_t;
  */
 void lv_draw_jl_dma2d_init(void);
 
-void lv_draw_jl_dma2d_uninit(void);
-
 void lv_draw_jl_dma2d_ctx_init(struct _lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx);
 
 void lv_draw_jl_dma2d_ctx_deinit(struct _lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx);

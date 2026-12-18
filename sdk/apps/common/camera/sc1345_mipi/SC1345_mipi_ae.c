@@ -2,7 +2,6 @@
 
 
 #include "SC1345_mipi_ae.h"
-#include "video_config.h"
 #include "SC1345_mipi.h"
 
 #include "asm/isp_alg.h"

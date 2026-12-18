@@ -61,17 +61,17 @@ void lv_mem_remove_pool(lv_mem_pool_t pool)
 
 void *lv_malloc_core(size_t size)
 {
-    return ui_malloc(size);
+    return malloc(size);
 }
 
 void *lv_realloc_core(void *p, size_t new_size)
 {
-    return ui_realloc(p, new_size);
+    return realloc(p, new_size);
 }
 
 void lv_free_core(void *p)
 {
-    ui_free(p);
+    free(p);
 }
 
 void lv_mem_monitor_core(lv_mem_monitor_t *mon_p)

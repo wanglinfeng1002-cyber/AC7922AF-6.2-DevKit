@@ -36,7 +36,6 @@
 /* #define LOG_DUMP_ENABLE */
 #define LOG_CLI_ENABLE
 #include "debug.h"
-#include "app_memory.h"
 
 /****
 | sampling_frequency| variant  | 采样率 | 帧间隔(us) | 包长(字节) | 码率(kbps) |
@@ -801,7 +800,7 @@ static int auracast_sink_sync_create(uint8_t *packet, uint16_t length)
             if (!multi_bis_rx_buf[i]) {
                 multi_bis_rx_temp_buf_len = app_auracast.bis_num * config->bit_rate * frame_dms / 8 / 1000 / 10;
                 log_info("multi_bis_rx_temp_buf_len:%d", multi_bis_rx_temp_buf_len);
-                multi_bis_rx_buf[i] = app_zalloc(multi_bis_rx_temp_buf_len);
+                multi_bis_rx_buf[i] = zalloc(multi_bis_rx_temp_buf_len);
             }
         }
     }
@@ -835,7 +834,7 @@ static int auracast_sink_sync_terminate(uint8_t *packet, uint16_t length)
 
     for (u8 i = 0; i < g_sink_bn; i++) {
         if (multi_bis_rx_buf[i]) {
-            app_free(multi_bis_rx_buf[i]);
+            free(multi_bis_rx_buf[i]);
             multi_bis_rx_buf[i] = 0;
         }
     }
@@ -920,7 +919,7 @@ static void auracast_sink_event_callback(uint16_t event, uint8_t *packet, uint16
         auracast_sink_sync_terminate(packet, length);
         //app_auracast_app_notify_listening_status(0, 2);
         if (cur_listening_source_info) {
-            app_free(cur_listening_source_info);
+            free(cur_listening_source_info);
             cur_listening_source_info = NULL;
         }
         break;
@@ -973,7 +972,7 @@ static void app_auracast_sink_init(void)
 static int __app_auracast_sink_big_sync_terminate(void)
 {
     if (cur_listening_source_info) {
-        app_free(cur_listening_source_info);
+        free(cur_listening_source_info);
         cur_listening_source_info = NULL;
     }
     int ret = auracast_sink_big_sync_terminate();
@@ -1030,7 +1029,7 @@ static void auracast_sink_sync_timeout_handler(void *priv)
 static int __app_auracast_sink_big_sync_create(auracast_sink_source_info_t *param, u8 tws_malloc)
 {
     if (cur_listening_source_info == NULL) {
-        cur_listening_source_info = app_malloc(sizeof(auracast_sink_source_info_t));
+        cur_listening_source_info = malloc(sizeof(auracast_sink_source_info_t));
     }
     memcpy(cur_listening_source_info, param, sizeof(auracast_sink_source_info_t));
     //put_buf(cur_listening_source_info->source_mac_addr, 6);
@@ -1339,13 +1338,13 @@ int app_auracast_source_open(void)
     /* strcpy(user_config.broadcast_name, get_le_audio_pair_name()); */
 
     if (tx_temp_buf) {
-        app_free(tx_temp_buf);
+        free(tx_temp_buf);
         tx_temp_buf = NULL;
     }
 
     tx_temp_buf_len = AURACAST_SOURCE_BIS_NUMS * AURACAST_ISO_BN * get_auracast_sdu_size();
     log_info("tx_temp_buf_len:%d", tx_temp_buf_len);
-    tx_temp_buf = app_zalloc(tx_temp_buf_len);
+    tx_temp_buf = zalloc(tx_temp_buf_len);
     if (!tx_temp_buf) {
         app_auracast_mutex_post(&mutex, __LINE__);
         return -1;
@@ -1403,7 +1402,7 @@ int app_auracast_source_close(u8 status)
     }
 
     if (tx_temp_buf) {
-        app_free(tx_temp_buf);
+        free(tx_temp_buf);
         tx_temp_buf = 0;
     }
 

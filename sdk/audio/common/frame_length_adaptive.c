@@ -1,22 +1,20 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".frame_length_adaptive.data.bss")
+#pragma data_seg(".frame_length_adaptive.data")
+#pragma const_seg(".frame_length_adaptive.text.const")
+#pragma code_seg(".frame_length_adaptive.text")
 #endif
-
-#include "media_memory.h"
 #include "frame_length_adaptive.h"
 
 
 /*设置每次处理的帧长大小 和 处理回调*/
 struct fixed_frame_len_handle *audio_fixed_frame_len_init(int frame_len, int (*output_handle)(void *priv, u8 *in, u8 *out, int len), void *priv)
 {
-    struct fixed_frame_len_handle *hdl = media_zalloc(AUD_MODULE_FRAME_ADAPTIVE, sizeof(struct fixed_frame_len_handle));
+    struct fixed_frame_len_handle *hdl = zalloc(sizeof(struct fixed_frame_len_handle));
     printf("audio_fixed_frame_len_init, frame_len: %d", frame_len);
     ASSERT(hdl);
     hdl->frame_len = frame_len;
-    hdl->process_buf = media_malloc(AUD_MODULE_FRAME_ADAPTIVE, hdl->frame_len);
+    hdl->process_buf = zalloc(hdl->frame_len);
     ASSERT(hdl->process_buf);
     hdl->priv = priv;
     hdl->output_handle = output_handle;
@@ -72,10 +70,10 @@ void audio_fixed_frame_len_exit(struct fixed_frame_len_handle *hdl)
 {
     if (hdl && hdl->start) {
         if (hdl->process_buf) {
-            media_free(hdl->process_buf);
+            free(hdl->process_buf);
             hdl->process_buf = NULL;
         }
-        media_free(hdl);
+        free(hdl);
     }
 }
 
@@ -104,14 +102,14 @@ int frame_length_adaptive_run(void *_hdl, void *in_data, void *out_data, u16 in_
  * */
 struct frame_length_adaptive_hdl *frame_length_adaptive_open(int adj_len, int in_len)
 {
-    struct frame_length_adaptive_hdl *hdl = media_zalloc(AUD_MODULE_FRAME_ADAPTIVE, sizeof(struct frame_length_adaptive_hdl));
+    struct frame_length_adaptive_hdl *hdl = zalloc(sizeof(struct frame_length_adaptive_hdl));
     if (!hdl) {
         return NULL;
     }
     printf("frame_length_adaptive open---------adj_len = %d\n", adj_len);
     int cbuf_len = adj_len > in_len ? adj_len : in_len;
     hdl->adj_len = adj_len;
-    hdl->sw_buf = media_malloc(AUD_MODULE_FRAME_ADAPTIVE, cbuf_len * 2);
+    hdl->sw_buf = zalloc(cbuf_len * 2);
     cbuf_init(&hdl->sw_cbuf, hdl->sw_buf, cbuf_len * 2);
 
     u32 len;
@@ -127,9 +125,9 @@ void frame_length_adaptive_close(void *_hdl)
     struct frame_length_adaptive_hdl *hdl = (struct frame_length_adaptive_hdl *)_hdl;
     if (hdl) {
         if (hdl->sw_buf) {
-            media_free(hdl->sw_buf);
+            free(hdl->sw_buf);
         }
-        media_free(hdl);
+        free(hdl);
     }
 }
 

@@ -8,7 +8,6 @@
 *****************************************************************************/
 
 #include "jpg2avi.h"
-#include "video_config.h"
 #include "list.h"
 #include "app_config.h"
 

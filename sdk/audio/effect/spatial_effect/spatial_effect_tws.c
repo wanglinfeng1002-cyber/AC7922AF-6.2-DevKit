@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spatial_effect_tws.data.bss")
+#pragma data_seg(".spatial_effect_tws.data")
+#pragma const_seg(".spatial_effect_tws.text.const")
+#pragma code_seg(".spatial_effect_tws.text")
 #endif
 /*****************************************************************
 >file name : spatial_tws.c
@@ -53,7 +53,7 @@ void *spatial_tws_create_connection(int period, void *priv, void (*handler)(void
         return NULL;
     }
 
-    struct spatial_tws_connection *conn = (struct spatial_tws_connection *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct spatial_tws_connection));
+    struct spatial_tws_connection *conn = (struct spatial_tws_connection *)zalloc(sizeof(struct spatial_tws_connection));
 
     if (!conn) {
         return NULL;
@@ -75,7 +75,7 @@ void spatial_tws_delete_connection(void *conn)
     local_conn = NULL;
     local_irq_enable();
     if (conn) {
-        media_free(conn);
+        free(conn);
     }
 }
 

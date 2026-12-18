@@ -7,6 +7,9 @@
 #include "sdio/sdmmc.h"
 #include "generic/ascii.h"
 #include "app_config.h"
+#if defined(CONFIG_CHIPMOE_TF_SYNC)
+#include "generic/atomic.h"
+#endif
 
 #if TCFG_USB_SLAVE_ENABLE || TCFG_USB_HOST_ENABLE
 #include "usb_stack.h"
@@ -53,6 +56,45 @@ static u32 sd_mount_retry_ms[2];
 static u8 sd_mount_fail_cnt[2];
 static OS_MUTEX sd_mutex;
 static char sd_active_root[24] = CONFIG_ROOT_PATH;
+
+#if defined(CONFIG_CHIPMOE_TF_SYNC)
+static DEFINE_ATOMIC(sd0_media_generation);
+extern void workspace_tf_sync_on_unmount(void);
+extern void web_on_sd_unmount(void);
+
+void codex_sd0_bump_generation(void)
+{
+    if (os_mutex_pend(&sd_mutex, 0)) return;
+    if (sd_mount[0] == SD_MOUNT_SUSS) atomic_inc(&sd0_media_generation);
+    os_mutex_post(&sd_mutex);
+}
+
+u32 codex_sd0_generation(void)
+{
+    return (u32)atomic_read(&sd0_media_generation);
+}
+
+bool codex_sd0_font_lock(u32 generation)
+{
+    if (os_mutex_pend(&sd_mutex, 0)) return false;
+    if (sd_mount[0] == SD_MOUNT_SUSS && codex_sd0_generation() == generation) return true;
+    os_mutex_post(&sd_mutex);
+    return false;
+}
+
+bool codex_sd0_font_trylock(u32 generation)
+{
+    if (os_mutex_pend(&sd_mutex, 5)) return false;
+    if (sd_mount[0] == SD_MOUNT_SUSS && codex_sd0_generation() == generation) return true;
+    os_mutex_post(&sd_mutex);
+    return false;
+}
+
+void codex_sd0_font_unlock(void)
+{
+    os_mutex_post(&sd_mutex);
+}
+#endif
 
 extern u32 timer_get_ms(void);
 #define SD_MOUNT_RETRY_COOLDOWN_MS 500u
@@ -139,7 +181,8 @@ static void sd_select_active_partition(struct imount *mt, const char *mount_path
         snprintf(cand, sizeof(cand), "%s/%c/", mount_path, letter);
         snprintf(chipmoe_dir, sizeof(chipmoe_dir), "%schipmoe", cand);
 
-        int has_font = sd_asset_readable(cand, "chipmoe/font.otf");
+        int has_font = sd_asset_readable(cand, "chipmoe/font.otf") ||
+                       sd_asset_readable(cand, "chipmoe/fonts/MISANS.TTF");
         int has_gpt = sd_asset_readable(cand, "chipmoe/gpt/idle_calm.mjpg") ||
                       sd_asset_readable(cand, "chipmoe/gpt/wake.mjpg");
         int has_gem = sd_asset_readable(cand, "chipmoe/gemini/idle_calm.mjpg") ||
@@ -233,9 +276,13 @@ static int mount_sd_to_fs(const char *sd_name)
             ++i;
             mt = mount(sub_dev_name, mount_path_name, FAT_FILE_SYSTEM_NAME, FAT_CACHE_NUM, NULL);
             if (!mt) {
+#if defined(CONFIG_CHIPMOE_TF_SYNC)
+                log_error("%s mount %s failed, preserving card", sub_dev_name, mount_path_name);
+#else
                 log_error("%s mount %s %s fail, format...", sub_dev_name, mount_path_name, FAT_FILE_SYSTEM_NAME);
                 f_format(sub_dev_name, FAT_FILE_SYSTEM_NAME, 32 * 1024);
                 mt = mount(sub_dev_name, mount_path, FAT_FILE_SYSTEM_NAME, FAT_CACHE_NUM, NULL);
+#endif
             } else {
                 log_info("%s mount %s %s suss", sub_dev_name, mount_path_name, FAT_FILE_SYSTEM_NAME);
             }
@@ -295,6 +342,9 @@ __err:
         if (id == (SDX_DEV[2] - '0')) {
             sd_select_active_partition(mt, mount_path);
         }
+#if defined(CONFIG_CHIPMOE_TF_SYNC)
+        if (id == 0) atomic_inc(&sd0_media_generation);
+#endif
         printf("[SD_MOUNT] ✅ %s 挂载成功 (耗时 %u ms, 容量 %u MB, class=%u, 分区数=%u, 根目录=%s, 此前失败 %u 次)\n",
                sd_name, (unsigned)(timer_get_ms() - t_start), (unsigned)cap_mb,
                (unsigned)class_num, (unsigned)(mt ? mt->part_num : 0),
@@ -306,6 +356,132 @@ __exit:
     return err;
 }
 
+
+#if defined(CONFIG_CHIPMOE_TF_SYNC)
+/* Called only with sd_mutex held. Use the mounted partition, never a volume label. */
+bool workspace_sd0_fat32_locked(void)
+{
+    if (sd_mount[0] != SD_MOUNT_SUSS || strncmp(sd_active_root, "storage/sd0/", 12)) return false;
+    struct vfs_partition *p = fget_partition(sd_active_root);
+    /* jlfat / FatFs vfs_partition.fs_type: 1=FAT12, 2=FAT16, 3=FAT32, 4=exFAT */
+    return p && p->fs_type == 3 && !(p->fs_attr & F_ATTR_RO);
+}
+
+extern u32 workspace_cdc_crc32(const void *, size_t);
+extern bool workspace_web_sd_busy(void);
+typedef struct {
+    u32 sectors, key, serial;
+    const char *kind;
+} workspace_card_t;
+
+static u32 card_le32(const u8 *b)
+{
+    return b[0] | ((u32)b[1] << 8) | ((u32)b[2] << 16) | ((u32)b[3] << 24);
+}
+
+/* Only one SD0 volume may be offered for erase. Reject GPT, extended partitions,
+ * multiple volumes, damaged layouts, unreadable cards and missing identities. */
+static const char *probe_card_locked(workspace_card_t *card)
+{
+    if (!dev_online("sd0")) return "TF CARD NONE\n";
+    void *fd = dev_open("sd0", 0);
+    if (!fd) return "ERR card_io\n";
+    u32 count = 0, unit = 0;
+    u8 sector[512] __attribute__((aligned(4)));
+    const char *error = "ERR card_io\n";
+    if (dev_ioctl(fd, IOCTL_GET_CAPACITY, (u32)&count) ||
+        dev_ioctl(fd, IOCTL_GET_BLOCK_SIZE, (u32)&unit) || unit != 512 ||
+        count < 262144 || dev_bulk_read(fd, sector, 0, 1) != 1) goto out;
+    error = "ERR layout\n";
+    if (sector[510] != 0x55 || sector[511] != 0xaa) goto out;
+    u32 first = 0;
+    bool boot = (sector[0] == 0xeb || sector[0] == 0xe9) &&
+                ((!sector[11] && sector[12] == 2) || !memcmp(sector+3,"EXFAT   ",8));
+    if (!boot) {
+        const u8 *entry = sector + 446;
+        if (entry[0] && entry[0] != 0x80) goto out;
+        for (unsigned i = 462; i < 510; ++i) if (sector[i]) goto out;
+        switch (entry[4]) {
+        case 1: case 4: case 6: case 7: case 11: case 12: case 14: break;
+        default: goto out;
+        }
+        first = card_le32(entry+8);
+        u32 length = card_le32(entry+12);
+        if (!first || first >= count || !length || length > count-first ||
+            dev_bulk_read(fd, sector, first, 1) != 1 ||
+            sector[510] != 0x55 || sector[511] != 0xaa) goto out;
+    }
+    struct vfs_partition *part = sd_mount[0] == SD_MOUNT_SUSS ? fget_partition(sd_active_root) : NULL;
+    if (part && (part->next || (part->fs_attr & F_ATTR_RO))) goto out;
+    if (part && part->fs_type == 3) card->kind = "FAT32";
+    else if (part && part->fs_type == 4) card->kind = "exFAT";
+    else if (part && part->fs_type == 2) card->kind = "FAT16";
+    else if (part && part->fs_type == 1) card->kind = "FAT12";
+    else if (!memcmp(sector+3,"EXFAT   ",8)) card->kind = "exFAT";
+    else if (!memcmp(sector+3,"NTFS    ",8)) card->kind = "NTFS";
+    else goto out;
+    card->sectors = count;
+    card->key = 0;
+    if (strcmp(card->kind,"FAT32")) {
+        sd_cmd_cid_t *cid = get_sdcard_cid_info(0);
+        if (!cid || !cid->PSN || cid->PSN == 0xffffffff) goto out;
+        card->serial = cid->PSN;
+        u32 fields[] = {cid->PSN, count, first, codex_sd0_generation(),
+                        workspace_cdc_crc32(sector,512), workspace_cdc_crc32(cid->PNM,5)};
+        card->key = workspace_cdc_crc32(fields,sizeof(fields));
+        if (!card->key) goto out;
+    }
+    error = NULL;
+out:
+    dev_close(fd);
+    return error;
+}
+
+/* A nonzero key is accepted only after a same-session AutoFlash proof.
+ * Keep the SD lock from the identity recheck through unmount and format. */
+void workspace_sd0_card_job(char *result, unsigned size, u32 key)
+{
+    workspace_card_t card = {0};
+    if (os_mutex_pend(&sd_mutex,0)) { snprintf(result,size,"ERR busy\n"); return; }
+    const char *error = probe_card_locked(&card);
+    if (!error && !key) {
+        snprintf(result,size,"TF CARD %s %u %08x\n",card.kind,card.sectors/2048,card.key);
+    } else if (!error) {
+        if (card.key != key || workspace_web_sd_busy()) { error="ERR changed\n"; goto done; }
+        if (sd_mount[0] == SD_MOUNT_SUSS) {
+            workspace_tf_sync_on_unmount();
+            web_on_sd_unmount();
+            if (unmount("storage/sd0")) { error="ERR unmount\n"; goto done; }
+            atomic_inc(&sd0_media_generation);
+        }
+        sd_mount[0] = SD_UNMOUNT;
+        sd_mount_fail_cnt[0] = sd_mount_retry_ms[0] = 0;
+        snprintf(sd_active_root,sizeof(sd_active_root),"%s",CONFIG_ROOT_PATH);
+        /* Fixed 32 KiB clusters make a 1 GiB card FAT16. Leave ample room
+         * above the FAT32 minimum cluster count on small cards. */
+        u32 cluster = 512;
+        while (cluster < 32768 && card.sectors / (cluster/512) >= 196608) cluster *= 2;
+        sd_cmd_cid_t *cid = get_sdcard_cid_info(0);
+        if (!dev_online("sd0") || !cid || cid->PSN != card.serial) {
+            error="ERR changed\n"; goto done;
+        }
+        if (f_format("sd0",FAT_FILE_SYSTEM_NAME,cluster)) {
+            error="ERR format\n"; goto done;
+        }
+        os_mutex_post(&sd_mutex);
+        mount_sd_to_fs("sd0");
+        if (os_mutex_pend(&sd_mutex,0)) { snprintf(result,size,"ERR busy\n"); return; }
+        cid = get_sdcard_cid_info(0);
+        if (cid && cid->PSN == card.serial && workspace_sd0_fat32_locked())
+            snprintf(result,size,"TF FAT32 OK\n");
+        else error="ERR remount\n";
+    }
+done:
+    if (error) snprintf(result,size,"%s",error);
+    os_mutex_post(&sd_mutex);
+}
+#endif
+
 static void unmount_sd_to_fs(const char *sd_name)
 {
     int id = sd_name[2] - '0';
@@ -313,6 +489,12 @@ static void unmount_sd_to_fs(const char *sd_name)
         return;
     }
     os_mutex_pend(&sd_mutex, 0);
+#if defined(CONFIG_CHIPMOE_TF_SYNC)
+    if (id == 0) {
+        workspace_tf_sync_on_unmount();
+        web_on_sd_unmount();
+    }
+#endif
 #ifdef CONFIG_DMSDX_ENABLE
     u8 i = 0;
     char mount_path_name[16] = {0};
@@ -335,6 +517,9 @@ static void unmount_sd_to_fs(const char *sd_name)
     {
         unmount(id ? "storage/sd1" : "storage/sd0");
     }
+#if defined(CONFIG_CHIPMOE_TF_SYNC)
+    if (id == 0 && sd_mount[id] == SD_MOUNT_SUSS) atomic_inc(&sd0_media_generation);
+#endif
     sd_mount[id] = SD_UNMOUNT;
     sd_mount_fail_cnt[id] = 0;
     sd_mount_retry_ms[id] = 0;
@@ -361,43 +546,6 @@ int storage_device_ready(void)
     return false;
 #endif
 }
-
-#if TCFG_SD0_ENABLE || TCFG_SD1_ENABLE
-static u8 sd_recheck_sector[512] __attribute__((aligned(32)));
-
-int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
-{
-    if (cap_mb_out) *cap_mb_out = 0;
-    if (force_remount) unmount_sd_to_fs(SDX_DEV);
-    if (!storage_device_ready()) return 0;
-
-    u32 capacity = 0, block_size = 0;
-    void *fd = dev_open(SDX_DEV, 0);
-    bool readable = false;
-    if (fd) {
-        dev_ioctl(fd, IOCTL_GET_CAPACITY, (u32)&capacity);
-        dev_ioctl(fd, IOCTL_GET_BLOCK_SIZE, (u32)&block_size);
-        if (!block_size) block_size = 512;
-
-        /* Capacity can be cached. Read a real sector to detect a removed SD card. */
-        readable = block_size != sizeof(sd_recheck_sector) || dev_bulk_read(fd, sd_recheck_sector, 0, 1) == 1;
-        dev_close(fd);
-    }
-    if (!readable) {
-        unmount_sd_to_fs(SDX_DEV);
-        return 0;
-    }
-    if (cap_mb_out) *cap_mb_out = (u32)(((u64)capacity * (u64)block_size) / (1024u * 1024u));
-    return 1;
-}
-#else
-int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
-{
-    (void)force_remount;
-    if (cap_mb_out) *cap_mb_out = 0;
-    return 0;
-}
-#endif
 
 int sdcard_storage_device_ready(const char *sd_name)
 {

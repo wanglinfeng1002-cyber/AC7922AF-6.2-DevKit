@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "new_cfg_tool.h"
 #include "ioctl_cmds.h"
 #include "asm/crc16.h"
@@ -16,7 +10,6 @@
 #include "app_msg.h"
 #include "classic/tws_api.h"
 #include "system/timer.h"
-#include "media_memory.h"
 
 #if TCFG_CFG_TOOL_ENABLE
 
@@ -64,7 +57,7 @@ static u8 *local_packet = NULL;
 u8 *local_packet_malloc(u16 size)
 {
     if ((local_packet == NULL) && (size > 0)) {
-        local_packet = (u8 *)media_malloc(AUD_MODULE_DEFAULT, size);
+        local_packet = (u8 *)malloc(size);
         if (local_packet == NULL) {
             ASSERT(0, "local_packet malloc err!");
         }
@@ -76,7 +69,7 @@ u8 *local_packet_malloc(u16 size)
 void local_packet_free()
 {
     if (local_packet != NULL) {
-        media_free(local_packet);
+        free(local_packet);
         local_packet = NULL;
     }
     /* mem_stats(); */
@@ -197,7 +190,7 @@ void all_assemble_package_send_to_pc(u8 id, u8 sq, u8 *buf, u32 len)
 {
     u8 *send_buf = NULL;
     u16 crc16_data;
-    send_buf = (u8 *)media_malloc(AUD_MODULE_DEFAULT, len + 9); // 串口发数据需要使用dma_malloc
+    send_buf = (u8 *)malloc(len + 9); // 串口发数据需要使用dma_malloc
     if (send_buf == NULL) {
         log_error("send_buf malloc err!");
         return;
@@ -229,13 +222,13 @@ void all_assemble_package_send_to_pc(u8 id, u8 sq, u8 *buf, u32 len)
     app_online_db_ack(0xff, send_buf, len + 9);
 #endif
 #endif
-    media_free(send_buf);
+    free(send_buf);
 }
 
 static void app_cfg_tool_event_handler(struct cfg_tool_event *cfg_tool_dev)
 {
     u8 *buf = NULL;
-    buf = (u8 *)media_malloc(AUD_MODULE_DEFAULT, cfg_tool_dev->size);
+    buf = (u8 *)malloc(cfg_tool_dev->size);
     if (buf == NULL) {
         ASSERT(0, "buf malloc err!");
         return;
@@ -253,13 +246,13 @@ static void app_cfg_tool_event_handler(struct cfg_tool_event *cfg_tool_dev)
             p->tool_message_deal(buf + 2, cfg_tool_dev->size - 2);
         }
     }
-    media_free(buf);
+    free(buf);
 }
 
 static void reset_rx_resource(void)
 {
     if (buf_rx) {
-        media_free(buf_rx);
+        free(buf_rx);
         buf_rx = NULL;
     }
     rx_len_count = 0;
@@ -283,7 +276,7 @@ void new_cfg_tool_cdc_read_handler(const usb_dev usb_id)
     if ((buf[0] == 0x5A) && (buf[1] == 0xAA) && (buf[2] == 0xA5)) {
         reset_rx_resource();
         tool_buf_total_len = CFG_TOOL_READ_LIT_U16(buf + 5);
-        buf_rx = media_zalloc(AUD_MODULE_DEFAULT, CFG_TOOL_PROTOCOL_HEAD_SIZE + tool_buf_total_len);
+        buf_rx = zalloc(CFG_TOOL_PROTOCOL_HEAD_SIZE + tool_buf_total_len);
         memcpy(buf_rx, buf, rlen);
         /* printf("cfg_tool combine need total len1 = %d\n", tool_buf_total_len); */
         /* printf("cfg_tool combine rx len1 = %d\n", rlen); */
@@ -389,7 +382,7 @@ static u8 online_cfg_tool_data_deal(void *buf, u32 len)
 static int cfg_tool_spp_rx_data(u8 *packet, u8 size, u8 *ext_data, u16 ext_size)
 {
     u8 *rx_buf = NULL;
-    rx_buf = (u8 *)media_malloc(AUD_MODULE_DEFAULT, size + ext_size + 1);
+    rx_buf = (u8 *)malloc(size + ext_size + 1);
     if (rx_buf == NULL) {
         log_error("rx_buf malloc err!");
         return -1;
@@ -405,7 +398,7 @@ static int cfg_tool_spp_rx_data(u8 *packet, u8 size, u8 *ext_data, u16 ext_size)
     cfg_packet.packet = rx_buf;
     cfg_packet.size = size + ext_size + 1;
     app_cfg_tool_event_handler(&cfg_packet);
-    media_free(rx_buf);
+    free(rx_buf);
     return 0;
 }
 
@@ -514,7 +507,7 @@ CFG_TOOL_ONLINE_STATUS cfg_tool_online_status(void)
 // 发送buf malloc
 static u8 *send_buf_malloc(u32 send_buf_size)
 {
-    u8 *buf = (u8 *)media_malloc(AUD_MODULE_DEFAULT, send_buf_size);
+    u8 *buf = (u8 *)malloc(send_buf_size);
     if (buf == NULL) {
         ASSERT(0, "send buf malloc err!");
     }
@@ -636,7 +629,7 @@ static void cfg_tool_callback(u8 *packet, u32 size)
         }
 
         u32 flash_addr = sdfile_cpu_addr2flash_addr(attr.sclust);
-        buf_temp = (u8 *)media_malloc(AUD_MODULE_DEFAULT, __this->r_file_content.size);
+        buf_temp = (u8 *)malloc(__this->r_file_content.size);
         if (buf_temp == NULL) {
             log_error("buf_temp malloc err!");
             goto _exit_;
@@ -645,7 +638,7 @@ static void cfg_tool_callback(u8 *packet, u32 size)
         send_len = __this->r_file_content.size;
         buf = send_buf_malloc(send_len);
         memcpy(buf, buf_temp, __this->r_file_content.size);
-        media_free(buf_temp);
+        free(buf_temp);
         resfile_close(cfg_fp);
         break;
 
@@ -680,7 +673,7 @@ static void cfg_tool_callback(u8 *packet, u32 size)
     case ONLINE_SUB_OP_READ_ADDR_RANGE:
         __this->r_read_addr_range.addr = packet_combined(cfg_packet.packet, 8);
         __this->r_read_addr_range.size = packet_combined(cfg_packet.packet, 12);
-        buf_temp = (u8 *)media_malloc(AUD_MODULE_DEFAULT, __this->r_read_addr_range.size);
+        buf_temp = (u8 *)malloc(__this->r_read_addr_range.size);
         if (buf_temp == NULL) {
             log_error("buf_temp malloc err!");
             goto _exit_;
@@ -689,7 +682,7 @@ static void cfg_tool_callback(u8 *packet, u32 size)
         send_len = __this->r_read_addr_range.size;
         buf = send_buf_malloc(send_len);
         memcpy(buf, buf_temp, __this->r_read_addr_range.size);
-        media_free(buf_temp);
+        free(buf_temp);
         break;
 
     case ONLINE_SUB_OP_ERASE_ADDR_RANGE:
@@ -733,7 +726,7 @@ static void cfg_tool_callback(u8 *packet, u32 size)
     case ONLINE_SUB_OP_WRITE_ADDR_RANGE:
         __this->r_write_addr_range.addr = packet_combined(cfg_packet.packet, 8);
         __this->r_write_addr_range.size = packet_combined(cfg_packet.packet, 12);
-        buf_temp = (u8 *)media_malloc(AUD_MODULE_DEFAULT, __this->r_write_addr_range.size);
+        buf_temp = (u8 *)malloc(__this->r_write_addr_range.size);
         if (buf_temp == NULL) {
             log_error("buf_temp malloc err!");
             goto _exit_;
@@ -753,7 +746,7 @@ static void cfg_tool_callback(u8 *packet, u32 size)
             memcpy(buf, ok_return, send_len);
         }
         if (buf_temp) {
-            media_free(buf_temp);
+            free(buf_temp);
         }
 
 #if (CFG_TOOL_VER != CFG_TOOL_VER_VISUAL)
@@ -807,7 +800,7 @@ static void cfg_tool_callback(u8 *packet, u32 size)
     default: // DEFAULT_ACTION
 #if (CFG_TOOL_VER == CFG_TOOL_VER_VISUAL)
         if (buf) {
-            media_free(buf);
+            free(buf);
             buf = NULL;
         }
         return;
@@ -828,7 +821,7 @@ _exit_:
     all_assemble_package_send_to_pc(REPLY_STYLE, cfg_packet.packet[3], buf, send_len);
 
     if (buf) {
-        media_free(buf);
+        free(buf);
         buf = NULL;
     }
 }
