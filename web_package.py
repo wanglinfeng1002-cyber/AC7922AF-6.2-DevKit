@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 
 BOARD = "chipmoe-62-ac7922af-sd0b"
+
+
 PREFIX = ("FRENIXUSB|" + BOARD + "|").encode("ascii")
 PLACEHOLDER = PREFIX + b"UNSTAMPED-DEVKIT-ID!|"
 
@@ -16,7 +18,7 @@ def stamp_application(pack, inputs):
     app = pack / "app.bin"
     code = app.read_bytes()
     if code.count(PLACEHOLDER) != 1:
-        raise ValueError("应用的构建号占位符缺失或重复")
+        raise ValueError("工作台应用的构建号占位符缺失或重复")
     digest = hashlib.sha256(code)
     for label, path in sorted(inputs):
         name = label.encode("utf-8")
@@ -42,16 +44,16 @@ def make_package(pack, output, tools):
         for name in ("ota.bin", "script.ver", "version.ver"):
             shutil.copy2(pack / name, stage / name)
             args = ["-type", "100"] if name == "ota.bin" else []
-            subprocess.run([str(tools / "fw_add.exe"), "-noenc", "-fw", "jl_isd.fw",
+            subprocess.run([str(tools/"fw_add.exe"), "-noenc", "-fw", "jl_isd.fw",
                             "-add", name, *args, "-out", "jl_isd.fw"], cwd=stage, check=True)
-        subprocess.run([str(tools / "ufw_maker.exe"), "-fw_to_ufw", "jl_isd.fw"], cwd=stage, check=True)
+        subprocess.run([str(tools/"ufw_maker.exe"), "-fw_to_ufw", "jl_isd.fw"], cwd=stage, check=True)
         payload = (stage / "jl_isd.ufw").read_bytes()
-        if not 512 <= len(payload) <= 12 * 1024 * 1024:
+        if not 512 <= len(payload) <= 12*1024*1024:
             raise ValueError("Invalid UFW length")
         header = dict(format="FRENIX-USB-1", board=BOARD, build=build,
                       size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
         created = stage / output.name
-        created.write_bytes(json.dumps(header, separators=(",", ":")).encode() + b"\n" + payload)
+        created.write_bytes(json.dumps(header,separators=(",",":")).encode()+b"\n"+payload)
         created.replace(output)
     return output
 
@@ -65,7 +67,7 @@ def stage_aquarium(package, assets, output):
     sha = lambda blob: hashlib.sha256(blob).hexdigest()
     if not (meta["format"] == "FRENIX-USB-1" and meta["board"] == BOARD and
             re.fullmatch(re.escape(PREFIX.decode()) + r"[a-f0-9]{20}\|", meta["build"]) and
-            512 <= len(payload) == meta["size"] <= 12 * 1024 * 1024 and sha(payload) == meta["sha256"]):
+            512 <= len(payload) == meta["size"] <= 12*1024*1024 and sha(payload) == meta["sha256"]):
         raise ValueError("鱼缸网页包校验失败")
     names = [name for _, name in AQUARIUM_SD_ASSET_MAP] + ["misans.ttf"]
     if len(set(names)) != 30:
@@ -79,7 +81,7 @@ def stage_aquarium(package, assets, output):
         (root / "aquarium.fxu").write_bytes(data)
         for name in names:
             src = assets / name
-            if src.is_symlink() or not src.is_file() or not 4 <= src.stat().st_size <= (12 if name == "misans.ttf" else 4) * 1024 * 1024:
+            if src.is_symlink() or not src.is_file() or not 4 <= src.stat().st_size <= (12 if name == "misans.ttf" else 4)*1024*1024:
                 raise ValueError(name)
             blob = src.read_bytes()
             (root / name).write_bytes(blob)

@@ -44,12 +44,40 @@ class AquariumWeb(unittest.TestCase):
     def test_reject_damage_and_symlinks(self):
         f = self.source / "dance.bin"
         f.unlink()
-        f.symlink_to(self.source / "private.log")
-        with self.assertRaises(ValueError):
-            self.stage()
+        try:
+            f.symlink_to(self.source / "private.log")
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            # Windows 未启用符号链接权限时仍覆盖同一路径的拒绝分支。
+            from unittest.mock import patch
+            f.write_bytes(b"dance")
+            original = Path.is_symlink
+            with patch.object(Path, "is_symlink", lambda p: p == f or original(p)):
+                with self.assertRaises(ValueError):
+                    self.stage()
+        else:
+            with self.assertRaises(ValueError):
+                self.stage()
         f.unlink()
         f.write_bytes(b"dance")
         self.package.write_bytes(self.package.read_bytes()[:-1])
         with self.assertRaises(ValueError):
             self.stage()
         self.assertFalse(list(self.output.iterdir()))
+
+    def test_windows_cdc(self):
+        from unittest.mock import Mock, patch
+        from tools.sync_aquarium_sd import WindowsCdc, SD_ASSET_ORDER
+        self.assertEqual(set(SD_ASSET_ORDER), {n for _, n in build.AQUARIUM_SD_ASSET_MAP} | {"misans.ttf"})
+        module = Mock()
+        with patch.dict("sys.modules", {"serial": module}):
+            port = WindowsCdc("COM_TEST")
+            module.Serial.assert_called_once_with("COM_TEST", 115200, timeout=15, write_timeout=15)
+            port.stream.read_until.return_value = b"AQPONG sd=1\r\n"
+            self.assertEqual(port.readline(), "AQPONG sd=1")
+            port.stream.write.return_value = 1
+            with self.assertRaises(TimeoutError):
+                port.write_all(b"AQPING\n")
+            port.close()
+            port.stream.close.assert_called_once()

@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT))
 import build
 from web_package import PREFIX
 
-# 本项目工作台已配对的样机。其他工位通过两个命令行参数指定自己的配对。
-BENCH_PAIR = ("AF-5321ABCDBD08BE1AFFFFFFFF", "500317791063631C")
+# 烧录前请用命令行同时指定本人配对板的两个序列号。未指定时拒绝写入。
+BENCH_PAIR = ("", "")
 BOOT_IDS = (0x4C4A, 0x2942)
 
 
@@ -190,20 +190,18 @@ def program_snapshot(target, assistant_id, device_serial, verify_wifi, pack, exp
     from jl_session import DebugSession
     from usb_topology import inventory
 
-    if target in ("workspace", "aquarium"):
+    if target == "aquarium":
         ids = re.findall(re.escape(PREFIX) + rb"[0-9a-f]{20}\|", (pack / "app.bin").read_bytes())
         if len(ids) != 1:
-            raise RuntimeError("缺少本次工作台固件的构建标识")
-        ready = {"aquarium": "[Aquarium] ready 1280x452",
-                 "workspace": "Codex Pet UI 初始化完成"}
-        markers = [ids[0].decode(), ready[target]]
-        if target == "aquarium":
-            markers.extend(("[Aquarium] backdrop=animated RGB565",
-                            "[Aquarium] plant motion=continuous subpixel sway cache=ready", "[Aquarium] fish=painted 8 poses",
-                            "[Aquarium] crab and clam=painted 13 poses", "[Aquarium] catalogue=29 species painted reactions=44",
-                            "[Aquarium] sunlight=synchronized refraction cache=ready",
-                            "[Aquarium] controls=left-edge drawer, top-edge fish quantities",
-                            "[Aquarium] shark=painted jaw and sinking bone, width=332", "[Aquarium] animation "))
+            raise RuntimeError("未找到唯一固件构建标识")
+        markers = [ids[0].decode(), "[Aquarium] ready 1280x452",
+                   "[Aquarium] backdrop=3D cave AQSC", "[Aquarium3D] engine=ready",
+                   "[Aquarium] plant motion=continuous subpixel sway cache=3d-cave",
+                   "[Aquarium] fish=painted 8 poses", "[Aquarium] crab and clam=painted 13 poses",
+                   "[Aquarium] catalogue=29 species painted reactions=44",
+                   "[Aquarium] sunlight=synchronized refraction cache=ready",
+                   "[Aquarium] controls=left-edge drawer, top-edge fish quantities",
+                   "[Aquarium] shark=painted jaw and sinking bone, width=332", "[Aquarium] animation "]
     elif target == "codex_pet":
         markers = ["[HW_TEST]"]
     else:
@@ -263,8 +261,7 @@ def program_snapshot(target, assistant_id, device_serial, verify_wifi, pack, exp
                 raise RuntimeError("下载结果、Flash UUID 或写入镜像与目标不符")
         wait_for_log(session, restart(session), markers, verify_wifi=verify_wifi,
                      check_display=target == "aquarium",
-                     first_frame="[Aquarium] first frame submitted" if target == "aquarium"
-                     else "[DevKit] first frame submitted")
+                     first_frame="[Aquarium] first frame submitted")
         print("已核对目标 DevKit、完整镜像和复位后的应用启动日志。")
     finally:
         session.disconnect()
@@ -272,12 +269,13 @@ def program_snapshot(target, assistant_id, device_serial, verify_wifi, pack, exp
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=("workspace", "codex_pet", "aquarium", "test"))
+    parser.add_argument("target", choices=build.BUILD_TARGETS)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--verify-wifi", action="store_true")
+    parser.set_defaults(verify_wifi=False)
     parser.add_argument("--assistant-serial")
     parser.add_argument("--device-serial")
     opts = parser.parse_args()
+    opts.target = build.TARGET_ALIASES.get(opts.target, opts.target)
     if bool(opts.assistant_serial) != bool(opts.device_serial):
         parser.error("请同时指定助手和 DevKit 的序列号")
     aid, uid = (opts.assistant_serial, opts.device_serial) if opts.assistant_serial else BENCH_PAIR

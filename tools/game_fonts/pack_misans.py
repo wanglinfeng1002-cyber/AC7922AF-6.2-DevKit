@@ -1,72 +1,30 @@
-"""Package the original MiSans files as embedded font resources (Medium + Bold)."""
-import argparse
-from hashlib import sha256
+"""读取 MiSans Medium，生成保留字形编号的恢复字体。"""
 import os
 from pathlib import Path
-import runpy
 import struct
-import zlib
 
-# MTF2 uses smaller independent blocks to bound decode work on a cache miss.
-BLOCK_SIZE = 8192
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FONT_CANDIDATES = (
-    ROOT / "assets" / "MiSans-Medium.ttf",
-    ROOT / "output" / "aquarium_sd" / "aquarium" / "misans.ttf",
+    ROOT / "firmware/codex_pet/shared_fonts/MiSans-Medium.ttf",
+    Path("D:/Embedded/字体库/免费字体/简体/MiSans/小米MiSans-Medium.ttf"),
+    Path("E:/字体库/免费字体/简体/MiSans/小米MiSans-Medium.ttf"),
 )
-BOLD_CANDIDATES = (
-    ROOT / "assets" / "MiSans-Bold.ttf",
-)
-AGREEMENT = ROOT / "assets" / "MiSans-LICENSE.pdf"
-INSTALLER = ROOT / "assets" / "font-installer.img"
-FONT_ASSET = "ASSETS/MISANS.BIN"
-BOLD_OUTPUT = "misans_b.bin"
+
 
 def resolve_font_path():
-    override = os.environ.get("MISANS_TTF") or os.environ.get("COVERDESK_MISANS_TTF")
+    override = os.environ.get("COVERDESK_MISANS_TTF")
     if override:
         return Path(override).resolve()
     for candidate in FONT_CANDIDATES:
         if candidate.is_file():
             return candidate.resolve()
-    return FONT_CANDIDATES[0]
-
-
-def resolve_bold_font_path():
-    override = os.environ.get("COVERDESK_MISANS_BOLD_TTF")
-    if override:
-        return Path(override).resolve()
-    if os.environ.get("COVERDESK_MISANS_TTF"):
-        return None
-    for candidate in BOLD_CANDIDATES:
-        if candidate.is_file():
-            return candidate.resolve()
-    return None
-
-
-def pack_mtf2(source: bytes) -> bytes:
-    if not source.startswith(b"\x00\x01\x00\x00") or not BLOCK_SIZE <= len(source) <= 16 * 1024 * 1024:
-        raise ValueError("需要有效的 TrueType 轮廓字体数据")
-    chunks = [zlib.compress(source[i:i + BLOCK_SIZE], 9) for i in range(0, len(source), BLOCK_SIZE)]
-    if any(len(chunk) > BLOCK_SIZE + 128 for chunk in chunks):
-        raise ValueError("MiSans compressed block exceeds firmware limit")
-    offsets = [8 + 4 * (len(chunks) + 1)]
-    for chunk in chunks:
-        offsets.append(offsets[-1] + len(chunk))
-    if b"".join(zlib.decompress(chunk) for chunk in chunks) != source:
-        raise ValueError("MiSans 资源未通过无损校验")
-    return struct.pack(f"<4sI{len(offsets)}I", b"MTF2", len(source), *offsets) + b"".join(chunks)
-
-
-def collect_bold_codepoints() -> set[int]:
-    # Only display numbers use the built-in Bold face.
-    return set(range(0x20, 0x7F)) | {ord(c) for c in "−—…℃℉‰￥"}
+    raise FileNotFoundError("请设置 COVERDESK_MISANS_TTF 指向 MiSans Medium 原版 TTF 文件")
 
 
 def subset_ttf_keep_gids(raw: bytes, codepoints: set[int]) -> bytes:
     """Prune unused glyf outlines in pure stdlib while preserving original glyph IDs and GPOS kerning."""
     if not raw.startswith(b"\x00\x01\x00\x00"):
-        raise ValueError("需要原版 MiSans-Bold TrueType 字体")
+        raise ValueError("需要原版 MiSans TrueType 字体")
     num_tables = struct.unpack_from(">H", raw, 4)[0]
     tables = {}
     for i in range(num_tables):
@@ -217,45 +175,3 @@ def subset_ttf_keep_gids(raw: bytes, codepoints: set[int]) -> bytes:
     checksum = sum(word for (word,) in struct.iter_unpack(">I", out))
     struct.pack_into(">I", out, head_off + 8, (0xB1B0AFBA - checksum) & 0xFFFFFFFF)
     return bytes(out)
-
-
-def pack_font(output):
-    path = resolve_font_path()
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"未找到 MiSans-Medium.ttf，请放入 {FONT_CANDIDATES[0]} 或设置 COVERDESK_MISANS_TTF: {path}"
-        )
-    source = path.read_bytes()
-    if not source.startswith(b"\x00\x01\x00\x00") or not BLOCK_SIZE <= len(source) <= 16 * 1024 * 1024:
-        raise ValueError(f"需要原版 MiSans-Medium TrueType 字体: {path}")
-    font = pack_mtf2(source)
-    iso = runpy.run_path(str(INSTALLER.with_name("pack_disk.py")))
-    base = iso["read_files"](INSTALLER.read_bytes())
-    names = ("AUTORUN.INF", "CoverDesk.exe", "LUMING.ICO", "NewsFont.txt", "ReadMe.txt")
-    names_by_key = {name.upper(): name for name in names}
-    files = {names_by_key.get(key, key): value for key, value in base.items()}
-    files["Assets/MiSans.bin"] = font
-    files["Assets/MiSans.pdf"] = AGREEMENT.read_bytes()
-    # The embedded USB CD-ROM does not need the trailing padding for optical media.
-    image = iso["make_disc"](files, pad=False)
-    start, length = iso["file_extents"](image)[FONT_ASSET]
-
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "udisk.img").write_bytes(image)
-    (output / "misans.idx").write_bytes(struct.pack("<II", start, length))
-    (output / "misans.sha").write_bytes(sha256(source).digest())
-
-    bold_path = resolve_bold_font_path()
-    if os.environ.get("COVERDESK_MISANS_BOLD_TTF") and not bold_path.is_file():
-        raise FileNotFoundError(f"未找到指定的 MiSans-Bold.ttf: {bold_path}")
-    if bold_path and bold_path.is_file():
-        bold_subset = subset_ttf_keep_gids(bold_path.read_bytes(), collect_bold_codepoints())
-        if len(bold_subset) > 4 * 1024 * 1024:
-            raise ValueError("MiSans Bold subset exceeds firmware limit")
-        (output / BOLD_OUTPUT).write_bytes(pack_mtf2(bold_subset))
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    pack_font(parser.parse_args().output)

@@ -41,10 +41,14 @@ CODEX_DOWNLOAD_ARGS = (
 )
 
 
+DEFAULT_TARGET = "aquarium"
+TARGET_ALIASES = {}
 IMAGE_NAMES = {
+    "codex_pet": CODEX_IMAGE_NAME,
     "aquarium": "AC7922AF_DevKit_Aquarium_full.bin",
     "test": TEST_IMAGE_NAME,
 }
+BUILD_TARGETS = (*TARGET_ALIASES, *IMAGE_NAMES)
 
 
 def check_sdk():
@@ -125,7 +129,7 @@ def check_product_partitions(ini: Path, target: str):
         return
     expected = {
         b"FLASH_SIZE": b"16M",
-        b"PID": b"FRENIX_CHIP62" if target in ("workspace", "aquarium") else b"AC792N_STORY",
+        b"PID": b"FRENIX_CHIP62" if target == "aquarium" else b"AC792N_STORY",
         b"VM_ADR": b"0xC00000", b"VM_LEN": b"40K", b"VM_OPT": b"1",
         b"BTIF_ADR": b"0xC0A000", b"BTIF_LEN": b"0x1000", b"BTIF_OPT": b"1",
         b"PETA_ADR": b"0xC10000", b"PETA_LEN": b"0x3E0000", b"PETA_OPT": b"1",
@@ -151,7 +155,7 @@ AQUARIUM_SD_ASSET_MAP = (
 )
 
 
-def redact_aquarium_wifi_logs(app: Path):
+def redact_wifi_logs(app: Path):
     # The precompiled WL83 radio library prints credentials on every retry.
     # Remove only its password conversions before computing the application ID.
     # Preserve string length, trailing conversions and all section offsets.
@@ -160,15 +164,16 @@ def redact_aquarium_wifi_logs(app: Path):
                 b"wifi_module_enter_ap_mode->%s, %s"):
         data = data.replace(old, old[:-2] + b"**")
     if re.search(rb"(?:pwd=|password=|wifi_module_enter_\w+_mode->%s,\s*)%s", data, re.I):
-        raise RuntimeError("Wi-Fi credential diagnostic remains in aquarium image")
+        raise RuntimeError("Wi-Fi credential diagnostic remains in product image")
     app.write_bytes(data)
 
 
 def pack_aquarium_font(directory: Path, filename: str = "aq_misans.ttf"):
-    from tools.pack_misans import resolve_font_path, subset_ttf_keep_gids
+    from tools.game_fonts.pack_misans import resolve_font_path, subset_ttf_keep_gids
 
     source = "".join((CODEX_APP / "aquarium" / name).read_text(encoding="utf-8")
-                     for name in ("aquarium_ui.c", "aquarium_species.inc", "aquarium_mermaid.inc", "aquarium_dave.c"))
+                     for name in ("aquarium_ui.c", "aquarium_gestures.inc", "aquarium_state.inc",
+                                  "aquarium_prediction.inc", "aquarium_species.inc", "aquarium_mermaid.inc", "aquarium_dave.c"))
     codepoints = set(range(0x20, 0x7F)) | {ord(ch) for ch in source if ord(ch) >= 0x80}
     raw = resolve_font_path().read_bytes()
     directory.mkdir(parents=True, exist_ok=True)
@@ -176,7 +181,7 @@ def pack_aquarium_font(directory: Path, filename: str = "aq_misans.ttf"):
 
 
 def stage_aquarium_sd_assets(sd_root: Path) -> Path:
-    from tools.pack_misans import resolve_font_path
+    from tools.game_fonts.pack_misans import resolve_font_path
 
     assets_dir = CODEX_APP / "aquarium" / "assets"
     target_dir = sd_root / "aquarium"
@@ -246,14 +251,23 @@ def build_target(tool_dir: Path, jobs: int, target: str):
         for name in ("cfg_tool.bin", "stream.bin", "tone_zh.cfg"):
             shutil.copyfile(CODEX_ASSETS / "pack" / name, pack / name)
         cfg = pack / "cfg"
-        redact_aquarium_wifi_logs(app)
-        pack_aquarium_font(cfg, "aq_misans.ttf")
-        stage_aquarium_sd_assets(output_directory(ROOT / "output") / "aquarium_sd")
-        from web_package import stamp_application
-        names = (*pack_tools, "isd_config.ini", "isd_config_loader.ini", "stream.bin", "tone_zh.cfg")
-        inputs = [(name, pack / name) for name in names]
-        inputs.extend((p.relative_to(pack).as_posix(), p) for p in cfg.rglob("*") if p.is_file())
-        stamp_application(pack, inputs)
+        if target == "aquarium":
+            # Flash 仅保留 MiSans 兜底字体（缺卡时仍可清晰显示中文提示），
+            # 全部鱼缸底图、3D 场景与生物素材统一存放在内存卡 aquarium/ 目录。
+            redact_wifi_logs(app)
+            pack_aquarium_font(cfg, "aq_misans.ttf")
+            stage_aquarium_sd_assets(output_directory(ROOT / "output") / "aquarium_sd")
+        else:
+            shutil.copytree(SDK_PACK_TOOLS / "cfg", cfg)
+            for mp3 in (CODEX_ASSETS / "sounds").glob("*.mp3"):
+                shutil.copyfile(mp3, cfg / mp3.name)
+            shutil.copyfile(CODEX_ASSETS / "udisk" / "udisk.img", cfg / "udisk.img")
+        if target == "aquarium":
+            from web_package import stamp_application
+            names = (*pack_tools, "isd_config.ini", "isd_config_loader.ini", "stream.bin", "tone_zh.cfg")
+            inputs = [(name, pack / name) for name in names]
+            inputs.extend((p.relative_to(pack).as_posix(), p) for p in cfg.rglob("*") if p.is_file())
+            stamp_application(pack, inputs)
 
     name = IMAGE_NAMES[target]
     image = pack / name
@@ -345,18 +359,20 @@ def flash_device(target, assistant_serial=None, device_serial=None, verify_wifi=
 
 
 def main():
-    parser = argparse.ArgumentParser(description="编译/烧录 AC7922AF DevKit 3D 赛博鱼缸固件（cyber-aquarium 分支）")
-    parser.add_argument("--target", choices=("aquarium", "test"), default="aquarium",
-                        help="构建目标：aquarium（默认 3D 赛博鱼缸）、test（彩条/触摸最小测试）")
+    parser = argparse.ArgumentParser(description="AC7922AF 6.2 英寸 · 3D 双缸鱼缸")
+    parser.add_argument("--target", choices=BUILD_TARGETS, default=DEFAULT_TARGET,
+                        help="默认 aquarium（3D 双缸鱼缸），test 为彩条触摸测试")
     parser.add_argument("--tool-dir", type=Path, default=default_tool_dir(),
                         help="PI32 编译工具链 bin 目录")
     parser.add_argument("-j", "--jobs", type=int, default=8, help="并行编译线程数")
     parser.add_argument("--flash", action="store_true", help="编译完成后自动烧录并重启设备")
     parser.add_argument("--check-sdk", action="store_true", help="仅校验官方 V3.1.9 SDK，不编译")
-    parser.add_argument("--web-package", action="store_true", help="生成网页升级包与 TF 素材目录")
+    parser.add_argument("--web-package", action="store_true", help="生成芯萌网页升级包")
+    parser.set_defaults(verify_wifi=False)
     parser.add_argument("--assistant-serial", help="已配对的 CH32 助手序列号")
     parser.add_argument("--device-serial", help="对应 DevKit 的 USB 运行态序列号")
     args = parser.parse_args()
+    args.target = TARGET_ALIASES.get(args.target, args.target)
     if args.check_sdk:
         if args.flash or args.web_package:
             parser.error("--check-sdk cannot be combined with --flash or --web-package")
@@ -365,7 +381,7 @@ def main():
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     if args.web_package and args.target != "aquarium":
-        parser.error("--web-package requires --target aquarium")
+        parser.error("--web-package 仅支持 3D 双缸鱼缸")
 
     if args.flash:
         check_flash_host()
@@ -393,7 +409,7 @@ def main():
     finally:
         check_sdk()
     if args.flash:
-        flash_device(args.target, args.assistant_serial, args.device_serial, False)
+        flash_device(args.target, args.assistant_serial, args.device_serial, args.verify_wifi)
 
 
 if __name__ == "__main__":

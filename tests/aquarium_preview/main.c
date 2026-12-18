@@ -6,6 +6,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define setenv(key, value, overwrite) _putenv_s((key), (value))
+#define unsetenv(key) _putenv_s((key), "")
+#endif
 
 static uint16_t draw[AQUARIUM_W * AQUARIUM_H];
 static uint16_t screen[AQUARIUM_W * AQUARIUM_H];
@@ -1744,10 +1748,21 @@ static void check_atlas_cache(void)
     puts("PASS: 16 species plus shark, 300 frames without atlas re-reads");
 }
 
+/* Setting any environment variable may invalidate earlier getenv pointers. */
+static char *copy_setting(const char *name)
+{
+    const char *value = getenv(name);
+    if (!value) return NULL;
+    char *copy = malloc(strlen(value) + 1);
+    require(copy != NULL, "save preview environment");
+    return strcpy(copy, value);
+}
+
 static void check_sd_asset_layout(lv_display_t *display)
 {
-    const char *orig_asset_dir = getenv("COVERDESK_ASSET_DIR");
-    const char *sd_dir = getenv("AQUARIUM_TEST_SD_DIR");
+    char *orig_asset_dir = copy_setting("COVERDESK_ASSET_DIR");
+    char *orig_sd_dir = copy_setting("COVERDESK_SD_DIR");
+    char *sd_dir = copy_setting("AQUARIUM_TEST_SD_DIR");
     if (sd_dir && sd_dir[0]) {
         setenv("COVERDESK_SD_DIR", sd_dir, 1);
         setenv("COVERDESK_ASSET_DIR", "/nonexistent_aquarium_flash_dir", 1);
@@ -1841,6 +1856,11 @@ static void check_sd_asset_layout(lv_display_t *display)
 
     if (orig_asset_dir) setenv("COVERDESK_ASSET_DIR", orig_asset_dir, 1);
     else unsetenv("COVERDESK_ASSET_DIR");
+    if (orig_sd_dir) setenv("COVERDESK_SD_DIR", orig_sd_dir, 1);
+    else unsetenv("COVERDESK_SD_DIR");
+    free(orig_asset_dir);
+    free(orig_sd_dir);
+    free(sd_dir);
     puts("PASS: missing SD assets graceful fallback");
 }
 

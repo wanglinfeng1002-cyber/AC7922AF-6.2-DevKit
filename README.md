@@ -1,43 +1,41 @@
-**简体中文** | [English](README_EN.md)
+# AC7922AF 6.2 英寸 · 3D 双缸鱼缸
 
-# AC7922AF 6.2 寸开发板 · 3D 赛博鱼缸（`cyber-aquarium`）
+[官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers) · 按系统下载一次，切换玩法无需重新安装。烧录工具只负责固件与资源，不安装电脑端助手。
 
-本分支为 AC7922AF 6.2 英寸触摸宽屏（`1280×452`）提供独立的 **3D 赛博鱼缸** 固件与离线桌面预览工程，支持多物种游动动画、多套水景主题、角色互动、双屏联机以及 TF 卡素材同步。
+当前分支为 `interactive/cyber-aquarium-3d-dual-tank`，默认目标为 `aquarium`。对应 1280×452 横屏，沿用 WL83 SDK 3.1.9。[全部分支与 SDK](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) · [变更记录](CHANGELOG.md)
 
-## 玩法与特性
+## Windows 构建
 
-- **宽屏 2.5D / 3D 水族景观**（`firmware/codex_pet/aquarium/`）：支持多种场景主题（日景/夕阳/夜景/亚马逊等）、2.5D 鱼群、底栖生物、鲨鱼、潜水员及美人鱼舞蹈动画。
-- **触摸互动与音效**：支持喂食、调光、切换物种与水景菜单，搭配板载 NS4150B 音频输出。
-- **双屏联机与 TF 卡素材分离**：全部高清场景与生物素材存放在 TF 卡 `aquarium/` 目录，Flash 内仅保留兜底字体；内置 `tools/sync_aquarium_sd.py` 支持通过 USB 同步 TF 素材。
-- **PC 预览与回归测试**：`tests/aquarium_preview/` 可在电脑端直接渲染鱼缸画面并做离线回归测试。
-
-## 快速开始
-
-### 1. 获取本分支源码
-
-```sh
-# GitHub
-git -c core.autocrlf=false clone -b cyber-aquarium --single-branch https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit.git
-cd AC7922AF-6.2-DevKit
-
-# Gitee 镜像
-# git -c core.autocrlf=false clone -b cyber-aquarium --single-branch https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
-```
-
-### 2. 准备字体并编译固件（Windows）
-
-准备一份原版小米 **MiSans-Medium.ttf**，通过环境变量 `MISANS_TTF` 指定其路径后运行构建：
+使用 Git、Python 3.10 或更高版本及随仓库提供的 PI32 工具链。需要原版 MiSans Medium 字体，可设置 `COVERDESK_MISANS_TTF` 指向本机 TTF 文件。在本分支根目录执行以下命令。
 
 ```powershell
-$env:MISANS_TTF = "C:\path\to\MiSans-Medium.ttf"
-python build.py --check-sdk
-python build.py --target aquarium
+python -X utf8 build.py --check-sdk
+python -X utf8 build.py --target aquarium
+python -X utf8 -m unittest discover -s tests -p "test*.py"
 ```
 
-输出文件：
-- 完整固件：`output/AC7922AF_DevKit_Aquarium_full.bin`
-- TF 卡素材目录：`output/aquarium_sd/aquarium/`（拷贝至 FAT32 TF 卡根目录的 `aquarium/`，或运行 `python tools/sync_aquarium_sd.py` 同步）
+省略 `--target` 也会构建 `aquarium`。完整镜像为 `output/AC7922AF_DevKit_Aquarium_full.bin`，烧录地址 `0x000000`。默认只编译。最小彩条与触摸测试另用 `--target test`。 需要生成网页升级包时，在构建命令后追加 `--web-package`，生成同名 `.fxu`。
 
-## 联系作者
+写入前备份，核对配对身份、同一 USB Hub 和唯一下载口。重启后按本次版本、首帧和至少 30 秒的运行日志验收。
 
-交流主板适配和使用问题，可通过邮箱联系 **SILA**：[wanglinfeng1002@gmail.com](mailto:wanglinfeng1002@gmail.com)。
+## 使用与验证
+
+[水族缸源码](firmware/codex_pet/aquarium/) 使用七组 3D 场景。`aquarium_ui.c` 组合存档、运动预测和手势模块。构建后将 `output/aquarium_sd/aquarium/` 复制到 TF 卡根目录，合计 30 个文件，包含完整 MiSans。也可运行 `python tools/sync_aquarium_sd.py --port <设备串口>`。Windows 需要 pyserial。
+
+双屏使用同一份完整镜像，分别核对左右角色、TF 加载、首帧、双机联动及断连恢复。网页素材清单位于 `output/aquarium-web/<摘要>/manifest.json`。
+
+## 主机预览
+
+在 Windows 的 PowerShell 中准备好 CMake、Ninja 和 MinGW GCC，先构建固件，再运行以下命令。
+
+```powershell
+cmake -S tests/aquarium_preview -B .build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cc
+cmake --build .build/host --parallel 8
+ctest --test-dir .build/host --output-on-failure
+$env:AQUARIUM_TEST_SD_DIR = (Resolve-Path output/aquarium_sd).Path
+$env:COVERDESK_SD_DIR = $env:AQUARIUM_TEST_SD_DIR
+$env:COVERDESK_ASSET_DIR = (Resolve-Path .build/aquarium/pack/cfg).Path
+$env:AQUARIUM_CHECK_MOTION = "1"
+Push-Location .build/host
+try { .\aquarium_preview.exe } finally { Pop-Location }
+```

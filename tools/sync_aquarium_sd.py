@@ -8,7 +8,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import fcntl
 import glob
 import hashlib
 import os
@@ -16,7 +15,6 @@ from pathlib import Path
 import select
 import subprocess
 import sys
-import termios
 import time
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -37,29 +35,43 @@ SD_ASSET_ORDER = (
 
 
 def find_cdc_port() -> str:
+    if os.name == "nt":
+        raise RuntimeError("Windows 下请用 --port 指定已核对的设备串口")
     ports = sorted(glob.glob("/dev/cu.usbmodem*"))
-    if not ports:
-        raise RuntimeError("未找到 USB CDC 设备 (/dev/cu.usbmodem*)，请确认开发板已连接并启动。")
-    if len(ports) == 1:
-        return ports[0]
-    # Prefer non-CH32 ports if multiple usbmodem devices exist; check ioreg if available
-    try:
-        import subprocess
-
-        out = subprocess.check_output(["ioreg", "-r", "-c", "IOSerialBSDClient", "-l"], text=True, timeout=5)
-        for p in ports:
-            if p in out:
-                idx = out.find(p)
-                window = out[max(0, idx - 1200): idx + 400]
-                if "5003177910636E1C" in window or "Codex" in window or "303a" in window.lower():
-                    return p
-    except Exception:
-        pass
+    if len(ports) != 1:
+        raise RuntimeError(f"请用 --port 指定设备串口，当前候选为 {ports}")
     return ports[0]
 
 
-class RawCdcPort:
+class WindowsCdc:
     def __init__(self, path: str):
+        import serial
+        self.stream = serial.Serial(path, 115200, timeout=15, write_timeout=15)
+
+    def close(self):
+        self.stream.close()
+
+    def write_all(self, data, timeout=15):
+        self.stream.write_timeout = timeout
+        if self.stream.write(data) != len(data):
+            raise TimeoutError("串口写入不完整")
+
+    def readline(self, timeout=15):
+        self.stream.timeout = timeout
+        data = self.stream.read_until(b"\n", 16384)
+        if not data.endswith(b"\n"):
+            raise TimeoutError("设备应答不完整")
+        return data.decode("utf-8").strip()
+
+    def drain(self, duration: float = 0.08):
+        time.sleep(duration)
+        self.stream.reset_input_buffer()
+
+
+class PosixCdc:
+    def __init__(self, path: str):
+        import fcntl
+        import termios
         self.path = path
         try:
             holders = subprocess.check_output(["lsof", "-t", path], text=True, stderr=subprocess.DEVNULL).strip()
@@ -153,6 +165,9 @@ class RawCdcPort:
             except BlockingIOError:
                 break
         self._buf.clear()
+
+
+RawCdcPort = WindowsCdc if os.name == "nt" else PosixCdc
 
 
 def sync_file(port: RawCdcPort, name: str, path: Path, force: bool) -> bool:
