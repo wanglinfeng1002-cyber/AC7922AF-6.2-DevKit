@@ -1,6 +1,6 @@
 ![AC7922AF 6.2 英寸触摸屏开发板，彩条与触点示意图](docs/devkit-banner.png)
 
-**[Mac 编译与烧录 · 图文教程](docs/macos-build-and-deploy.md) · [Windows 编译](docs/windows-build.md) · [硬件与引脚](docs/hardware.md)**
+**简体中文** | [English](README_EN.md) · [Mac 编译与烧录 · 图文教程](docs/macos-build-and-deploy.md) · [Windows 编译](docs/windows-build.md) · [硬件与引脚](docs/hardware.md)
 
 # AC7922AF 开发板 BSP
 
@@ -18,8 +18,12 @@
 ### 1. 获取源码
 
 ```sh
-git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
+# GitHub
+git -c core.autocrlf=false clone https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit.git
 cd AC7922AF-6.2-DevKit
+
+# Gitee 镜像
+# git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
 ```
 
 这条克隆命令保留原始换行，避免 Windows 改变 SDK 校验清单。下面的命令都在仓库根目录运行。
@@ -90,3 +94,7 @@ python -X utf8 -m unittest discover -s tests -v
 Copyright © 2026 Sila。原创板级配置、硬件测试代码、构建与测试脚本及文档采用 [木兰宽松许可证，第 2 版（MulanPSL-2.0）](LICENSE)。
 
 杰理 SDK 及其中的 LVGL、FreeType、lwIP、mbedTLS 等组件沿用各自的许可。PI32 编译工具链遵循原厂条款。随板提供的 macOS 预编译烧录与探针程序按原样分发，用于开发板烧录和调试。上述第三方组件与预编译程序均不在本仓库木兰许可的覆盖范围内。
+
+## 联系作者
+
+交流主板适配和使用问题，可通过邮箱联系 **SILA**：[wanglinfeng1002@gmail.com](mailto:wanglinfeng1002@gmail.com)。
