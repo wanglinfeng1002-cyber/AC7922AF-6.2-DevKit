@@ -74,6 +74,10 @@ extern "C" {
 #endif
 #define ETHARP_SUPPORT_STATIC_ENTRIES   1
 
+/**
+ * LWIP_TCP_SACK_OUT==1: TCP will support sending selective acknowledgements (SACKs).
+ */
+#define LWIP_TCP_SACK_OUT 1
 /*
    -----------------------------------------------
    ---------- Platform specific locking ----------
@@ -112,14 +116,14 @@ extern "C" {
  * The queue size value itself is platform-dependent, but is passed to
  * sys_mbox_new() when tcpip_init is called.
  */
-#define TCPIP_MBOX_SIZE          128
+#define TCPIP_MBOX_SIZE          200
 
 /**
  * MEMP_NUM_TCPIP_MSG_INPKT: the number of struct tcpip_msg, which are used
  * for incoming packets.
  * (only needed if you use tcpip.c)
  */
-#define MEMP_NUM_TCPIP_MSG_INPKT  120
+#define MEMP_NUM_TCPIP_MSG_INPKT  200
 
 /**
  * MEMP_NUM_TCPIP_MSG_API: the number of struct tcpip_msg, which are used
@@ -299,13 +303,13 @@ ip4_route2(src, dest)
  * with scaling applied. Maximum window value in the TCP header
  * will be TCP_WND >> TCP_RCV_SCALE
  */
-#define TCP_WND                 (44*TCP_MSS)   		//最大可以设置为65535
+#define TCP_WND                 (32*TCP_MSS)   		//最大可以设置为65535
 
 /**
  * TCP_SND_BUF: TCP sender buffer space (bytes).
  * To achieve good performance, this should be at least 2 * TCP_MSS.
  */
-#define TCP_SND_BUF             (44*TCP_MSS)
+#define TCP_SND_BUF             (32*TCP_MSS)
 
 /**
  * TCP_RTO_TIME: TCP retransmission timeout (ms). (default is 3000, for faster recovery,
@@ -458,7 +462,7 @@ ip4_route2(src, dest)
 /**
  * PBUF_POOL_SIZE: the number of buffers in the pbuf pool.
  */
-#define PBUF_POOL_SIZE          120
+#define PBUF_POOL_SIZE         200
 
 /**
  * PBUF_POOL_BUFSIZE: the size of each pbuf in the pbuf pool. The default is
@@ -824,7 +828,7 @@ extern void dns_set_server(unsigned int *dnsserver);
 #define IP_REASS_DEBUG                 LWIP_DBG_OFF
 #define RAW_DEBUG                      LWIP_DBG_OFF
 #define MEM_DEBUG                      LWIP_DBG_OFF
-#define MEMP_DEBUG                     LWIP_DBG_OFF
+#define MEMP_DEBUG                     LWIP_DBG_ON
 #define SYS_DEBUG                      LWIP_DBG_OFF
 #define TIMERS_DEBUG                   LWIP_DBG_OFF
 #define TCP_DEBUG                      LWIP_DBG_OFF

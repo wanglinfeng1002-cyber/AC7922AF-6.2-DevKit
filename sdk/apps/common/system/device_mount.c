@@ -267,11 +267,7 @@ static void sd_event_handler(struct device_event *event)
     switch (event->event) {
     case DEVICE_EVENT_IN:
         log_info("%s: in", (const char *)event->arg);
-#if defined(CONFIG_CODEX_USB_SD_TRANSFER) && CONFIG_CODEX_USB_SD_TRANSFER
-        log_info("[USB-SD] skip local mount for %s (exposed to PC USB MSD)", (const char *)event->arg);
-#else
         mount_sd_to_fs(event->arg);
-#endif
         break;
     case DEVICE_EVENT_OUT:
         log_info("%s: out", (const char *)event->arg);

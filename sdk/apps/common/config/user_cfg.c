@@ -88,10 +88,9 @@ extern int bytecmp(unsigned char *p, unsigned char ch, unsigned int num);
 #ifdef CONFIG_BT_ENABLE
 
 #define LOCAL_NAME_LEN	32	/*BD_NAME_LEN_MAX*/
-#define SILA_SOUNDBOX_BT_NAME "SILA-Soundbox"
 
-static char edr_name[LOCAL_NAME_LEN] = SILA_SOUNDBOX_BT_NAME;
-static char ble_name[LOCAL_NAME_LEN] = SILA_SOUNDBOX_BT_NAME;
+static char edr_name[LOCAL_NAME_LEN] = "JL-AC79XX-";
+static char ble_name[LOCAL_NAME_LEN];
 static char pincode[5] = "0000";
 static u8 update_flag;
 static u8 mac_addr[6];
@@ -113,29 +112,24 @@ const u8 *bt_get_mac_addr(void)
 
 #if TCFG_WIFI_ENABLE
     if (wifi_is_on() && !wifi_get_mac(mac_addr) && bytecmp(mac_addr, 0, 6)) {
-        update_flag = 1;
-        /* 持久化 WiFi 派生的 MAC，避免手机缓存的配对密钥失配 */
-        syscfg_write(CFG_BT_MAC_ADDR, mac_addr, 6);
         return mac_addr;
     } else
 #endif
     {
         u8 flash_uid[16];
         memcpy(flash_uid, get_norflash_uuid(0), 16);
-        /* 📡 确定性派生 MAC(去掉了原 rand32 混淆)：flash UID 唯一且终身不变，
-         * 同一块板每次生成的 MAC 恒定。否则 BTIF 区被擦/漂移后 MAC 随机重生，
-         * 手机端旧配对记录失效，必须"忽略设备"重新配对。 */
-        u32 crc32 = CRC32(flash_uid, sizeof(flash_uid));
-        u16 crc16 = CRC16(flash_uid, sizeof(flash_uid));
-        memcpy(mac_addr, &crc32, sizeof(crc32));
-        memcpy(&mac_addr[4], &crc16, sizeof(crc16));
-        if (!bytecmp(mac_addr, 0, 6)) {
-            mac_addr[5] = 0x5A;     /* 全零兜底(理论不可达) */
-        }
+        do {
+            u32 crc32 = rand32()^CRC32(flash_uid, sizeof(flash_uid));
+            u16 crc16 = rand32()^CRC16(flash_uid, sizeof(flash_uid));
+            memcpy(mac_addr, &crc32, sizeof(crc32));
+            memcpy(&mac_addr[4], &crc16, sizeof(crc16));
+        } while (!bytecmp(mac_addr, 0, 6));
+        //此处用户可自行修改为本地生成mac地址的算法
         mac_addr[0] &= ~((1 << 0) | (1 << 1));
         update_flag = 1;
-        /* 持久化 EDR MAC：蓝牙自动回连依赖地址和 link key，不只依赖名称 */
+#if !TCFG_WIFI_ENABLE
         syscfg_write(CFG_BT_MAC_ADDR, mac_addr, 6);
+#endif
         return mac_addr;
     }
 }
@@ -151,7 +145,7 @@ const char *bt_get_local_name(void)
 
 void bt_reset_local_name(void)
 {
-    strcpy(edr_name, SILA_SOUNDBOX_BT_NAME);
+    strcpy(edr_name, "JL-AC79XX-");
     void hci_vendor_update_name(void);
     hci_vendor_update_name();
 }
@@ -389,7 +383,6 @@ void cfg_file_parse(void)
         memset(edr_name, 0x00, LOCAL_NAME_LEN);
         memcpy(edr_name, tmp, ret);
     }
-    strcpy(edr_name, SILA_SOUNDBOX_BT_NAME);
     log_info("edr name config:%s", edr_name);
 
     //-----------------------------CFG_BLE_NAME--------------------------------------//
@@ -404,7 +397,6 @@ void cfg_file_parse(void)
         memset(ble_name, 0x00, LOCAL_NAME_LEN);
         memcpy(ble_name, tmp, ret);
     }
-    strcpy(ble_name, SILA_SOUNDBOX_BT_NAME);
     log_info("ble name config:%s", ble_name);
 
     //-----------------------------CFG_BT_MAC_ADDR--------------------------------------//
@@ -504,7 +496,7 @@ void cfg_file_parse(void)
     //-----------------------------CFG_WIFI_SSID_ID--------------------------------------//
     ret = syscfg_read(CFG_WIFI_SSID_ID, tmp, 32);
     if (ret <= 0) {
-        /* 🔇 用户配置区未存wifi信息属正常(配网信息在VM)，不打日志 */
+        log_info("read wifi ssid err");
     } else {
         tmp[ret - 1] = 0;
         log_info("wifi ssid config:%s", tmp);
@@ -513,7 +505,7 @@ void cfg_file_parse(void)
     //-----------------------------CFG_WIFI_PWD_ID--------------------------------------//
     ret = syscfg_read(CFG_WIFI_PWD_ID, tmp, 64);
     if (ret <= 0) {
-
+        log_info("read wifi pwd err");
     } else {
         tmp[ret - 1] = 0;
         log_info("wifi pwd config:%s", tmp);
@@ -522,7 +514,7 @@ void cfg_file_parse(void)
     //-----------------------------CFG_WIFI_RF_CFG_ID--------------------------------------//
     ret = syscfg_read(CFG_WIFI_RF_CFG_ID, &rf_param_config, sizeof(rf_param_config));
     if (ret < 0) {
-
+        log_info("read wifi rf cfg err");
     } else {
         put_buf((u8 *)&rf_param_config, sizeof(rf_param_config));
     }
@@ -550,7 +542,7 @@ void cfg_file_parse(void)
     POWER_CONFIG power_config = {0};
     ret = syscfg_read(CFG_WIFI_POWER_CFG_ID, &power_config, sizeof(power_config));
     if (ret < 0) {
-
+        log_info("read wifi power config err");
     } else {
         log_info("vddiom:%.2fV, vddiow:%.2fV, vdd14:%.2fV, sysvdd:%.2fV",
                  power_config.vddiom_vol, power_config.vddiow_vol, power_config.vdc14_vol, power_config.sysvdd_vol);

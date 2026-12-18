@@ -146,13 +146,7 @@ void lv_jlvg_flush_inv_dcache(uint8_t *buf, uint32_t w, uint32_t h, uint32_t str
 // Helper function to calculate the angle between two vectors
 static float __vecang(float ux, float uy, float vx, float vy)
 {
-    /* 零向量没有方向: 除以零长度会得到 NaN, 之后 ceilf/acosf 的结果会把
-     * 圆弧细分数变成垃圾值, 5.5 的开机卡死就是这样触发的。按零夹角处理。 */
-    float len = (float)sqrtf(ux * ux + uy * uy) * (float)sqrtf(vx * vx + vy * vy);
-    if (!(len > 0.0f)) {
-        return 0.0f;
-    }
-    float r = (float)((ux * vx + uy * vy) / len);
+    float r = (float)((ux * vx + uy * vy) / ((float)sqrtf(ux * ux + uy * uy) * (float)sqrtf(vx * vx + vy * vy)));
     if (r < -1.0f) {
         r = -1.0f;
     }

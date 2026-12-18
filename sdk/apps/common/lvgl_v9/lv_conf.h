@@ -39,7 +39,7 @@
  *====================*/
 
 /** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
-#define LV_COLOR_DEPTH 32
+#define LV_COLOR_DEPTH 16
 
 
 /*=========================
@@ -147,7 +147,7 @@
  * Requirements:
  * - `LV_USE_MATRIX = 1`.
  * - Rendering engine needs to support 3x3 matrix transformations. */
-#define LV_DRAW_TRANSFORM_USE_MATRIX            1
+#define LV_DRAW_TRANSFORM_USE_MATRIX            0
 
 /* If a widget has `style_opa < 255` (not `bg_opa`, `text_opa` etc) or not NORMAL blend mode
  * it is buffered into a "simple" layer before rendering. The widget can be buffered in smaller chunks.
@@ -977,29 +977,17 @@
 /*Barcode code library*/
 #define LV_USE_BARCODE 1
 /*FreeType library*/
-#ifdef CONFIG_LV_USE_FREETYPE
-#define LV_USE_FREETYPE CONFIG_LV_USE_FREETYPE
-#else
-#define LV_USE_FREETYPE 0
-#endif
+#define LV_USE_FREETYPE 1
 #if LV_USE_FREETYPE
 /*Memory used by FreeType to cache characters in kilobytes*/
 #define LV_FREETYPE_CACHE_SIZE 768
 
 /** Let FreeType use LVGL memory and file porting */
-#ifdef CONFIG_LV_FREETYPE_USE_LVGL_PORT
-#define LV_FREETYPE_USE_LVGL_PORT CONFIG_LV_FREETYPE_USE_LVGL_PORT
-#else
 #define LV_FREETYPE_USE_LVGL_PORT 0
-#endif
 
 /** Cache count of glyphs in FreeType, i.e. number of glyphs that can be cached.
  *  The higher the value, the more memory will be used. */
-#ifdef CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT
-#define LV_FREETYPE_CACHE_FT_GLYPH_CNT CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT
-#else
 #define LV_FREETYPE_CACHE_FT_GLYPH_CNT 256
-#endif
 #endif
 
 /* Built-in TTF decoder */

@@ -75,21 +75,25 @@ bool touch_axs15260_poll(struct touch_sample *sample)
 {
     static u32 seen;
     static unsigned int read_errors;
+    static u32 failed_irq, retry_at;
     const u32 received = irq_count;
     if (!bus || received == seen) {
         return false;
     }
-    seen = received;
+    if (read_errors && failed_irq == received && (s32)(timer_get_ms() - retry_at) < 0) return false;
 
     /* 厂家报文由直接读事务取得，只有版本查询需要先写寄存器。 */
     u8 report[8];
     int ret = read_report(-1, report, sizeof(report));
     if (ret) {
+        failed_irq = received;
+        retry_at = timer_get_ms() + 20;
         if (read_errors++ == 0) {
             printf("[TP] 读触点失败 %d\n", ret);
         }
         return false;
     }
+    seen = received;
     read_errors = 0;
     /* 实测旧 792 同屏会返回全 FF 空帧和带状态标志的帧，均不改变触点。 */
     if (report[0] != 0 || report[1] > 5) {

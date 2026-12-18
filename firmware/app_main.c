@@ -4,6 +4,7 @@
 #include "device/device.h"
 #include "device/gpio.h"
 #include "asm/dcache.h"
+#include "asm/sfc_norflash_api.h"
 #include "asm/dsi_api.h"
 #include "board.h"
 #include "lcd_config.h"
@@ -170,6 +171,11 @@ static void test_screen(void *arg)
 
 void app_main(void)
 {
+    const u8 *uid = get_norflash_uuid(0);
+    if (uid) {
+        printf("DevKit UID=%02X%02X%02X%02X%02X%02X%02X%02X\n",
+               uid[0], uid[1], uid[2], uid[3], uid[4], uid[5], uid[6], uid[7]);
+    }
     printf("[DevKit v0.2] AXS15260D 6.2in 452x1280; 4-Lane RGB888; test 1280x452\n");
     int ret = thread_fork("lcd_test", 18, 4096, 0, NULL, test_screen, NULL);
     if (ret) {

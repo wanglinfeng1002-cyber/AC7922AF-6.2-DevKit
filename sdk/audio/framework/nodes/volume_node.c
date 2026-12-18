@@ -242,7 +242,8 @@ static void volume_ioc_start(struct volume_hdl *hdl)
         params.vol_limit  = -1;
         break;
     case STREAM_SCENE_TTS:
-        hdl->state = APP_AUDIO_STATE_TTS;
+        /* hdl->state = APP_AUDIO_STATE_TTS; */
+        hdl->state = APP_AUDIO_STATE_WTONE;
 #if TONE_BGM_FADEOUT
         audio_digital_vol_bg_fade(1);
 #endif
@@ -587,3 +588,4 @@ REGISTER_STREAM_NODE_ADAPTER(volume_node_adapter) = {
 REGISTER_ONLINE_ADJUST_TARGET(volume) = {
     .uuid = NODE_UUID_VOLUME_CTRLER,
 };
+

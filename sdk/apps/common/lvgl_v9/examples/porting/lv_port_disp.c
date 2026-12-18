@@ -57,7 +57,6 @@ static void *_disp_init(u8 id, u16 w, u16 h);
 static void _lv_port_disp_prepare(u8 id, u16 disp_w, u16 disp_h);
 static void _lv_port_draw_buf_update(lv_draw_buf_t *draw_buf, lv_display_t *disp, void *buf);
 static void _lv_port_fill_color_key(void *buf, uint32_t pixel_cnt);
-static void _lv_port_fill_start_color(void *buf, uint32_t pixel_cnt);
 static void _lv_port_draw_buf_user_config(void *buf1, void *buf2);
 static void _lv_port_redraw_all_now(void);
 static void _lv_fb_combine_task_handler(lv_display_t *disp);
@@ -397,19 +396,6 @@ static void _lv_port_fill_color_key(void *buf, uint32_t pixel_cnt)
     }
 }
 
-static void _lv_port_fill_start_color(void *buf, uint32_t pixel_cnt)
-{
-    if (buf == NULL) {
-        return;
-    }
-
-#if defined(CONFIG_LVGL_WIFI_TIME_DIRECT_RENDER) && CONFIG_LVGL_WIFI_TIME_DIRECT_RENDER
-    memset(buf, 0x00, pixel_cnt * sizeof(LV_PIXEL_COLOR_T));
-#else
-    _lv_port_fill_color_key(buf, pixel_cnt);
-#endif
-}
-
 static void *_disp_init(u8 id, u16 w, u16 h)
 {
     void *fb = NULL;
@@ -499,11 +485,11 @@ static void _lv_port_disp_prepare(u8 id, u16 disp_w, u16 disp_h)
     disp_fh->fb = _disp_init(id, disp_w, disp_h);
     ASSERT(disp_fh->fb, "lvgl v9 fb0 open err");
 #else
-    /* Start from app-safe background. Video/camera overlays keep the fb_combine color key. */
-    _lv_port_fill_start_color(buf1, disp_w * disp_h);
+    /* Start from the transparent key color; only widgets should become visible after compose. */
+    _lv_port_fill_color_key(buf1, disp_w * disp_h);
     _lv_port_draw_buf_update(&disp_fh->draw_buf[0], disp, buf1);
     if (buf2) {
-        _lv_port_fill_start_color(buf2, disp_w * disp_h);
+        _lv_port_fill_color_key(buf2, disp_w * disp_h);
         _lv_port_draw_buf_update(&disp_fh->draw_buf[1], disp, buf2);
     }
 
@@ -511,15 +497,11 @@ static void _lv_port_disp_prepare(u8 id, u16 disp_w, u16 disp_h)
                                 &disp_fh->draw_buf[0],
                                 buf2 ? &disp_fh->draw_buf[1] : NULL);
     /*
-     * 🖥️ 官方widgets demo初始脏区域较碎，DIRECT模式会留下未重绘的color key背景。
-     * 使用FULL模式强制整屏重绘，先保证452x1280竖屏内容完整显示。
+     * Keep the v9 port aligned with the proven lvgl8 fb0 path:
+     * LVGL renders into full-screen fb0 buffers, and only swaps them on the
+     * last dirty chunk after fb_draw_putmap()/getmap() completes.
      */
-#if (defined(CONFIG_LVGL_DIRECT_RENDER) && (CONFIG_LVGL_DIRECT_RENDER)) || \
-    (defined(CONFIG_LVGL_WIFI_TIME_DIRECT_RENDER) && (CONFIG_LVGL_WIFI_TIME_DIRECT_RENDER))
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_DIRECT);
-#else
-    lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
-#endif
 #endif
 
     /* Match the lvgl8 port: the outer UI task owns refresh scheduling. */

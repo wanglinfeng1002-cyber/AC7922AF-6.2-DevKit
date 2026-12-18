@@ -131,25 +131,6 @@ static const u8 cdc_virtual_comport_desc[] = {
 static void cdc_endpoint_init(struct usb_device_t *usb_device, u32 itf);
 static u32 cdc_setup_rx(struct usb_device_t *usb_device, struct usb_ctrlrequest *ctrl_req);
 
-static volatile u32 cdc_session[USB_MAX_HW_NUM];
-static bool cdc_endpoints_ready[USB_MAX_HW_NUM];
-/* RX 任务与 USB 卸载任务共享句柄，生命周期锁覆盖检查、读写及释放。 */
-static OS_MUTEX cdc_lifetime_mutex[USB_MAX_HW_NUM];
-static bool cdc_lifetime_ready[USB_MAX_HW_NUM];
-
-u32 cdc_get_session(const usb_dev usb_id)
-{
-    return usb_id < USB_MAX_HW_NUM ? cdc_session[usb_id] : 0;
-}
-
-static void cdc_set_session(const usb_dev usb_id, bool online)
-{
-    u32 old = cdc_session[usb_id];
-    if ((old & 1u) != (u32)online) {
-        cdc_session[usb_id] = ((old + 2u) & ~1u) | (online ? 1u : 0u);
-    }
-}
-
 static void usb_cdc_line_coding_init(struct usb_cdc_line_coding *lc)
 {
     lc->dwDTERate = 460800;
@@ -195,19 +176,20 @@ static u32 cdc_setup(struct usb_device_t *usb_device, struct usb_ctrlrequest *ct
         case USB_CDC_REQ_SET_CONTROL_LINE_STATE:
             log_info("set control line state - %d", ctrl_req->wValue);
             if (cdc_hdl[usb_id]) {
-                /* CDC ACM 以 DTR 标识串口打开；RTS 的单独更新不能掩盖关闭。 */
-                bool online = (ctrl_req->wValue & BIT(0)) != 0;
-                cdc_hdl[usb_id]->bmTransceiver =
-                    (cdc_hdl[usb_id]->bmTransceiver & ~(BIT(0) | BIT(1))) |
-                    (ctrl_req->wValue & (BIT(0) | BIT(1))) | BIT(4);
-                /* DTR 重开不是 USB 总线复位，不得重配端点并重置数据状态。
-                 * ROOT2 延迟到首次打开初始化，其余路径由 cdc_reset 初始化。 */
-                if (online && !cdc_endpoints_ready[usb_id]) {
-                    cdc_endpoint_init(usb_device, (ctrl_req->wIndex & USB_RECIP_MASK));
-                }
-                cdc_set_session(usb_id, online);
+                /* if (ctrl_req->wValue & BIT(0)) { //DTR */
+                cdc_hdl[usb_id]->bmTransceiver |= BIT(0);
+                /* } else { */
+                /* usb_slave->cdc->bmTransceiver &= ~BIT(0); */
+                /* } */
+                /* if (ctrl_req->wValue & BIT(1)) { //RTS */
+                cdc_hdl[usb_id]->bmTransceiver |= BIT(1);
+                /* } else { */
+                /* usb_slave->cdc->bmTransceiver &= ~BIT(1); */
+                /* } */
+                cdc_hdl[usb_id]->bmTransceiver |= BIT(4);  //cfg done
             }
             usb_set_setup_phase(usb_device, USB_EP0_STAGE_SETUP);
+            cdc_endpoint_init(usb_device, (ctrl_req->wIndex & USB_RECIP_MASK));
             break;
         default:
             log_error("unsupported class req");
@@ -258,8 +240,6 @@ static u32 cdc_setup_rx(struct usb_device_t *usb_device, struct usb_ctrlrequest 
 static void cdc_reset(struct usb_device_t *usb_device, u32 itf)
 {
     log_info("%s()", __func__);
-    cdc_endpoints_ready[usb_device2id(usb_device)] = false;
-    cdc_set_session(usb_device2id(usb_device), false);
 #if USB_ROOT2
     const usb_dev usb_id = usb_device2id(usb_device);
     usb_disable_ep(usb_id, CDC_DATA_EP_IN);
@@ -384,10 +364,9 @@ static void cdc_endpoint_init(struct usb_device_t *usb_device, u32 itf)
                     0, cdc_hdl[usb_id]->intr_ep_in_buffer, MAXP_SIZE_CDC_INTRIN);
     usb_enable_ep(usb_id, usb_id ? CDC_INTR_HUSB_EP_IN : CDC_INTR_FUSB_EP_IN);
 #endif
-    cdc_endpoints_ready[usb_id] = true;
 }
 
-static u32 cdc_read_data_locked(const usb_dev usb_id, u8 *buf, u32 len)
+u32 cdc_read_data(const usb_dev usb_id, u8 *buf, u32 len)
 {
     u32 rxlen;
     if (cdc_hdl[usb_id] == NULL) {
@@ -405,14 +384,13 @@ static u32 cdc_read_data_locked(const usb_dev usb_id, u8 *buf, u32 len)
     return rxlen;
 }
 
-static u32 cdc_write_data_locked(const usb_dev usb_id, u8 *buf, u32 len)
+u32 cdc_write_data(const usb_dev usb_id, u8 *buf, u32 len)
 {
     u32 txlen, offset;
     if (cdc_hdl[usb_id] == NULL) {
         return 0;
     }
-    if (!(cdc_get_session(usb_id) & 1u) ||
-        (cdc_hdl[usb_id]->bmTransceiver & (BIT(0) | BIT(4))) != (BIT(0) | BIT(4))) {
+    if ((cdc_hdl[usb_id]->bmTransceiver & (BIT(1) | BIT(4))) != (BIT(1) | BIT(4))) {
         return 0;
     }
     offset = 0;
@@ -424,8 +402,7 @@ static u32 cdc_write_data_locked(const usb_dev usb_id, u8 *buf, u32 len)
         if (txlen == 0) {
             break;
         }
-        if (!(cdc_get_session(usb_id) & 1u) ||
-            (cdc_hdl[usb_id]->bmTransceiver & (BIT(0) | BIT(4))) != (BIT(0) | BIT(4))) {
+        if ((cdc_hdl[usb_id]->bmTransceiver & (BIT(1) | BIT(4))) != (BIT(1) | BIT(4))) {
             break;
         }
         offset += txlen;
@@ -478,7 +455,7 @@ u8 *cdc_get_ep_out_addr(u8 usb_id)
     return cdc_hdl[usb_id]->bulk_ep_out_buffer;
 }
 
-static void cdc_register_locked(const usb_dev usb_id)
+void cdc_register(const usb_dev usb_id)
 {
     struct usb_cdc_line_coding *lc;
     /* log_info("%s() %d", __func__, __LINE__); */
@@ -535,10 +512,8 @@ __exit_err:
     cdc_hdl[usb_id] = NULL;
 }
 
-static void cdc_release_locked(const usb_dev usb_id)
+void cdc_release(const usb_dev usb_id)
 {
-    cdc_endpoints_ready[usb_id] = false;
-    cdc_set_session(usb_id, false);
     /* log_info("%s() %d", __func__, __LINE__); */
     if (cdc_hdl[usb_id]) {
         os_mutex_pend(&cdc_hdl[usb_id]->mutex_data, 0);
@@ -564,45 +539,6 @@ static void cdc_release_locked(const usb_dev usb_id)
 #endif
         cdc_hdl[usb_id] = NULL;
     }
-}
-
-u32 cdc_read_data(const usb_dev usb_id, u8 *buf, u32 len)
-{
-    if (usb_id >= USB_MAX_HW_NUM || !cdc_lifetime_ready[usb_id]) return 0;
-    os_mutex_pend(&cdc_lifetime_mutex[usb_id], 0);
-    u32 size = cdc_read_data_locked(usb_id, buf, len);
-    os_mutex_post(&cdc_lifetime_mutex[usb_id]);
-    return size;
-}
-
-u32 cdc_write_data(const usb_dev usb_id, u8 *buf, u32 len)
-{
-    if (usb_id >= USB_MAX_HW_NUM || !cdc_lifetime_ready[usb_id]) return 0;
-    os_mutex_pend(&cdc_lifetime_mutex[usb_id], 0);
-    u32 size = cdc_write_data_locked(usb_id, buf, len);
-    os_mutex_post(&cdc_lifetime_mutex[usb_id]);
-    return size;
-}
-
-void cdc_register(const usb_dev usb_id)
-{
-    if (usb_id >= USB_MAX_HW_NUM) return;
-    if (!cdc_lifetime_ready[usb_id]) {
-        if (os_mutex_create(&cdc_lifetime_mutex[usb_id])) return;
-        cdc_lifetime_ready[usb_id] = true;
-    }
-    os_mutex_pend(&cdc_lifetime_mutex[usb_id], 0);
-    cdc_register_locked(usb_id);
-    os_mutex_post(&cdc_lifetime_mutex[usb_id]);
-}
-
-void cdc_release(const usb_dev usb_id)
-{
-    if (usb_id >= USB_MAX_HW_NUM || !cdc_lifetime_ready[usb_id]) return;
-    cdc_set_session(usb_id, false);
-    os_mutex_pend(&cdc_lifetime_mutex[usb_id], 0);
-    cdc_release_locked(usb_id);
-    os_mutex_post(&cdc_lifetime_mutex[usb_id]);
 }
 
 static OS_SEM psem;

@@ -203,14 +203,7 @@ static void usb_cdc_wakeup(struct usb_device_t *usb_device)
 
 #if TCFG_USB_CUSTOM_HID_ENABLE
 #define TCFG_USB_CUSTOM_HID_TEST_EN //hid读写测试(搭配上位机)
-/*
- * 📥 默认 custom HID OUT 报告处理器：echo 回显。
- *    声明为 weak，允许应用层（如 AC7923AF_HidClock/hid_clock.c）在
- *    自己的源文件里定义同名 strong 函数实现 link-time override，
- *    彻底避免 USB enumerate 之后再 set_rx_hook 的时序问题。
- */
-__attribute__((weak))
-void custom_hid_rx_handler(const usb_dev usb_id, void *priv, u8 *buf, u32 len)
+static void custom_hid_rx_handler(const usb_dev usb_id, void *priv, u8 *buf, u32 len)
 {
     /* printf("%s,%d,\n", __func__, __LINE__); */
 #ifdef TCFG_USB_CUSTOM_HID_TEST_EN
@@ -279,15 +272,6 @@ void usb_start(const usb_dev usbfd, u32 class)
 
     if (class & MASSSTORAGE_CLASS) {
 #if TCFG_USB_SLAVE_MSD_ENABLE
-#if defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE
-#if defined(CONFIG_CODEX_USB_SD_TRANSFER) && CONFIG_CODEX_USB_SD_TRANSFER
-        /* 💾 临时 USB 读卡器模式：把 SD0 暴露为可读写 U 盘供电脑拷入素材 */
-        msd_register_disk(usbfd, "sd0", NULL);
-#else
-        /* 🤖 Codex Pet: 唯一的 LUN 是资源区只读驱动 U 盘, 不暴露 SD 卡。 */
-        msd_register_disk(usbfd, "codex_udisk", NULL);
-#endif
-#else
 #if TCFG_MSD_CDROM_ENABLE
         msd_register_disk(usbfd, "cdrom", NULL);
 #endif
@@ -324,7 +308,6 @@ void usb_start(const usb_dev usbfd, u32 class)
 #if TCFG_EXTFLASH_UDISK_ENABLE
         msd_register_disk(usbfd, "extflash", NULL);
 #endif
-#endif /* CONFIG_USB_CODEX_PET_ENABLE */
 
         msd_set_reset_wakeup_handle(usbfd, usb_msd_reset_wakeup);
         if (msd_set_wakeup_handle(usbfd, usb_msd_wakeup)) {

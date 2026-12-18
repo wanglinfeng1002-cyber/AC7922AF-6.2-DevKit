@@ -200,15 +200,6 @@ struct jpeg_decode_req {
     u16 out_yoffset;
     void *priv;
     void (*stream_end)(void *priv);
-    /*
-     * 🔍 dec_query_mode:JPEG 解码完成查询/中断切换
-     *   0 = 中断模式（驱动内部 os_sem_pend 等完成中断）
-     *   1 = 查询模式（驱动轮询硬件状态寄存器）
-     * 公开头早期遗漏该字段，SDK 示例（jpeg_dec_enc_app_test.c、
-     * simple_avi_unpkg.c、avi/main.c）均直接写 req.dec_query_mode = TRUE，
-     * 证明 lib 内部 struct 实际就有此字段；此处补齐以避免栈布局错位。
-     */
-    u8 dec_query_mode;
 };
 
 struct jpeg_image_info {
@@ -246,6 +237,19 @@ struct jpeg_codec_handle {
 
 #define jpg_be16_to_cpu(x) (((x)[0] << 8) | (x)[1])
 
+/* JPEG SOF 帧头标记类型 */
+#define JPEG_SOF0_BASELINE     0xC0   /* 基线 DCT，硬件支持 */
+#define JPEG_SOF1_EXT_SEQ      0xC1   /* 扩展顺序 DCT */
+#define JPEG_SOF2_PROGRESSIVE  0xC2   /* 渐进式 DCT，硬件不支持 */
+#define JPEG_SOF3_LOSSLESS     0xC3   /* 无损，硬件不支持 */
+
+/* JPEG 格式错误码 */
+#define JPEG_ERR_PROGRESSIVE   (-0x1001)   /* 渐进式 JPEG，不支持 */
+#define JPEG_ERR_LOSSLESS      (-0x1002)   /* 无损 JPEG，不支持 */
+
+/* 探测 JPEG 码流的 SOF 帧头类型。
+ * 返回 0xC0/0xC1/0xC2/0xC3；非 JPEG / 数据非法 / 未找到 SOF 返回 0 */
+int jpeg_get_sof_marker(u8 *stream, int len);
 
 int jpeg_codec_init(void);
 /*
@@ -305,7 +309,7 @@ int mjpg_dri_enc_start(void *_fh, struct YUV_frame_data *input_frame, u8 *bits_b
  */
 u8 *find_jpg_frame(u8 *buf, int limit);
 u8 *find_jpg_frame_detail(u8 *buf, int limit, struct jpeg_basic_info *info);
-void *jpeg_decode_open(void *arg);
+void *jpeg_decode_open(void *arg, int id);
 int jpeg_decode_reset_param(void *fd, void *arg);
 int jpeg_decode_close(void *fd);
 int jpeg_decode_reset(void *fd, void *arg);

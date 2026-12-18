@@ -255,7 +255,6 @@ static int audio_volume_init(void)
 {
     s16 default_volume;
     s16 __music_volume = -1;
-    s16 sync_music_volume;
     struct volume_cfg music_vol_cfg;
     struct volume_cfg call_vol_cfg;
     struct volume_cfg tone_vol_cfg;
@@ -295,8 +294,7 @@ static int audio_volume_init(void)
     set_call_volume(call_vol_cfg.cur_vol);
     set_aec_dac_gain(call_vol_cfg.cfg_level_max);
     //主要用于BT音量同步
-    sync_music_volume = get_music_volume();
-    set_opid_play_vol_sync(music_vol_cfg.cfg_level_max ? (sync_music_volume * 127 / music_vol_cfg.cfg_level_max) : 0);
+    set_opid_play_vol_sync(default_volume * 127 / music_vol_cfg.cfg_level_max);
 
     log_info("vol_init call %d, music %d, tone %d", get_call_volume(), get_music_volume(), get_wtone_volume());
 
@@ -783,7 +781,7 @@ static void app_audio_volume_save_do(void *priv)
 {
     /* log_info("app_audio_volume_save_do %d\n", __this->save_vol_cnt); */
     TIMER_ENTER_CRITICAL();
-    if (++__this->save_vol_cnt >= 1) {
+    if (++__this->save_vol_cnt >= 5) {
         u16 timer = __this->save_vol_timer;
         __this->save_vol_timer = 0;
         __this->save_vol_cnt = 0;
@@ -828,10 +826,6 @@ static void app_audio_volume_change(void)
 
 int audio_digital_vol_node_name_get(u8 dvol_idx, char *node_name)
 {
-    if (node_name) {
-        node_name[0] = '\0';
-    }
-
 #if TCFG_VIRTUAL_SURROUND_PRO_MODULE_NODE_ENABLE
     //虚拟环绕声2.0与2.1流程使用的音量节点名，如有多通路的音量节点需要调音，需自行实现
     sprintf(node_name, "%s%s", "VolLR", "Media");
@@ -846,11 +840,18 @@ int audio_digital_vol_node_name_get(u8 dvol_idx, char *node_name)
 
     struct application *mode = __get_current_app();
     if (!mode) {
-        for (int i = 0; i < DVOL_TYPE_NUM; i++) {
-            if (dvol_idx & BIT(i)) {
-                sprintf(node_name, "%s%s", "Vol_Sys", dvol_type[i]);
+#if !WARNING_TONE_VOL_FIXED
+        if (dvol_idx & TONE_DVOL) {
+            if (tone_player_runing()) {
+                sprintf(node_name, "%s%s", "Vol_Sys", "Tone");
+                return 0;
+            } else if (ring_player_runing()) {
+                sprintf(node_name, "%s%s", "Vol_Sys", "Ring");
+                return 0;
             }
         }
+#endif
+
         return 0;
     }
 
@@ -952,10 +953,6 @@ int audio_digital_vol_node_name_get(u8 dvol_idx, char *node_name)
             if (!strcmp(mode->name, "idle")) {
                 sprintf(node_name, "%s%s", "Vol_Sys", dvol_type[i]);
                 log_info("vol_name:%d,%s", __LINE__, node_name);
-            }
-            if (!node_name[0]) {
-                sprintf(node_name, "%s%s", "Vol_Sys", dvol_type[i]);
-                log_info("vol_name fallback:%d,%s", __LINE__, node_name);
             }
         } //end of if
     } //end of for
@@ -1081,10 +1078,6 @@ void audio_app_volume_set(u8 state, s16 volume, u8 fade)
         set_wtone_volume(volume);
         dvol_idx = TONE_DVOL | RING_DVOL | KEY_TONE_DVOL | TTS_DVOL | TWS_TONE_DVOL;
         break;
-    case APP_AUDIO_STATE_TTS:
-        set_tts_volume(volume);
-        dvol_idx = TTS_DVOL;
-        break;
     default:
         return;
     }
@@ -1144,9 +1137,6 @@ void audio_app_volume_set_direct(u8 state, s16 volume)
     case APP_AUDIO_STATE_WTONE:
         set_wtone_volume(volume);
         break;
-    case APP_AUDIO_STATE_TTS:
-        set_tts_volume(volume);
-        break;
     default:
         break;
     }
@@ -1182,11 +1172,8 @@ void audio_app_mute_en(u8 mute_en)
         dvol_idx = TONE_DVOL | RING_DVOL | KEY_TONE_DVOL | TTS_DVOL | TWS_TONE_DVOL;
         __this->wtone_mute_state = mute_en;
         break;
-    case APP_AUDIO_STATE_TTS:
-        dvol_idx = TTS_DVOL;
-        break;
     default:
-        return;
+        break;
     }
     u32 param = dvol_idx << 16 | mute_en;
     sys_timeout_add((void *)param, app_audio_set_mute_timer_func, 5); //5ms后将数据mute 或者解mute
@@ -1275,9 +1262,6 @@ u8 app_audio_get_mute_state(u8 state)
         mute_state = __this->call_mute_state;
         break;
     case APP_AUDIO_STATE_WTONE:
-        mute_state = __this->wtone_mute_state;
-        break;
-    case APP_AUDIO_STATE_TTS:
         mute_state = __this->wtone_mute_state;
         break;
     case APP_AUDIO_CURRENT_STATE:
@@ -1377,13 +1361,6 @@ static void audio_app_volume_up(u8 value)
         }
         volume = get_wtone_volume();
         break;
-    case APP_AUDIO_STATE_TTS:
-        set_tts_volume(get_tts_volume() + value);
-        if (get_tts_volume() > app_audio_get_max_volume()) {
-            set_tts_volume(app_audio_get_max_volume());
-        }
-        volume = get_tts_volume();
-        break;
     default:
         return;
     }
@@ -1437,13 +1414,6 @@ static void audio_app_volume_down(u8 value)
         }
         volume = get_wtone_volume();
         break;
-    case APP_AUDIO_STATE_TTS:
-        set_tts_volume(get_tts_volume() - value);
-        if (get_tts_volume() < 0) {
-            set_tts_volume(0);
-        }
-        volume = get_tts_volume();
-        break;
     default:
         return;
     }
@@ -1474,9 +1444,6 @@ void app_audio_init_dig_vol(u8 state, s16 volume, u8 fade, dvol_handle *dvol_hdl
         break;
     case APP_AUDIO_STATE_WTONE:
         set_wtone_volume(volume);
-        break;
-    case APP_AUDIO_STATE_TTS:
-        set_tts_volume(volume);
         break;
     default:
         return;
@@ -1773,9 +1740,6 @@ void app_audio_change_volume(u8 state, s16 volume)
 #endif
         set_wtone_volume(volume);
         break;
-    case APP_AUDIO_STATE_TTS:
-        set_tts_volume(volume);
-        break;
     default:
         return;
     }
@@ -1818,3 +1782,4 @@ int uac_get_spk_vol(void)
     }
     return 0;
 }
+

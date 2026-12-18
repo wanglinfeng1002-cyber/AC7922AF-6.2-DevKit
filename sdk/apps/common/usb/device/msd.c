@@ -90,11 +90,6 @@ static const u8 SCSIInquiryData[] = {
     0x02,   // Response Data Format: compliance with UFI
     0x20,   // Additional Length (Number of UINT8s following this one): 31, totally 36 UINT8s
     0x00, 0x00, 0x00,   // reserved
-#if defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE
-    /* 设备管理器/磁盘工具里显示的厂商与产品名, 与 ESP32 原版工具盘一致 */
-    'S', 'i', 'l', 'a', ' ', ' ', ' ', ' ',                                     // Vendor (8)
-    'C', 'o', 'd', 'e', 'x', ' ', 'P', 'e', 't', ' ', 'D', 'i', 's', 'k', ' ', ' ', // Product (16)
-#else
     CPU_NAME,    //-- Vender information start
     ' ',
     ' ',
@@ -117,7 +112,6 @@ static const u8 SCSIInquiryData[] = {
     ' ',
     ' ',
     ' ',    //" " -- Production Identification end
-#endif
 
     0x31,   //"1" -- Production Revision Level start
     0x2e,   //"."
@@ -632,29 +626,10 @@ static void request_sense(const struct usb_device_t *usb_device)
 static u8 const scsi_mode_sense[4] = {
     0x03, 0x00, 0x00, 0x00
 };
-#if USB_MSD_WRITE_PROTECT_ENABLE
-/* 块设备通过 IOCTL_CHECK_WRITE_PROTECT 报告只读介质; 不支持该命令的设备视为可写。 */
-static u8 msd_lun_write_protected(const usb_dev usb_id, u8 cur_lun)
-{
-    void *dev_fd = check_disk_status(usb_id, cur_lun);
-    int wp = 0;
-    if (dev_fd && dev_ioctl(dev_fd, IOCTL_CHECK_WRITE_PROTECT, (u32)&wp) == 0) {
-        return wp != 0;
-    }
-    return 0;
-}
-#endif
 static void mode_sense(const struct usb_device_t *usb_device)
 {
     const usb_dev usb_id = usb_device2id(usb_device);
-    u32 mode_data[2]; //usb dma 不能访问code区域, 且允许按介质改写 WP 位
-    memcpy(mode_data, scsi_mode_sense, sizeof(scsi_mode_sense));
-#if USB_MSD_WRITE_PROTECT_ENABLE
-    if (msd_lun_write_protected(usb_id, msd_handle[usb_id]->cbw.bCBWLUN)) {
-        ((u8 *)mode_data)[2] |= 0x80; //MODE SENSE(6) 头部 device-specific 参数的 WP 位
-    }
-#endif
-    u32 err = msd_mcu2usb(usb_device, (u8 *)mode_data, sizeof(scsi_mode_sense));
+    u32 err = msd_mcu2usb(usb_device, (u8 *)scsi_mode_sense, sizeof(scsi_mode_sense));
     if (err == 0) {
         log_error("write usb err %d", __LINE__);
     }
@@ -848,14 +823,6 @@ static void write_10(const struct usb_device_t *usb_device)
     lba = read_32(msd_handle[usb_id]->cbw.lba);
     lba_num = ((u16)(msd_handle[usb_id]->cbw.LengthH) << 8) | (msd_handle[usb_id]->cbw.LengthL);
     u8 cur_lun = msd_handle[usb_id]->cbw.bCBWLUN;
-
-#if USB_MSD_WRITE_PROTECT_ENABLE
-    if (msd_lun_write_protected(usb_id, cur_lun)) {
-        /* 只读介质: 不接收数据阶段, 直接 STALL 并以 DATA PROTECT 应答。 */
-        stall_error(usb_device, 1, DATA_PROTECT);
-        return;
-    }
-#endif
 
 #if USB_MSD_BULK_DEV_USE_ASYNC
     /* u32 old_speed;                                           */
@@ -1125,11 +1092,6 @@ void USB_MassStorage(const struct usb_device_t *usb_device)
         msd_handle[usb_id]->info.bSenseKey = MEDIUM_ERROR;
         msd_handle[usb_id]->info.bAdditionalSenseCode = ASC_WRITE_FAULT;
         msd_handle[usb_id]->info.bAddiSenseCodeQualifier = ASCQ_WRITE_FAULT;
-        break;
-    case DATA_PROTECT:
-        msd_handle[usb_id]->info.bSenseKey = DATA_PROTECT;
-        msd_handle[usb_id]->info.bAdditionalSenseCode = ASC_WRITE_PROTECTED_MEDIA;
-        msd_handle[usb_id]->info.bAddiSenseCodeQualifier = ASCQ_WRITE_PROTECTED_MEDIA;
         break;
 
 

@@ -33,6 +33,9 @@
 #define IOCTL_SPI_SET_BAUDRATE            _IOW(SPI_MAGIC, 19,u32)                    ///< 设置波特率
 #define IOCTL_SPI_9BIT_EN                 _IOW(SPI_MAGIC, 20,u8)                     ///< 9BIT模式开/关，0:关 非0:开，推屏用
 #define IOCTL_SPI_9BIT_DATA               _IOW(SPI_MAGIC, 21,u8)                     ///< 9BIT数据，0:低 非0:高，推屏用
+#define IOCTL_SPI_GET_WIDTH               _IOW(SPI_MAGIC, 22,spi_mode_t *)           ///< 获取当前线宽配置
+#define IOCTL_SPI_SET_WIDTH               _IOW(SPI_MAGIC, 23,spi_mode_t)             ///< 设置线宽(但保持模块初始化时的IO映射)
+#define IOCTL_SPI_GET_IO_MAP              _IOW(SPI_MAGIC, 24,spi_io_t *)             ///< 获取配置的IO口
 /* \} name */
 
 

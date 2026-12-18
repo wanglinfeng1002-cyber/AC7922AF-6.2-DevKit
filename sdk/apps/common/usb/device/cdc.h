@@ -15,8 +15,6 @@ u32 cdc_write_data(const usb_dev usb_id, u8 *buf, u32 len);
 u32 cdc_write_inir(const usb_dev usb_id, u8 *buf, u32 len);
 void cdc_register(const usb_dev usb_id);
 void cdc_release(const usb_dev usb_id);
-/* 低位为真实 DTR，其他位为线路变更代次；单次读取不会撕裂。 */
-u32 cdc_get_session(const usb_dev usb_id);
 
 #ifdef __cplusplus
 }

@@ -233,10 +233,6 @@
 #ifndef CDC_INTR_EP_ENABLE
 #define CDC_INTR_EP_ENABLE          0
 #endif
-/* MSD 按块设备 IOCTL_CHECK_WRITE_PROTECT 结果在 MODE SENSE 里置 WP 位并拒绝 WRITE(10)。 */
-#ifndef USB_MSD_WRITE_PROTECT_ENABLE
-#define USB_MSD_WRITE_PROTECT_ENABLE 0
-#endif
 
 ///////////USB Video Class
 #ifndef UVC_ISO_MODE

@@ -806,7 +806,7 @@ void debug_init(void)
 #ifndef CONFIG_NO_SDRAM_ENABLE
                   &sdram_text_code_begin, &sdram_text_code_end
 #else
-                  NULL, NULL
+                  &ram_text_code_end, (void *)0x120000
 #endif
                  );
 
@@ -831,7 +831,6 @@ void debug_init(void)
     q32DSP(cpu_id)->ETM_CON |= BIT(0);
 
     if (cpu_id == 0) {
-#ifndef CONFIG_AC7923AF_SKIP_EMU_CON_DUMP
         log_debug("JL_CEMU->CON0 : 0x%x", JL_CEMU->CON0);
         log_debug("JL_CEMU->CON1 : 0x%x", JL_CEMU->CON1);
         log_debug("JL_CEMU->CON2 : 0x%x", JL_CEMU->CON2);
@@ -850,7 +849,6 @@ void debug_init(void)
         log_debug("JL_WEMU->CON0 : 0x%x", JL_WEMU->CON0);
         log_debug("JL_WEMU->CON1 : 0x%x", JL_WEMU->CON1);
         log_debug("JL_WEMU->CON2 : 0x%x", JL_WEMU->CON2);
-#endif
     }
 
     log_debug("ICU_EMU_CON->CON0 : 0x%x", q32DSP_icu(cpu_id)->EMU_CON);
@@ -899,3 +897,4 @@ void debug_init(void)
 #endif
     }
 }
+

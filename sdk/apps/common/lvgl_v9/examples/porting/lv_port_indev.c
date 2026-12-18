@@ -88,7 +88,7 @@ static struct lv_scroll_throw lv_throw = {0};
 bool lv_indev_set_touch_timer_check(void)
 {
 
-    if (indev_touchpad && indev_touchpad->read_timer) {
+    if (indev_touchpad->read_timer) {
         return true;
     } else {
         return false;
@@ -208,11 +208,6 @@ void lv_port_indev_init(void)
 void lv_indev_timer_read_touch(void *user_data)
 {
     lv_timer_t timer;
-
-    if (indev_touchpad == NULL) {
-        return;
-    }
-
     timer.user_data = indev_touchpad;
     indev_touchpad->user_data = user_data;
     lv_indev_read_timer_cb(&timer);
@@ -220,10 +215,6 @@ void lv_indev_timer_read_touch(void *user_data)
 
 void lv_indev_set_touch_timer_en(int en)
 {
-    if (indev_touchpad == NULL) {
-        return;
-    }
-
     if (en) {
         if (indev_touchpad->read_timer == NULL) {
             indev_touchpad->read_timer = lv_timer_create(lv_indev_read_timer_cb, LV_DEF_REFR_PERIOD, indev_touchpad);
@@ -241,31 +232,10 @@ void lv_indev_set_touch_timer_en(int en)
 void lv_indev_timer_read_key(void *user_data)
 {
     lv_timer_t timer;
-
-    if (indev_keypad == NULL) {
-        return;
-    }
-
     timer.user_data = indev_keypad;
     indev_keypad->user_data = user_data;
     lv_indev_read_timer_cb(&timer);
 }
-
-#if !TCFG_TP_DRIVER_ENABLE
-_WEAK_ void get_touch_x_y_status(uint16_t *x, uint16_t *y, uint8_t *status)
-{
-    // 🖐️ 当前板级未使能触摸驱动，给LVGL返回释放状态，避免显示页链接触摸符号失败
-    if (x) {
-        *x = 0;
-    }
-    if (y) {
-        *y = 0;
-    }
-    if (status) {
-        *status = 0;
-    }
-}
-#endif
 
 #if LV_USE_SIM_INERTIAL_SLIDE
 void lv_set_sim_inertial_slide_status(u8 status)
@@ -504,10 +474,6 @@ static void keypad_init(void)
 static bool jl_ui_key_remap_event(uint32_t key)
 {
     /* 添加实体按键与UI工具事件映射, 此操作可以避免在JL_UI上使用lv_group_add_obj */
-    if (indev_keypad == NULL) {
-        return false;
-    }
-
     lv_group_t *g = indev_keypad->group;
     if (g == NULL) {
         lv_event_send(lv_scr_act(), LV_EVENT_KEY, &key);
@@ -608,11 +574,6 @@ static void keypad_read(lv_indev_t *indev_drv, lv_indev_data_t *data)
 void lv_indev_timer_read_encoder(void *user_data)
 {
     lv_timer_t timer;
-
-    if (indev_encoder == NULL) {
-        return;
-    }
-
     timer.user_data = indev_encoder;
     indev_encoder->user_data = user_data;
     lv_indev_read_timer_cb(&timer);

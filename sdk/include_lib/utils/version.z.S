@@ -4,4 +4,4 @@
 
 include_lib_utils_version:
 
-.asciz "INCLUDE_UTILS-$91028af"
+.asciz "INCLUDE_UTILS-$bc51da8"

@@ -205,19 +205,9 @@ static void __dma2d_in_layer_modify(u8 id, dma2d_layer_t *in, struct fb_out_t *p
  **/
 static int __dma2d_frame_buf_clear(dma2d_layer_t *layer)
 {
-    if (!layer || !layer->addr) {
-        return -1;
-    }
     uint16_t _bpp = dma2d_get_format_bpp(layer->format) >> 3;
     uint8_t *dest = NULL;
     uint32_t clear_color = 0; //黑色
-#ifdef CONFIG_AXS15260D_AVOID_ZERO_BLACK
-    if (layer->format == JLDMA2D_FORMAT_ARGB8565) {
-        clear_color = dma2d_pack_pixel(0xff, 0x10, 0x10, 0x10, JLDMA2D_FORMAT_ARGB8888);
-    } else if (layer->format == JLDMA2D_FORMAT_RGB565) {
-        clear_color = dma2d_pack_pixel(0xff, 0x10, 0x10, 0x10, JLDMA2D_FORMAT_RGB565);
-    }
-#endif
     dma2d_create_task();
     dest = layer->addr + (layer->y * layer->width + layer->x) * _bpp;
     dma2d_fill(dest, layer->width * _bpp, layer->format, 0, clear_color, layer->width, layer->height);
@@ -714,15 +704,6 @@ static u8 __is_need_create_combine_task(u8 open_fb, struct fb_draw_info *info)
 
 #if (defined CONFIG_UI_ENABLE)
 #if (LV_DISP_UI_FB_NUM <= 1)
-#if defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) && CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
-    /*
-     * 纯视频工程在 fb0 完成 LCD 初始化后，为 fb1 单独创建合成任务。
-     * 避免 30fps 视频继续走 LVGL 单槽回调而周期性合并、丢弃待显示帧。
-     */
-    if (strcmp(info->name, "fb0")) {
-        return 1;
-    }
-#endif
     __this->combine_task_run = FB_COMBINE_FUNC_RUN;
     return 0;
 #elif (LV_DISP_UI_FB_NUM >= 2 && FB_LCD_BUF_NUM)
@@ -1301,14 +1282,7 @@ __data2lcd:
 #if FB_COMBINE_TIME_DEBUG_EN
                 lcd_use_time = get_system_us();
 #endif
-#if defined(CONFIG_SD_VIDEO_SYNC_LCD_SWAP) && CONFIG_SD_VIDEO_SYNC_LCD_SWAP
-                /*
-                 * 本工程的合成回调运行在 LVGL/app_core 任务上下文，可以安全等待
-                 * DMM 在 VSYNC 边界完成换屏。等待完成后才切换空闲缓冲索引，
-                 * 防止异步换屏未结束时 DMA2D 写入 DMM 正在扫描的显存。
-                 */
-                fb_lcd_frame_buf_update(id, out.addr);
-#elif (LV_DISP_UI_FB_NUM == 1 && FB_LCD_BUF_NUM == 2)
+#if (LV_DISP_UI_FB_NUM == 1 && FB_LCD_BUF_NUM == 2)
                 fb_lcd_frame_buf_update_async(id, out.addr);
 #else
                 if (dret == FB_COMBINE_OUT_USE_ROTATE) {
@@ -1410,18 +1384,10 @@ void fb_combine_prepare(struct fb_draw_info *info, u8 open_fb)
     int id = info->out_id;
     fb_combine_mutex_enter(id);
     if (__is_need_create_combine_task(open_fb, info)) {
-#if defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) && CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
-        if (__this->combine_task_run != FB_COMBINE_TASK_RUN) {
-#else
         if (__this->combine_task_run == FB_COMBINE_STOP) {
-#endif
             __this->combine_task_run = FB_COMBINE_TASK_RUN;
             sprintf(fb_combine_task_name, "fb_combine_task%d", id);
-            int combine_task_priority = 25;
-#if defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) && CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
-            combine_task_priority = CONFIG_SD_VIDEO_COMBINE_TASK_PRIORITY;
-#endif
-            thread_fork(fb_combine_task_name, combine_task_priority, 4096, 0, 0, __fb_task, (void *)id);
+            thread_fork(fb_combine_task_name, 25, 4096, 0, 0, __fb_task, (void *)id);
         }
     }
 
@@ -1448,7 +1414,6 @@ void fb_combine_prepare(struct fb_draw_info *info, u8 open_fb)
 
 #if (defined CONFIG_UI_ENABLE)
 #if (LV_DISP_UI_FB_NUM <= 1)
-#if !defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) || !CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
         if (__this->ui_timer_id == 0) {
             char *task_name;
             if (os_task_get_handle(LVGL_TASK_NAME) == NULL) {
@@ -1459,7 +1424,6 @@ void fb_combine_prepare(struct fb_draw_info *info, u8 open_fb)
             /* 创建自刷模式检测定时器 */
             __this->ui_timer_id = sys_timer_add_to_task(task_name, (void *)id, ui_set_flush_mode_timer_cb, _LVGL_UI_ENTER_FLUSH_TIMEOUT);
         }
-#endif
 #endif
 #endif
     }
@@ -1584,11 +1548,6 @@ int fb_combine_updata(struct fb_out_t *ep, struct fb_map_user *map)
 #if (defined CONFIG_UI_ENABLE)
 #if (LV_DISP_UI_FB_NUM <= 1)
 
-#if defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) && CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
-        /* 独立合成任务由下方 wait_sem 唤醒；不再占用 LVGL 单槽消息。 */
-        fb_index = ep->fb_name[2] - '0';
-        __this->fb_frame_cnt[fb_index]++;
-#else
 #if (FB_LCD_BUF_NUM == 1)
         u16 lcd_w = 0;
         u16 lcd_h = 0;
@@ -1620,7 +1579,6 @@ int fb_combine_updata(struct fb_out_t *ep, struct fb_map_user *map)
             fb_combine_task(id, NULL);
             __this->fb_frame_cnt[fb_index]++;
         }
-#endif
 #endif
 #else
         if (fb_lcd_get_buf_num(id) == 1) {

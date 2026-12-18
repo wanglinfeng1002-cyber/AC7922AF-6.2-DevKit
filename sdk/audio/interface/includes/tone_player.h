@@ -103,11 +103,6 @@ void tone_player_stop(void);
 int tone_player_runing(void);
 
 /*
- * 调试用: 当前正在播的第一个提示音播放器, 没有则返回 NULL
- */
-struct tone_player *tone_player_get_first(void);
-
-/*
  * 播放按键音
  */
 int play_key_tone_file(const char *file_name);

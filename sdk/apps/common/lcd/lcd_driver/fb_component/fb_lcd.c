@@ -64,7 +64,6 @@ static u8 lcd_buf_num = FB_LCD_BUF_NUM;
 static volatile u8  g_dmm_line_period; //dmm读取一行所需时间
 static volatile u32 g_last_vsync_trig_time;
 static volatile u64 g_vsync_start_time;
-static volatile u32 g_dmm_frame_period_us;
 static volatile u16 g_dmm_line;
 
 static struct fb_lcd_t _fb_lcd[FB_MAX_OUT_NUM];
@@ -145,32 +144,9 @@ static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
     return 0;
 }
 
-/* 🖥️ 对外导出DMM帧结束(vsync)事件: 每个刷新周期计数+1并post用户信号量,
- *    视频播放器据此做相位锁定走帧(每N个vsync投一帧), 消除软件时钟与
- *    面板刷新时钟缓慢漂移造成的周期性2/3-vsync长短帧。
- *    os_sem_post 在本SDK中断上下文安全(参考 lcd_driver.c 的 lcd_te_interrupt)。 */
-static volatile u32 g_fb_lcd_vsync_cnt;
-static OS_SEM *g_fb_lcd_vsync_sem;
-
-u32 fb_lcd_get_vsync_cnt(u8 id)
-{
-    (void)id;
-    return g_fb_lcd_vsync_cnt;
-}
-
-void fb_lcd_set_vsync_sem(u8 id, OS_SEM *sem)
-{
-    (void)id;
-    g_fb_lcd_vsync_sem = sem;
-}
-
 static void *__fb_lcd_frame_end_hook_func(void)
 {
     u8 id = 0;
-    g_fb_lcd_vsync_cnt++;
-    if (g_fb_lcd_vsync_sem) {
-        os_sem_post(g_fb_lcd_vsync_sem);
-    }
     if (!__this->next_disp) {
         return NULL; //软件还未渲染完整一帧，继续显示上一帧显存
     }
@@ -420,7 +396,6 @@ void dmm_vsync_int_handler(void)
         /* 计算dmm 读取一行最小周期 */
         ++statistics_cnt;
         dmm_frame_period = get_system_us() - g_last_vsync_trig_time;
-        g_dmm_frame_period_us = dmm_frame_period;
         g_last_vsync_trig_time = get_system_us();
         if (__this->lcd && __this->out_buf_num == 1) {
             dev_ioctl(__this->lcd, IOCTL_LCD_RGB_GET_LCD_HANDLE, (u32)&lcd);
@@ -448,13 +423,6 @@ void dmm_vsync_int_handler(void)
 }
 #endif
 #endif
-
-/* 提供实测 VSYNC 周期给纯视频播放器做 2:1 帧同步。 */
-u32 fb_lcd_get_frame_period_us(u8 id)
-{
-    (void)id;
-    return g_dmm_frame_period_us;
-}
 
 static void dump_frame_buffer(uint8_t *buffer, int buffer_size)
 {
@@ -1042,3 +1010,4 @@ void fb_lcd_buf_clear(u8 id)
     }
 }
 #endif
+

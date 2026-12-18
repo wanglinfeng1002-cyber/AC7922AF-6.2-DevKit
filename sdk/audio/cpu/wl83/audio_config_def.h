@@ -168,10 +168,7 @@
 #define TCFG_1T2_VOL_RESUME_WHEN_NO_SUPPORT_VOL_SYNC	1	//1T2不支持音量同步的设备则恢复上次设置的音量值
 
 /*省电容mic模块使能*/
-/* 允许各工程在 app_config.h 中覆盖(本文件顶部已 include app_config.h) */
-#ifndef TCFG_SUPPORT_MIC_CAPLESS
 #define TCFG_SUPPORT_MIC_CAPLESS		0
-#endif
 
 /*省电容mic校准方式选择*/
 #define MC_BIAS_ADJUST_DISABLE			0	//省电容mic偏置校准关闭

@@ -9,7 +9,7 @@ const int norflash_write_cpu_unhold = 1;//在跑SDRAM的情况下 写flash 不�
 
 const int norflash_write_readback_check_en = 0;//norflash写完后回读校验使能开关 0-关, 1-开
 
-const int sdx_idle_query_check_keep_poweron = 0;	//如果硬件设计上，当进入低功耗时会导致sd卡电源会掉时，需要使能此变量（如果采用命令检测方式不要使能此变量）
+const int sdx_idle_query_mode = 0;	// idle查询接口判断条件选择: 0-仅判断SD控制器空闲状态; 1 - SD卡在UNINIT状态; 2 - SD卡在STOP/UNINIT状态。(如果电路设计进低功耗时会关闭sd卡电源，此变量设置为1; 如果采用命令检测方式不要设置为1)
 
 #if TCFG_SD0_SD1_USE_THE_SAME_HW
 const int sd0_sd1_use_the_same_hw = 1;

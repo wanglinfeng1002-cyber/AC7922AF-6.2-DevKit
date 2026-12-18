@@ -42,16 +42,6 @@
 #define LCD_H 720
 #endif
 
-#if TCFG_LCD_MIPI_LV15260D_452x1280
-#define LCD_W 452
-#define LCD_H 1280
-#endif
-
-#if TCFG_LCD_MIPI_LV15260D_452x1280_ROTATE_90
-#define LCD_W 1280
-#define LCD_H 452
-#endif
-
 #if TCFG_LCD_MIPI_ST7701S_480x800_ROTATE_90
 #define LCD_W 800
 #define LCD_H 480
@@ -65,36 +55,6 @@
 #if TCFG_LCD_MIPI_ST77922_480x480
 #define LCD_W 480
 #define LCD_H 480
-#endif
-
-// 🖥️ 2.48 寸 ST7701SN 480x480(AC7923AF_HL 工程,驱动在工程 components/st7701sn 下)
-#if TCFG_LCD_MIPI_ST7701SN_480x480
-#define LCD_W 480
-#define LCD_H 480
-#endif
-
-// 🖥️ 2.76 寸 ST7701 480x480，驱动位于 AC7923AF_ST7701_2_76in。
-#if TCFG_LCD_MIPI_ST7701_2_76_480x480
-#define LCD_W 480
-#define LCD_H 480
-#endif
-
-// AC7923AF_AIbox 10.1 寸 JD9365 竖屏。
-#if TCFG_LCD_MIPI_JD9365_800x1280
-#define LCD_W 800
-#define LCD_H 1280
-#endif
-
-// AC7923AF_LcdVideoTest 6.9 寸 ST7121 竖屏。
-#if TCFG_LCD_MIPI_ST7121_720x1440
-#define LCD_W 720
-#define LCD_H 1440
-#endif
-
-// AC7923AF_AIbox 12 寸 GX610 条形屏：物理 140x1920，硬件旋转后逻辑 1920x140。
-#if TCFG_LCD_MIPI_GX610_140x1920_ROTATE_90
-#define LCD_W 1920
-#define LCD_H 140
 #endif
 
 #if TCFG_LCD_MIPI_ILI9881C_800x1280
@@ -198,3 +158,4 @@
 #endif// TCFG_LCD_ENABLE
 
 #endif
+

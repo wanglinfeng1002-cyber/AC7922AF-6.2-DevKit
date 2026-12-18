@@ -22,16 +22,6 @@
 
 #if TCFG_USB_SLAVE_ENABLE
 
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-#define USB_SUBSCREEN_XFZ_VENDOR_STR_INDEX 4
-#define USB_SUBSCREEN_XFZ_VENDOR_STR       "esp32p4udisp0_R1280x452_Ejpg6_Fps50_Bl2000000"
-static u8 xfz_vendor_string_desc[128];
-static u8 xfz_vendor_string_req_count;
-static u8 xfz_device_desc_req_count;
-static u8 xfz_product_string_req_count;
-static u8 xfz_serial_string_req_count;
-#endif
-
 static const u8 sDeviceDescriptor[] = { //<Device Descriptor
     USB_DT_DEVICE_SIZE,      // bLength: Size of descriptor
     USB_DT_DEVICE,       // bDescriptorType: Device
@@ -54,23 +44,6 @@ static const u8 sDeviceDescriptor[] = { //<Device Descriptor
     0x03,       // iSerialNumber: none
     0x01        // bNumConfigurations: 1
 };
-
-static void usb_copy_ascii_string_desc(u8 *ptr, const char *text)
-{
-    u8 i;
-    u8 len = strlen(text);
-
-    if (len > 62) {
-        len = 62;
-    }
-
-    ptr[0] = 2 + len * 2;
-    ptr[1] = USB_DT_STRING;
-    for (i = 0; i < len; i++) {
-        ptr[2 + i * 2] = text[i];
-        ptr[3 + i * 2] = 0x00;
-    }
-}
 
 static const u8 LANGUAGE_STR[] = {
     0x04, 0x03, 0x09, 0x04
@@ -147,35 +120,6 @@ static const u8 serial_string[] = {
 void get_device_descriptor(u8 *ptr, const usb_dev usb_id)
 {
     memcpy(ptr, sDeviceDescriptor, USB_DT_DEVICE_SIZE);
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-    ptr[4] = USB_CLASS_VENDOR_SPEC;
-    ptr[5] = 0x00;
-    ptr[6] = 0x00;
-    ptr[8] = 0x3a;
-    ptr[9] = 0x30;
-    ptr[10] = 0x87;
-    ptr[11] = 0x29;
-    ptr[12] = 0x06;
-    ptr[13] = 0x01;
-    if (xfz_device_desc_req_count < 4) {
-        printf("USB副屏：返回设备描述符 VID_303A PID_2987 bcdDevice=0106\n");
-        xfz_device_desc_req_count++;
-    }
-#elif defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE
-    /* 🤖 Codex Pet 伪装为 ESP32-P4 Codex CDC: VID=0x303A PID=0x4001 (匹配 codex_tail.py)
-     *    + Misc/Common/IAD (= 0xEF/0x02/0x01) 让 Windows 自动加载 usbser.sys 注册 COM 口 */
-    ptr[4]  = 0xEF;                   /* bDeviceClass = USB_CLASS_MISC */
-    ptr[5]  = 0x02;                   /* bDeviceSubClass = MISC_SUBCLASS_COMMON */
-    ptr[6]  = 0x01;                   /* bDeviceProtocol = MISC_PROTOCOL_IAD */
-    ptr[8]  = 0x3A; ptr[9]  = 0x30;   /* idVendor LE: 0x303A (Espressif) */
-    ptr[10] = 0x01; ptr[11] = 0x40;   /* idProduct LE: 0x4001 (Codex Pet) */
-    ptr[12] = 0x00; ptr[13] = 0x01;   /* bcdDevice 1.0 */
-    static u8 codex_desc_req_count;
-    if (codex_desc_req_count < 4) {
-        printf("Codex Pet USB: VID_303A PID_4001 class=EF/02/01 (CDC IAD)\n");
-        codex_desc_req_count++;
-    }
-#endif
     //以下为解决win7同一个ID的设备不加载驱动问题
 }
 
@@ -186,24 +130,11 @@ void get_language_str(u8 *ptr)
 
 void get_manufacture_str(u8 *ptr)
 {
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-    usb_copy_ascii_string_desc(ptr, "xfz1986_cn");
-#elif defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE
-    usb_copy_ascii_string_desc(ptr, "sila");
-#else
     memcpy(ptr, MANUFACTURE_STR, MANUFACTURE_STR[0]);
-#endif
 }
 
 void get_iserialnumber_str(u8 *ptr)
 {
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-    usb_copy_ascii_string_desc(ptr, "axs15260-1280x452-fps40-20260723a");
-    if (xfz_serial_string_req_count < 4) {
-        printf("USB副屏：返回序列号 axs15260-1280x452-fps40-20260723a\n");
-        xfz_serial_string_req_count++;
-    }
-#else
 #if USB_ROOT2
     memcpy(ptr, serial_string, serial_string[0]);
 #else
@@ -237,7 +168,6 @@ void get_iserialnumber_str(u8 *ptr)
         memcpy(ptr, serial_string, serial_string[0]);
     }
 #endif
-#endif
 }
 
 #if USB_ROOT2
@@ -252,17 +182,7 @@ void get_string_ee(u8 *ptr)
 
 void get_product_str(u8 *ptr)
 {
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-    usb_copy_ascii_string_desc(ptr, USB_SUBSCREEN_XFZ_VENDOR_STR);
-    if (xfz_product_string_req_count < 4) {
-        printf("USB副屏：返回产品字符串 %s\n", USB_SUBSCREEN_XFZ_VENDOR_STR);
-        xfz_product_string_req_count++;
-    }
-#elif defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE
-    usb_copy_ascii_string_desc(ptr, "Codex Pet CDC + Driver Disk");
-#else
     memcpy(ptr, product_string, product_string[0]);
-#endif
 }
 
 const u8 *usb_get_config_desc(void)
@@ -272,16 +192,6 @@ const u8 *usb_get_config_desc(void)
 
 const u8 *usb_get_string_desc(u32 id)
 {
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-    if (id == USB_SUBSCREEN_XFZ_VENDOR_STR_INDEX) {
-        usb_copy_ascii_string_desc(xfz_vendor_string_desc, USB_SUBSCREEN_XFZ_VENDOR_STR);
-        if (xfz_vendor_string_req_count < 4) {
-            printf("USB副屏：返回 xfz1986 vendor 字符串 %s\n", USB_SUBSCREEN_XFZ_VENDOR_STR);
-            xfz_vendor_string_req_count++;
-        }
-        return xfz_vendor_string_desc;
-    }
-#endif
     const u8 *pstr = uac_get_string(id);
     if (pstr != NULL) {
         return pstr;

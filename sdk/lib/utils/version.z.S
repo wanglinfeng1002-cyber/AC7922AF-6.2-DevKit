@@ -3,5 +3,5 @@
 .global lib_utils_version
 
 lib_utils_version:
-.asciz "UTILS-$e5a070b"
+.asciz "UTILS-$7ec3899"
 

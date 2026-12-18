@@ -84,16 +84,6 @@ static int version_compare(void *version, u32 len)
             return -1;
         }
 
-#if defined(CONFIG_HL_SD_ONLY_FS_UPDATE) && CONFIG_HL_SD_ONLY_FS_UPDATE
-        /* 本项目 OTA 由服务器按 version_code 决定是否下发,设备端收到即一律执行升级。
-         * 单备份"同版本跳过"比对的是 ufw 内 version.ver(与 APP 显示的 CONFIG_HL_FW_VERSION_NAME 无关),
-         * 一旦 version.ver 不随版本变化,就会出现:APP 下发正常、设备下载完成,但升级被静默丢弃,
-         * 不刷写也不重启 → 表现为"下发后熄屏不重启"。故此处直接放行,不做同版本跳过。 */
-        (void)ret;
-        printf("[hl_ota] sd-only update: skip same-version check, proceed upgrade\n");
-        return 0;
-#endif
-
         //获取当前vm中的版本
         ret = syscfg_read(CFG_UPDATE_VERSION_INFO, (u8 *)g_currentVersion, VERSION_LEN);
         if (ret < 0) {
@@ -152,28 +142,11 @@ static int fs_update_set_file_path(const char *update_path)
 }
 
 #ifndef CONFIG_DOUBLE_BANK_ENABLE
-static void fs_update_fill_file_patch(UPDATA_PARM *p)
-{
-    extern const char updata_file_name[];
-    const char *file_patch = updata_file_name;
-    u32 patch_len;
-
-    memset(p->file_patch, 0, sizeof(p->file_patch));
-    patch_len = strlen(file_patch);
-    if (patch_len >= sizeof(p->file_patch)) {
-        patch_len = sizeof(p->file_patch) - 1;
-    }
-    memcpy(p->file_patch, file_patch, patch_len);
-
-#if defined(CONFIG_HL_SD_ONLY_FS_UPDATE) && CONFIG_HL_SD_ONLY_FS_UPDATE
-    printf("[hl_ota] sd-only uboot file:%s\n", (char *)p->file_patch);
-#endif
-}
-
 //单备份升级
 static void fs_update_param_private_handle(UPDATA_PARM *p)
 {
     u16 up_type = p->parm_type;
+    extern const char updata_file_name[];
 
     if ((up_type == SD0_UPDATA) || (up_type == SD1_UPDATA)) {
         UPDATA_SD sd = {0};
@@ -189,12 +162,11 @@ static void fs_update_param_private_handle(UPDATA_PARM *p)
     } else if (up_type == USB_UPDATA) {
         //
     }
-    fs_update_fill_file_patch(p);
+    memcpy(p->file_patch, updata_file_name, strlen(updata_file_name));
 }
 #endif
 
 /* 构造ota loader使用的usb结构体参数 */
-#if !defined(CONFIG_HL_SD_ONLY_FS_UPDATE) || !CONFIG_HL_SD_ONLY_FS_UPDATE
 struct dev_loader_param_t {
     u32 usb_id;
     u32 dma_tx_addr;
@@ -230,7 +202,6 @@ static void ota_loader_jump(void *priv)
     u8 jl_check_upgrade(void *update_parm, void *arg);
     jl_check_upgrade(UPDATA_FLAG_ADDR, (void *)&loader_param);
 }
-#endif
 
 static void fs_update_state_cbk(int type, u32 state, void *priv)
 {
@@ -241,7 +212,6 @@ static void fs_update_state_cbk(int type, u32 state, void *priv)
             UPDATA_PARM *update_ram = UPDATA_FLAG_ADDR;
             if (support_dual_bank_less_en) {
                 printf(">>>>>>>>>>>>>>>>>>less update ok , cpu reset ...\n");
-                system_soft_reset();   /* 原代码漏掉复位:打印"cpu reset"却不重启,升级永不生效 */
             } else if (support_dual_bank_update_en) {
                 memset(update_ram, 0, 32);
                 memset(update_ram, 0, sizeof(UPDATA_PARM));
@@ -255,18 +225,15 @@ static void fs_update_state_cbk(int type, u32 state, void *priv)
                 memset(update_ram, 0, 32);
                 update_mode_api_v2(type, fs_update_param_private_handle, NULL);
 #endif
-#if !defined(CONFIG_HL_SD_ONLY_FS_UPDATE) || !CONFIG_HL_SD_ONLY_FS_UPDATE
                 if (type == USB_HID_UPDATA) {
                     printf(">>>>>>>>>>>>>>>>>> jump ota loader!\n");
+#if TCFG_USB_SLAVE_CDC_ENABLE
                     os_task_create_affinity_core(ota_loader_jump, NULL, 26, 1024, 0, "ota_loader_jump", 0);
+#endif
                 } else {
                     printf(">>>>>>>>>>>>>>>>>> cpu reset , uboot todo update ...\n");
                     system_soft_reset();
                 }
-#else
-                printf(">>>>>>>>>>>>>>>>>> cpu reset , uboot todo sd update ...\n");
-                system_soft_reset();
-#endif
             }
         } else {
             update_result_set(UPDATA_DEV_ERR);
@@ -291,13 +258,7 @@ int fs_update_check(const char *path)
         return -1;
     }
     update_mode_info_t info = {
-#if defined(CONFIG_HL_SD_ONLY_FS_UPDATE) && CONFIG_HL_SD_ONLY_FS_UPDATE
-#if TCFG_SD0_ENABLE
-        .type = SD0_UPDATA,
-#elif TCFG_SD1_ENABLE
-        .type = SD1_UPDATA,
-#endif
-#elif !defined TEE_ENABLE || !TEE_ENABLE
+#if !defined TEE_ENABLE || !TEE_ENABLE
 #if TCFG_UDISK_ENABLE
         .type = USB_UPDATA,
 #else
@@ -327,7 +288,7 @@ int fs_update_check(const char *path)
 
 int update_test(void)
 {
-#if !defined(CONFIG_HL_SD_ONLY_FS_UPDATE) && TCFG_UDISK_ENABLE
+#if TCFG_UDISK_ENABLE
     const char *path = CONFIG_UDISK_ROOT_PATH\
                        CONFIG_UPGRADE_FILE_NAME;
 #else

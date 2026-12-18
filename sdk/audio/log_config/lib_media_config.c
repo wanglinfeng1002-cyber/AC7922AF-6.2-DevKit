@@ -1,5 +1,6 @@
-#include "app_config.h"
 #include "system/includes.h"
+#include "asm/power/power_api.h"
+#include "app_config.h"
 #include "media/includes.h"
 #include "audio_config.h"
 #include "media/audio_def.h"
@@ -53,7 +54,7 @@ const int config_audio_dac_noisefloor_optimize_enable = BIT(0) | BIT(2);
 const int config_audio_dac_noisefloor_optimize_enable = 0;//BIT(1);
 #endif/*TCFG_MIC_EFFECT_ENABLE*/
 
-#if TCFG_LOWPOWER_FUNCTION
+#if TCFG_LOWPOWER_FUNCTION != LOWPOWER_CLOSE
 const int config_audio_dac_delay_off_ms = 300;
 #else
 const int config_audio_dac_delay_off_ms = 0;
@@ -367,6 +368,12 @@ const int MIDI_DEC_SR = 44100;     //输出采样率配置
 //***********************
 const int config_msbc_decode_input_frame_replace = CONFIG_MSBC_INPUT_FRAME_REPLACE_DISABLE;
 const int config_msbc_encode_used_software_enable = 1;  //使用msbc软件编码
+
+//***********************
+//*     DSD Codec     *
+//***********************
+const float config_dsd_decode_output_gain = 1.0f;
+const int config_dsd_decode_output_chunk = 128;
 
 ////////////////////ID3信息使能/////////////////
 const int config_flac_id3_enable = 0;

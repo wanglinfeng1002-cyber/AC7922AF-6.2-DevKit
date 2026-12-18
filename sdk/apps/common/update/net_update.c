@@ -116,10 +116,7 @@ void test_update_process_notify_callback(void *priv)
     }
 #endif
     if (percent != tmp || tmp == 0) {
-        /* 🚿 写入进度按 10% 打一条(0%/100% 必打)，1% 一条会刷屏淹没其他日志 */
-        if (tmp == 0 || tmp == 100 || (tmp % 10) == 0) {
-            printf("update[%s] >> %d%% \n", info->FileName, tmp);
-        }
+        printf("update[%s] >> %d%% \n", info->FileName, tmp);
         percent = tmp;
         if (0 == memcmp(info->FileName, "uboot_core", strlen("uboot_core"))) {
             if (percent == 0) {

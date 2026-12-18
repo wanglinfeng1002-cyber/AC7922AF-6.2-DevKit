@@ -184,7 +184,20 @@ void ir_input_io_sel(int port, u8 timer_index);
 void ir_timeout_set(u8 timer_index);
 void irflt_config(u8 timer_index);
 void irflt_close(int port, u8 timer_index);
+
+/**
+ * @brief get_irflt_value 获取指定定时器红外接收到的数据码(NEC协议)
+ * @Params timer_index 指定定时器
+ * @return 接收到的数据码. 如果返回0xFF, 代表未收到数据码.
+ */
 u8 get_irflt_value(u8 timer_index);
+
+/**
+ * @brief get_irflt_usercode 获取指定定时器红外接收到的usercode(NEC协议)
+ * @Params timer_index 指定定时器
+ * @return 接收到的usercode(支持Extended NEC). 如果返回0xFFFF, 代表未收到usercode.
+ */
+u16 get_irflt_usercode(u8 timer_index);
 
 #endif
 

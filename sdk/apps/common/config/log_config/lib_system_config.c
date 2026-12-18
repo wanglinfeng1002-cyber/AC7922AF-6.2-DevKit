@@ -14,7 +14,11 @@ const int config_cpu_unmask_irq_enable = 1;
 const int config_wwdg_clear_by_tick_isr = 0;
 #else
 const int config_cpu_unmask_irq_enable = 0;
+#ifdef CONFIG_WWDG_ENABLE
 const int config_wwdg_clear_by_tick_isr = 1;
+#else
+const int config_wwdg_clear_by_tick_isr = 0;
+#endif
 #endif
 
 ///打印是否时间打印信息
@@ -23,6 +27,8 @@ const int config_printf_time   = 1;
 const int config_system_info   = 1;
 
 const int config_system_os_cpu_num = CPU_CORE_NUM;
+
+const int config_initcall_echo_fun_name = 0; // initcall是否打印函数名
 
 ///异常中断，asser打印开启
 #ifdef CONFIG_RELEASE_ENABLE
@@ -66,6 +72,8 @@ const int FATFS_SUPPORT_WRITE_CUTOFF = 1; //支持fseek截断文件，打开后f
 const int FATFS_GET_SPACE_USE_RAM = 0; //获取剩余容量使用大Buf缓存, 必须512倍数
 const int FATFS_FORMAT_USE_RAM = 0; //32 * 1024;  //格式化功能使用大Buf缓存,加快速度, 必须512倍数
 const int FILE_ALLOC_MODE = 1; //0表示和电脑逻辑一致，不节省空间和扫描时间。
+const int FS_SFN_COLLISION_CHECK = 0; //短名标准查重检测
+
 
 //================================================//
 //                  dev使用异步读使能             //
@@ -85,6 +93,16 @@ const int device_bulk_read_async_enable = 0;
 const int LZ4_DATA_CODE_ENABLE = 1;
 #else
 const int LZ4_DATA_CODE_ENABLE = 0;
+#endif
+
+
+//================================================//
+//                  外挂扩展内存管理              //
+//================================================//
+#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
+const int config_ext_memory_manager_enable = 1;
+#else
+const int config_ext_memory_manager_enable = 0;
 #endif
 
 // 是否使能 dlog 功能
@@ -117,6 +135,11 @@ const int config_exception_reset_enable = 1;
 const int CONFIG_LOG_OUTPUT_ENABLE = 0;
 const int config_ulog_enable = 1;
 #endif
+
+//================================================//
+//                  ftl 						  //
+//================================================//
+const int const_ftl_free_page_buf_enter_sleep = 0;		//低功耗释放buf
 
 /**
  * @brief Log (Verbose/Info/Debug/Warn/Error)
@@ -218,6 +241,12 @@ const char log_tag_const_i_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
 const char log_tag_const_w_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
 const char log_tag_const_e_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
 
+const char log_tag_const_v_EXT_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(FALSE);
+const char log_tag_const_d_EXT_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(FALSE);
+const char log_tag_const_i_EXT_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+const char log_tag_const_w_EXT_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+const char log_tag_const_e_EXT_HEAP_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+
 const char log_tag_const_v_V_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(FALSE);
 const char log_tag_const_d_V_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(FALSE);
 const char log_tag_const_i_V_MEM AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(FALSE);
@@ -247,3 +276,9 @@ const char log_tag_const_i_DLOG AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
 const char log_tag_const_d_DLOG AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
 const char log_tag_const_w_DLOG AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
 const char log_tag_const_e_DLOG AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+
+const char log_tag_const_v_FTL AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+const char log_tag_const_i_FTL AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+const char log_tag_const_d_FTL AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+const char log_tag_const_w_FTL AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);
+const char log_tag_const_e_FTL AT(.LOG_TAG_CONST) = CONFIG_DEBUG_LIB(TRUE);

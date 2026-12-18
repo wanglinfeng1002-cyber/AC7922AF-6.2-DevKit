@@ -132,15 +132,15 @@ void lv_draw_jlvg_fill(lv_draw_unit_t *draw_unit, const lv_draw_fill_dsc_t *dsc,
     uint8_t segments_over[16];  //绘制完整的路径动作
     float points_over[64];      //绘制结束需要的路径坐标
 
-    /* 一像素窄条的有效半径为零，必须走普通矩形路径。
-     * circle2bezier 的向量夹角会除以向量长度，零半径会产生无效数值。 */
-    int32_t short_side = LV_MIN(lv_area_get_width(coords), lv_area_get_height(coords));
-    int32_t rout = LV_MIN(dsc->radius, short_side >> 1);
-    if (rout > 0) { /* 有效圆角属性 */
+    if (dsc->radius != 0) { /* 有圆角属性 */
         /* printf("radius = %d", dsc->radius); */
         /* ASSERT(0, "There are still exceptions unresolved"); */
         //圆角矩形路径描述
         //确定四个圆弧的圆心位置以及四个起始点 + 四个终点，以左上角圆弧为起点： 1 + 3 + 1 + 3 + 1 + 3 + 1 + 3 + 1   //13, p0 -> p3 顺时针
+        int32_t coords_w = lv_area_get_width(coords);
+        int32_t coords_h = lv_area_get_height(coords);
+        int32_t short_side = LV_MIN(coords_w, coords_h);
+        int32_t rout = LV_MIN(dsc->radius, short_side >> 1);    // 计算圆角的半径
 
         uint32_t nsegments = 0;
         int npoints = 0;

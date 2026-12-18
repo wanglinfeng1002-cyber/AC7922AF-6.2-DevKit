@@ -618,18 +618,6 @@ int tone_player_runing(void)
     return !list_empty(&g_head);
 }
 
-/* 调试用: 取当前正在播的第一个提示音播放器 (无则 NULL), 供上层读取数据流状态。 */
-struct tone_player *tone_player_get_first(void)
-{
-    struct tone_player *player = NULL;
-    os_mutex_pend(&g_tone_mutex, 0);
-    if (!list_empty(&g_head)) {
-        player = list_first_entry(&g_head, struct tone_player, entry);
-    }
-    os_mutex_post(&g_tone_mutex);
-    return player;
-}
-
 void tone_player_stop(void)
 {
     struct tone_player *player, *n;

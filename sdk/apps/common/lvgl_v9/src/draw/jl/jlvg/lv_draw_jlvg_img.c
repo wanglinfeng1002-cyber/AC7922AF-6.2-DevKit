@@ -333,11 +333,6 @@ static void _jlvg_draw_image_normal_helper(lv_draw_unit_t *draw_unit, const lv_d
         }
     }
     jlvg_image_t *image = jlvg_image_create(src_buf, src_size, src_width, src_height, img_stride, jlvg_img_cf, rle_en, adr_mode, 1, 0);
-    /* 🎨 像素艺术: 应用层调 lv_image_set_antialias(img,false) 关闭抗锯齿时, 硬件
-     *    GPU 默认走 BILINEAR 滤波让像素模糊, 切到 NONANTIALIASED (NEAREST) 保持锐利 */
-    if (!dsc->antialias) {
-        jlvg_image_set_quality(image, VGHW_IMAGE_QUALITY_NONANTIALIASED);
-    }
     jlvg_image_set_clut(image, src_clut, clut_format);
     uint8_t blend_mode = lv_jlvg_get_blend_mode(dsc->blend_mode, NULL);
     //printf("img info : src_width = %d; src_height = %d; src_size = %d; img_stride = %d.", src_width, src_height, src_size, img_stride);

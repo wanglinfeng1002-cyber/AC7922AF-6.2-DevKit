@@ -17,8 +17,6 @@
 /* #define TCFG_LCD_MIPI_ST7701S_480x800_ROTATE_90 0 ///< WL82开发板标配屏，已直接放板级配置文件中*/
 #define TCFG_LCD_MIPI_ST7701S_480x640_ROTATE_90 0
 #define TCFG_LCD_MIPI_ST7703_720x720            0
-#define TCFG_LCD_MIPI_LV15260D_452x1280         0
-#define TCFG_LCD_MIPI_LV15260D_452x1280_ROTATE_90 0
 #define TCFG_LCD_MIPI_ILI9881C_800x1280         0
 #define TCFG_LCD_MIPI_FL7707_480x1280           0
 #define TCFG_LCD_MIPI_JD9165BA_1024x600         0
@@ -283,3 +281,4 @@
 #endif
 
 #endif
+

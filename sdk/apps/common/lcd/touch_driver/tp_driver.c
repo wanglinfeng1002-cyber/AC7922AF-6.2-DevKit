@@ -625,8 +625,6 @@ static int tp_driver_api_test(void)
 }
 // late_initcall(tp_driver_api_test);
 
-#ifndef CONFIG_AC7923AF_MANUAL_TP_INIT
 late_initcall(tp_init);
-#endif
 
 #endif // TCFG_TP_DRIVER_ENABLE

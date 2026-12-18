@@ -135,11 +135,6 @@ static int32_t _jlvg_evaluate(lv_draw_unit_t *draw_unit, lv_draw_task_t *task)
         return 0;
 #endif
         lv_draw_image_dsc_t *draw_dsc = (lv_draw_image_dsc_t *)task->draw_dsc;
-        /* JLVG 图片路径没有实现重着色。交给支持它的 DMA2D/软件路径，
-         * 否则白色闪电与听写图标会丢失状态颜色。 */
-        if (draw_dsc->recolor_opa > LV_OPA_MIN) {
-            return 0;
-        }
         lv_result_t  res;
         lv_image_header_t img_header;
         lv_layer_t *layer_to_draw = (lv_layer_t *)draw_dsc->src;

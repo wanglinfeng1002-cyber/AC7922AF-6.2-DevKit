@@ -134,29 +134,7 @@ static u32 setup_device(struct usb_device_t *usb_device, struct usb_ctrlrequest 
             if (get_str_desc_flag[usb_id] == 0) {
                 get_str_desc_flag[usb_id] = 1;
             }
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-            {
-                static u8 xfz_string_setup_log_count;
-                u8 str_id = LOBYTE(req->wValue);
-                if (xfz_string_setup_log_count < 8) {
-                    printf("USB副屏：主机请求字符串描述符 id=%u state=%u\n", str_id, usb_device->bDeviceStates);
-                    xfz_string_setup_log_count++;
-                }
-            }
-#endif
             switch (LOBYTE(req->wValue)) {
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-            case 4:
-                {
-                    extern const u8 *usb_get_string_desc(u32 id);
-                    const u8 *pstr = usb_get_string_desc(4);
-                    if (pstr) {
-                        usb_set_data_payload(usb_device, req, pstr, pstr[0]);
-                        ret = 1;
-                    }
-                }
-                break;
-#endif
 #if TCFG_USB_SLAVE_AUDIO_ENABLE
             case SPEAKER_STR_INDEX:
             case MIC_STR_INDEX:
@@ -196,20 +174,6 @@ static u32 setup_device(struct usb_device_t *usb_device, struct usb_ctrlrequest 
 #endif
             get_device_descriptor(tx_payload, usb_id);
 #ifndef CONFIG_VIDEO_IQ_TOOLS_ENABLE
-#if CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
-            usb_set_data_payload(usb_device, req, tx_payload, tx_payload[0]);
-            ret = 1;
-#elif defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE
-            /* 🤖 Codex Pet 跳过 SDK 的 PID 自动派生 (按 class bit + usb_id 修改 PID),
-             *    保持 descriptor.c 设的固定 VID:PID = 303A:4001 不变, 让 PC 端
-             *    codex_tail.py 通过 0x303A:0x4001 匹配设备. bDeviceClass = 0xEF/0x02/0x01
-             *    (IAD) 由 descriptor.c 内 codex 分支已设, 这里不再覆写. */
-            tx_payload[0x4] = 0xef;
-            tx_payload[0x5] = 0x2;
-            tx_payload[0x6] = 0x1;
-            usb_set_data_payload(usb_device, req, tx_payload, tx_payload[0]);
-            ret = 1;
-#else
             for (int i = 0; i < 16; i++) {
                 //为了兼容windows7等老电脑，配置成不同类时应该使用不同pid
                 if (usb_device->wDeviceClass & BIT(i)) {
@@ -224,7 +188,6 @@ static u32 setup_device(struct usb_device_t *usb_device, struct usb_ctrlrequest 
             tx_payload[0x6] = 0x1; //device protocol should be Multi-interface Function 1
             usb_set_data_payload(usb_device, req, tx_payload, tx_payload[0]);
             ret = 1;
-#endif
 #endif
             if (dev_desc_len[usb_id] == 0) {
                 dev_desc_len[usb_id] = req->wLength;

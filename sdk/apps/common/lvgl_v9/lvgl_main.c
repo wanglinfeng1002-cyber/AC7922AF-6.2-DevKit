@@ -223,12 +223,6 @@ static void lv_set_timer_read_touch_mode(u16 x, u16 y, u8 status)
     lv_indev_set_touch_timer_en(1);
 }
 
-/*
- * 强属性防 LTO：tp_driver.c 里有一个 weak 同名空实现作 fallback；
- * 用响应文件链接时 LTO 可能把弱版本内联进 tp_post_xy_to_ui，导致触摸事件不进 LVGL。
- * used + noinline 强制保留强符号优先级。
- */
-__attribute__((used, noinline))
 int lcd_touch_interrupt_event(const char *tp_task_name, u16 x, u16 y, u8 status)
 {
     int err;
@@ -493,22 +487,16 @@ void lvgl_main_task(void *priv)
             }
             lvgl_task_pend_timeout_refr_flag = 0;
         } else if (msg[1] == UI_MSG_TOUCH) {
-            lv_lock();
             lv_set_timer_read_touch_mode((u16)msg[2], (u16)msg[3], (u8)msg[4]);
-            lv_unlock();
         } else if (msg[1] == UI_MSG_KEY) {
             --lvgl_key_msg_remain_cnt;
             /*printf("lvgl_key_msg_remain_cnt = %d\r\n", lvgl_key_msg_remain_cnt);*/
             struct key_event *e = (struct key_event *)&msg[2];
-            lv_lock();
             lv_indev_timer_read_key(e);
-            lv_unlock();
         } else if (msg[1] == UI_MSG_ENCODER) {
             --lvgl_key_msg_remain_cnt;
             struct key_event *e = (struct key_event *)&msg[2];
-            lv_lock();
             lv_indev_timer_read_encoder(e);
-            lv_unlock();
         } else if (msg[1] == UI_MSG_TIMER_TIMEOUT) {
             lvgl_timerout_msg_remain_flag = 2; //标记LVGL定时器超时消息已经消耗掉
         } else if (msg[1] == UI_MSG_SUSPEND) {
@@ -529,10 +517,7 @@ void lvgl_main_task(void *priv)
                 os_sem_post((OS_SEM *)msg[4]);
             }
         } else if (msg[1] == UI_MSG_RPC_FUNC) {
-            /* 与收发任务的素材应用、事件合并共用 LVGL 总锁。 */
-            lv_lock();
             lvgl_rpc_post_func_deal(&msg[1]);
-            lv_unlock();
         }
 
 

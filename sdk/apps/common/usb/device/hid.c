@@ -65,13 +65,8 @@ static const u8 sHIDDescriptor[] = {
     0x00,                      // AlternateSetting
     0x02,                        // NumEndpoint
     USB_CLASS_HID,             // Class = Human Interface Device
-#if defined(CONFIG_CODEX_HID_KEYBOARD) && CONFIG_CODEX_HID_KEYBOARD
-    0x01,                      // Subclass: Boot Interface
-    0x01,                      // Protocol: Keyboard
-#else
     0x00,                      // Subclass, 0 No subclass, 1 Boot Interface subclass
     0x00,                      // Procotol, 0 None, 1 Keyboard, 2 Mouse
-#endif
     0x00,                      // Interface Name
 
     //HIDDescriptor:
@@ -101,45 +96,6 @@ static const u8 sHIDDescriptor[] = {
     HID_INTR_INTERVAL,          // bInterval, for high speed 2^(n-1) * 125us, for full/low speed n * 1ms */
 };
 
-#if defined(CONFIG_CODEX_HID_KEYBOARD) && CONFIG_CODEX_HID_KEYBOARD
-/* 标准 8 字节 USB HID Boot 键盘报告描述符（Modifier + Reserved + 6 Keycodes） */
-static const u8 sHIDReportDesc[] = {
-    0x05, 0x01,        // Usage Page (Generic Desktop)
-    0x09, 0x06,        // Usage (Keyboard)
-    0xA1, 0x01,        // Collection (Application)
-    0x05, 0x07,        //   Usage Page (Keyboard/Keypad)
-    0x19, 0xE0,        //   Usage Minimum (Left Control)
-    0x29, 0xE7,        //   Usage Maximum (Right GUI)
-    0x15, 0x00,        //   Logical Minimum (0)
-    0x25, 0x01,        //   Logical Maximum (1)
-    0x75, 0x01,        //   Report Size (1)
-    0x95, 0x08,        //   Report Count (8)
-    0x81, 0x02,        //   Input (Data,Var,Abs) - Modifier byte
-    0x95, 0x01,        //   Report Count (1)
-    0x75, 0x08,        //   Report Size (8)
-    0x81, 0x01,        //   Input (Const) - Reserved byte
-    0x95, 0x05,        //   Report Count (5)
-    0x75, 0x01,        //   Report Size (1)
-    0x05, 0x08,        //   Usage Page (LEDs)
-    0x19, 0x01,        //   Usage Minimum (Num Lock)
-    0x29, 0x05,        //   Usage Maximum (Kana)
-    0x91, 0x02,        //   Output (Data,Var,Abs) - LED report
-    0x95, 0x01,        //   Report Count (1)
-    0x75, 0x03,        //   Report Size (3)
-    0x91, 0x01,        //   Output (Const) - LED padding
-    0x95, 0x06,        //   Report Count (6)
-    0x75, 0x08,        //   Report Size (8)
-    0x15, 0x00,        //   Logical Minimum (0)
-    0x25, 0x65,        //   Logical Maximum (101)
-    0x05, 0x07,        //   Usage Page (Keyboard/Keypad)
-    0x19, 0x00,        //   Usage Minimum (0)
-    0x29, 0x65,        //   Usage Maximum (101)
-    0x81, 0x00,        //   Input (Data,Array) - 6 Keycodes
-    0xC0               // End Collection
-};
-
-#define sHIDReportDesc_IOS sHIDReportDesc
-#else
 static const u8 sHIDReportDesc[] = {
     USAGE_PAGE(1, CONSUMER_PAGE),
     USAGE(1, CONSUMER_CONTROL),
@@ -201,7 +157,6 @@ static const u8 sHIDReportDesc_IOS[] = {
     0xC0,              // End Collection
     // 51 bytes
 };
-#endif /* CONFIG_CODEX_HID_KEYBOARD */
 
 static u32 get_hid_report_desc_len(usb_dev usb_id, u32 index)
 {

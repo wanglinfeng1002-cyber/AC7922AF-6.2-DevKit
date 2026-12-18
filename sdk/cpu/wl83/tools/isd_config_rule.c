@@ -8,7 +8,7 @@
 //###flash空间配置====================================================================
 #if defined CONFIG_DOUBLE_BANK_ENABLE
 BR22_TWS_DB=YES;
-BR22_TWS_VERSION=20;
+BR22_TWS_VERSION=0;
 DB_UPDATE_DATA=YES;
 DB_UPDATE_APP_TYPE=0;                   [0-app_area+res, 1-app_area]
 #if defined (CONFIG_SUPPORT_DOUBLE_UBOOT)
@@ -162,6 +162,12 @@ UTBD=1000000;                           [配置UBOOT调试波特率]
 #endif
 DB_VERIFY=0;                            [双备份开启uboot校验app_core, 0-关,1-开]
 //PERI_IO=PE07_1_0;                     [UBOOT校验双备份运行区域代码时翻转IO口, PE07-翻转的IO口, 1-高电平脉冲(0-低电平脉冲), 0-翻转次数(0是翻转1次)]
+
+// CLKOUT0 = PB00_03;                      [时钟输出0:PORT_SRC, PORT需是普通IO, SRC参考CLK_OUT0_SOURCE]
+// CLKOUT1 = PB02_04;                      [时钟输出1:PORT_SRC, PORT需是普通IO, SRC参考CLK_OUT1_SOURCE]
+// CLKOUT2 = PB04_01;                      [时钟输出2:PORT_SRC, PORT需是普通IO, SRC参考CLK_OUT2_SOURCE, 固定24分频]
+// CLKOUT3 = PB06_14;                      [时钟输出3:PORT_SRC, PORT需是普通IO, SRC参考CLK_OUT3_SOURCE, 固定24分频]
+
 //#############################################################################################################################################
 
 //###SDRAM/DDR配置===================================================================
@@ -329,57 +335,17 @@ FILE_LIST=(file=ota.bin:type=100);
 */
 [RESERVED_CONFIG]
 //#升级之后需要保留VM数据，在生成升级文件时需要设置VM_OPT=1
-#if defined CONFIG_WIFI_SOUNDBOX_FIXED_VM_AT_0XD00000 && (__FLASH_SIZE__ >= (16 * 1024 * 1024))
-// 💾 wifi_soundbox 双备份固件区会超过 0x5C0000，VM 固定到 13M 避免挡住 OTA 打包。
-VM_ADR=0xD00000; [VM]
-#elif defined CONFIG_WIFI_SOUNDBOX_FIXED_VM_AT_0X5C0000 || defined CONFIG_SD_VIDEO_PLAYER_FIXED_VM_AT_0X5C0000
-VM_ADR=0x5C0000; [VM]
-#elif defined CONFIG_AC7923AF_FIXED_VM_AT_12M && (__FLASH_SIZE__ >= (16 * 1024 * 1024))
-// 💾 AC7923AF 固定 VM 地址，避免 app.bin 体积变化导致 WiFi 配网数据漂移。
-//    从 15M 下移到 12M: 打包器按固定顺序先处理 VM，其余预留区地址必须
-//    大于它，只有把 VM/BTIF 让到 12M，顶部才能留出连续 4M 给宠物素材双槽。
-VM_ADR=0xC00000; [设置VM]
-#else
 VM_ADR=0; [设置VM]
-#endif
-#if defined CONFIG_WIFI_SOUNDBOX_FIXED_VM_AT_0XD00000 || defined CONFIG_AC7923AF_FIXED_VM_AT_12M
-// 💾 量产保留 40K VM，满足 USB HID 升级最小 0xA000 空间，同时继续保留 Wi-Fi 配网数据。
-VM_LEN=40K;
-#else
 VM_LEN=32K;
-#endif
-#if defined CONFIG_WIFI_SOUNDBOX_FIXED_VM_AT_0XD00000
-// 💾 wifi_soundbox 的 Wi-Fi 配网信息保存在 VM，日常 USB 下载/OTA 保留；客户完整固件包另行覆盖热点分区。
-VM_OPT=1;
-#elif defined CONFIG_DOUBLE_BANK_ENABLE || TCFG_RF_FCC_TEST_ENABLE
+#if defined CONFIG_DOUBLE_BANK_ENABLE || TCFG_RF_FCC_TEST_ENABLE
 VM_OPT=0;
 #else
 VM_OPT=1;//单备份升级VM在升级时候默认VM不需要擦除,选择擦除会在ota_loader第二阶段擦除比较长，而且可能会造成VM丢失
 #endif
 
-#if defined CONFIG_WIFI_SOUNDBOX_FIXED_VM_AT_0XD00000 && (__FLASH_SIZE__ >= (16 * 1024 * 1024))
-// 📡 BTIF 区存蓝牙 MAC(CFG_BT_MAC_ADDR 注册在 btif_table)。AUTO 定址会随 app.bin
-//    体积变化漂移→每次烧录 MAC 丢失重新随机→手机必须忽略重新配对。固定到 VM(40K) 之后。
-BTIF_ADR=0xD0A000; [设置资源]
-#elif defined CONFIG_AC7923AF_FIXED_VM_AT_12M && (__FLASH_SIZE__ >= (16 * 1024 * 1024))
-// 📡 同理固定 BTIF，跟在 VM(0xC00000+40K) 之后，避免和 0xA000 VM 区重叠。
-BTIF_ADR=0xC0A000; [设置资源]
-#else
 BTIF_ADR=AUTO; [设置资源]
-#endif
 BTIF_LEN=0x1000;
 BTIF_OPT=1;
-
-// 🐾 Codex Pet 动态素材双槽 (codex_pet_storage.c)。紧跟 BTIF 之后, 到 0xFF0000 为止,
-//    顶部再留 64K 给 AUTO 定址的 USER/LOG 区。预留区不参与文件系统分配,
-//    OPT=1 表示升级时保留, 上位机推过的自定义宠物形象不会因为刷固件丢失。
-//    地址/大小必须与 components/codex_pet/src/codex_pet_storage.c 的
-//    PET_FLASH_BASE / PET_FLASH_TOTAL 一致。
-#if defined CONFIG_AC7923AF_FIXED_VM_AT_12M && (__FLASH_SIZE__ >= (16 * 1024 * 1024))
-PETA_ADR=0xC10000; [Codex Pet 素材双槽]
-PETA_LEN=0x3E0000;
-PETA_OPT=1;
-#endif
 
 PRCT_ADR=0;
 PRCT_LEN=CODE_LEN;
@@ -508,3 +474,4 @@ SIZE=32;
 AREA_SIZE=0;
 BLOCK_SIZE=65536;
 #endif
+

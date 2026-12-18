@@ -1,18 +1,22 @@
 import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import tempfile
+
+from tools.sdk_integrity import SDK_COMMIT, verify
 
 
 ROOT = Path(__file__).resolve().parent
 SDK = ROOT / "sdk"
-BUNDLED_TOOL_DIR = SDK / "tools" / "pi32" / "bin"
+BUNDLED_TOOL_DIR = ROOT / "tools" / "pi32" / "bin"
 FALLBACK_TOOL_DIR = Path("C:/JL/pi32/bin")
 APP_SECTIONS = (".text", ".data", ".dcache_ram_data", ".video_ram_data", ".ram0_data")
 
 # 最小点亮测试目标
-TEST_BUILD = ROOT / ".build" / "wl83"
 TEST_IMAGE_NAME = "AC7922AF_DevKit_AXS15260D_v0.2_full.bin"
 PACK_TOOLS = ("isd_download.exe", "uboot.boot", "wl83loader.bin",
               "cfg_tool.bin", "ota.bin", "script.ver", "version.ver")
@@ -23,9 +27,10 @@ TEST_DOWNLOAD_ARGS = (
 )
 
 # Codex 宠物目标
-CODEX_BOARD = SDK / "apps" / "AC7923AF_CodexPet" / "board" / "wl83"
-CODEX_ASSETS = SDK / "apps" / "AC7923AF_CodexPet" / "assets"
-CODEX_TOOLS = SDK / "cpu" / "wl83" / "tools"
+CODEX_APP = ROOT / "firmware" / "codex_pet"
+CODEX_BOARD = CODEX_APP / "board" / "wl83"
+CODEX_ASSETS = CODEX_APP / "assets"
+SDK_PACK_TOOLS = SDK / "cpu" / "wl83" / "tools"
 CODEX_IMAGE_NAME = "AC7922AF_DevKit_CodexPet_full.bin"
 CODEX_DOWNLOAD_ARGS = (
     "isd_config.ini", "-gen2", "-tonorflash", "-dev", "wl83",
@@ -36,137 +41,293 @@ CODEX_DOWNLOAD_ARGS = (
 )
 
 
+DEFAULT_TARGET = "workspace"
+TARGET_ALIASES = {}
+IMAGE_NAMES = {
+    "workspace": "AC7922AF_DevKit_CodexAssistant_full.bin",
+    "test": TEST_IMAGE_NAME,
+}
+BUILD_TARGETS = (*TARGET_ALIASES, *IMAGE_NAMES)
+
+
+def check_sdk():
+    return verify(ROOT / "sdk", ROOT / "firmware" / "sdk_v3.1.9.sha256")
+
+
+def pack_dir(target):
+    return ROOT / ".build" / target / "pack"
+
+
+def output_directory(path):
+    if path.resolve() != path:
+        raise RuntimeError(f"构建输出目录不能是链接: {path}")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def default_tool_dir():
     return BUNDLED_TOOL_DIR if BUNDLED_TOOL_DIR.is_dir() else FALLBACK_TOOL_DIR
 
 
-def extract_app_bin(tool_dir: Path, elf: Path, out_app: Path, scratch_dir: Path):
-    section_bin = scratch_dir / "devkit-section.bin"
-    with out_app.open("wb") as stream:
+@contextmanager
+def usable_tool_dir(directory):
+    """杰理 LTO wrapper 拼接插件路径时会截断空格。"""
+    if os.name != "nt" or " " not in str(directory):
+        yield directory
+        return
+
+    import ctypes
+    short = ctypes.create_unicode_buffer(32768)
+    length = ctypes.windll.kernel32.GetShortPathNameW(str(directory), short, len(short))
+    if 0 < length < len(short) and " " not in short.value:
+        yield Path(short.value)
+        return
+
+    # 关闭了 8.3 短文件名的卷使用临时盘符，同时保留 bin 旁边的 lib 和 include。
+    subst = Path(os.environ["SystemRoot"]) / "System32/subst.exe"
+    for letter in reversed("DEFGHIJKLMNOPQRSTUVWXYZ"):
+        drive = letter + ":"
+        if subprocess.run([str(subst), drive, str(directory.parent)],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            try:
+                yield Path(drive + "/") / directory.name
+            finally:
+                subprocess.run([str(subst), drive, "/D"], check=True)
+            return
+    raise RuntimeError("外部工具链路径包含空格，无法取得可供杰理链接器使用的临时盘符")
+
+
+def extract_app_bin(tool_dir: Path, elf: Path, out_app: Path, linker_script: Path):
+    modes = re.findall(rb'(?m)^\s*data_lma\s*=\s*([^;]+);', linker_script.read_bytes())
+    normal = b'text_begin+SIZEOF(.text)'
+    lz4 = normal + b'+SIZEOF(.dcache_ram_data)+SIZEOF(.video_ram_data)+SIZEOF(.ram0_data)'
+    if len(modes) != 1 or (mode := re.sub(rb'\s+', b'', modes[0])) not in (normal, lz4):
+        raise RuntimeError("SDK linker script has an unknown app section layout")
+    with tempfile.TemporaryDirectory(dir=out_app.parent) as work:
+        stage = Path(work)
+        sections = []
         for section in APP_SECTIONS:
-            subprocess.run(
-                [str(tool_dir / "llvm-objcopy.exe"), "-O", "binary", "-j", section,
-                 str(elf), str(section_bin)],
-                check=True,
-            )
-            stream.write(section_bin.read_bytes())
-    section_bin.unlink(missing_ok=True)
+            binary = stage / (section[1:] + ".bin")
+            subprocess.run([str(tool_dir / "llvm-objcopy.exe"), "-O", "binary", "-j", section,
+                            str(elf), str(binary)], cwd=stage, check=True)
+            sections.append(binary)
+        if mode == lz4:
+            subprocess.run([str(SDK_PACK_TOOLS / "lz4_packet.exe"), "-dict", "text.bin", "-input",
+                            "ram0_data.bin", "0", "data.bin", "0", "-o", "compress.bin"],
+                           cwd=stage, check=True)
+            sections = [sections[0], *sections[2:4], stage / "compress.bin"]
+        with out_app.open("wb") as output:
+            for binary in sections:
+                with binary.open("rb") as source:
+                    shutil.copyfileobj(source, output)
 
 
-def build_codex_pet(tool_dir: Path, jobs: int):
+def check_product_partitions(ini: Path, target: str):
+    # These offsets apply to the three full DevKit products, not the minimal LCD image.
+    if target == "test":
+        return
+    expected = {
+        b"FLASH_SIZE": b"16M",
+        b"PID": b"FRENIX_CHIP62" if target == "workspace" else b"AC792N_STORY",
+        b"VM_ADR": b"0xC00000", b"VM_LEN": b"40K", b"VM_OPT": b"1",
+        b"BTIF_ADR": b"0xC0A000", b"BTIF_LEN": b"0x1000", b"BTIF_OPT": b"1",
+        b"PETA_ADR": b"0xC10000", b"PETA_LEN": b"0x3E0000", b"PETA_OPT": b"1",
+    }
+    content = ini.read_bytes()
+    for name, value in expected.items():
+        values = re.findall(rb"(?m)^[ \t]*" + name + rb"\s*=\s*([^;]*);", content)
+        if [v.strip().upper() for v in values] != [value.upper()]:
+            raise RuntimeError(f"目标 {target} 的分区配置不匹配: {name.decode('ascii')}")
+
+
+def verify_web_header(image: Path):
+    # Standalone bracket comments can change the INI section and hide VID.
+    with image.open("rb") as f:
+        header = f.read(32)
+    if header[4:8] != b"0.01" or header[16:32] != b"FRENIX_CHIP62" + b"\xff" * 3:
+        raise RuntimeError("镜像 VID 或 PID 无效，请检查打包配置")
+
+
+def build_target(tool_dir: Path, jobs: int, target: str, *, compact=False):
+    pack = pack_dir(target)
+    output_directory(pack.parent)
+    # Never consume an old INI, application or product image as this build's output.
+    if pack.is_symlink() or pack.resolve() != pack:
+        raise RuntimeError(f"打包目录不能是链接: {pack}")
+    if pack.exists():
+        shutil.rmtree(pack)
+    pack.mkdir()
+    objects = output_directory(pack.parent / "obj")
+    elf = pack.parent / f"{target}.elf"
     utils = SDK / "tools" / "utils"
     env = dict(os.environ, PATH=os.pathsep.join((str(tool_dir), str(utils), os.environ["PATH"])))
-    subprocess.run(
-        [str(utils / "make.exe"), "-C", str(CODEX_BOARD), "build", "LINK_AT=1", f"-j{jobs}"],
-        cwd=ROOT, env=env, check=True,
-    )
+    cwd, args = (ROOT, ["-f", "firmware/Makefile"]) if target == "test" else (CODEX_BOARD, [])
+    subprocess.run([str(utils / "make.exe"), *args, "build", "LINK_AT=1", f"-j{jobs}",
+                    f"TOOL_DIR={tool_dir.as_posix()}", f"BUILD_DIR={objects.as_posix()}",
+                    f"OUT_ELF={elf.as_posix()}", f"PACK_DIR={pack.as_posix()}",
+                    f"DEVKIT_WORKSPACE={int(target == 'workspace')}"],
+                   cwd=cwd, env=env, check=True)
 
-    elf = CODEX_TOOLS / "sdk.elf"
-    app = CODEX_TOOLS / "app.bin"
-    extract_app_bin(tool_dir, elf, app, CODEX_TOOLS)
+    check_product_partitions(pack / "isd_config.ini", target)
+    pack_tools = (*PACK_TOOLS, "fw_add.exe", "ufw_maker.exe")
+    for name in pack_tools:
+        shutil.copyfile(SDK_PACK_TOOLS / name, pack / name)
+    app = pack / "app.bin"
+    extract_app_bin(tool_dir, elf, app, objects / "sdk.ld")
+    if target != "test":
+        for name in ("cfg_tool.bin", "stream.bin", "tone_zh.cfg"):
+            shutil.copyfile(CODEX_ASSETS / "pack" / name, pack / name)
+        cfg = pack / "cfg"
+        shutil.copytree(SDK_PACK_TOOLS / "cfg", cfg)
+        sounds = CODEX_ASSETS / "sounds"
+        for mp3 in sounds.glob("*.mp3"):
+            shutil.copyfile(mp3, cfg / mp3.name)
+        shutil.copyfile(CODEX_ASSETS / "udisk" / "udisk.img", cfg / "udisk.img")
+        if target == "workspace":
+            from web_package import stamp_application
+            names = (*pack_tools, "isd_config.ini", "isd_config_loader.ini", "stream.bin", "tone_zh.cfg")
+            inputs = [(name, pack / name) for name in names]
+            inputs.extend((p.relative_to(pack).as_posix(), p) for p in cfg.rglob("*") if p.is_file())
+            stamp_application(pack, inputs)
 
-    cfg_dir = CODEX_TOOLS / "cfg"
-    cfg_dir.mkdir(exist_ok=True)
-    for mp3 in (CODEX_ASSETS / "sounds").glob("*.mp3"):
-        shutil.copyfile(mp3, cfg_dir / mp3.name)
-    udisk = CODEX_ASSETS / "udisk" / "udisk.img"
-    if not udisk.is_file():
-        raise RuntimeError(f"缺少驱动 U 盘镜像: {udisk}")
-    shutil.copyfile(udisk, cfg_dir / "udisk.img")
+    name = IMAGE_NAMES[target]
+    image = pack / name
+    download_args = TEST_DOWNLOAD_ARGS if target == "test" else CODEX_DOWNLOAD_ARGS
+    subprocess.run([str(pack / "isd_download.exe"), *download_args, "-package-only", "-output-bin", name],
+                   cwd=pack, check=True)
+    if not image.is_file() or not app.stat().st_size < image.stat().st_size <= 16 * 1024 * 1024:
+        raise RuntimeError(f"杰理工具未生成完整 Flash 镜像：{target}")
 
-    image = CODEX_TOOLS / CODEX_IMAGE_NAME
-    image.unlink(missing_ok=True)
-    subprocess.run(
-        [str(CODEX_TOOLS / "isd_download.exe"), *CODEX_DOWNLOAD_ARGS, "-package-only",
-         "-output-bin", CODEX_IMAGE_NAME],
-        cwd=CODEX_TOOLS, check=True,
-    )
-    if not image.is_file() or image.stat().st_size <= app.stat().st_size:
-        raise RuntimeError("杰理工具未生成完整 CodexPet Flash 镜像")
-
-    output = ROOT / "output"
-    output.mkdir(exist_ok=True)
-    dest = output / CODEX_IMAGE_NAME
-    shutil.copyfile(image, dest)
+    if target == "workspace":
+        verify_web_header(image)
+    output = output_directory(ROOT / "output")
+    dest = output / name
+    with tempfile.TemporaryDirectory(dir=output) as work:
+        staged = Path(work) / name
+        shutil.copyfile(image, staged)
+        staged.replace(dest)
     return dest
+
+
+def build_codex_pet(tool_dir: Path, jobs: int, target: str):
+    return build_target(tool_dir, jobs, target)
 
 
 def build_screen_test(tool_dir: Path, jobs: int):
-    TEST_BUILD.mkdir(parents=True, exist_ok=True)
-    utils = SDK / "tools" / "utils"
-    env = dict(os.environ, PATH=os.pathsep.join((str(tool_dir), str(utils), os.environ["PATH"])))
-    subprocess.run(
-        [str(utils / "make.exe"), "-f", "../firmware/Makefile", f"-j{jobs}",
-         f"TOOL_DIR={tool_dir.as_posix()}"],
-        cwd=SDK, env=env, check=True,
-    )
-    for name in PACK_TOOLS:
-        shutil.copyfile(CODEX_TOOLS / name, TEST_BUILD / name)
-    app = TEST_BUILD / "app.bin"
-    extract_app_bin(tool_dir, TEST_BUILD / "devkit.elf", app, TEST_BUILD)
-
-    image = TEST_BUILD / TEST_IMAGE_NAME
-    image.unlink(missing_ok=True)
-    subprocess.run(
-        [str(TEST_BUILD / "isd_download.exe"), *TEST_DOWNLOAD_ARGS, "-package-only",
-         "-output-bin", TEST_IMAGE_NAME],
-        cwd=TEST_BUILD, check=True,
-    )
-    if not image.is_file() or image.stat().st_size <= app.stat().st_size:
-        raise RuntimeError("杰理工具未生成完整测试 Flash 镜像")
-    output = ROOT / "output"
-    output.mkdir(exist_ok=True)
-    dest = output / TEST_IMAGE_NAME
-    shutil.copyfile(image, dest)
-    return dest
+    return build_target(tool_dir, jobs, "test")
 
 
-def flash_device(target: str):
-    """通过 isd_download.exe 烧录到已进入 WL83 UBOOT 模式的设备，若安装了 CH32 工具则自动触发进 Boot。"""
-    ch32_tools = Path(r"D:\Embedded\AC792\CH32X035-AutoFlash\tools")
-    ch32_py = Path(r"D:\Embedded\AC792\CH32X035-AutoFlash\.venv\Scripts\python.exe")
-    if ch32_tools.is_dir() and ch32_py.is_file():
-        subprocess.run(
-            [str(ch32_py), "-c",
-             "import sys; sys.path.insert(0, r'" + str(ch32_tools) + "'); "
-             "from jl_session import DebugSession; s = DebugSession(); st = s.connect(); "
-             "st.get('boot_confirmed') or s.control(True, 14); s.disconnect()"],
-            check=True,
-        )
-    if target == "codex_pet":
-        work_dir = CODEX_TOOLS
-        args = (*CODEX_DOWNLOAD_ARGS, "-wait", "3000", "-reboot", "50")
-    else:
-        work_dir = TEST_BUILD
-        args = (*TEST_DOWNLOAD_ARGS, "-wait", "300", "-reboot", "50")
-    subprocess.run([str(work_dir / "isd_download.exe"), *args], cwd=work_dir, check=True)
-    # 烧录完成后通过 CH32 硬断电重启，确保 USB CDC (COM 口) 重新枚举
-    autoflash = ch32_tools / "autoflash.py"
-    if autoflash.is_file() and ch32_py.is_file():
-        subprocess.run([str(ch32_py), str(autoflash), "reset"], check=False)
+def check_flash_host(target=None):
+    """为仍启用 Windows 驱动预检的构建目标检查主机状态。"""
+    if os.name != "nt":
+        return
+    import ctypes
+    import time
+
+    # 仅查询服务和文件。使用固定格式，避免依赖本地化的 sc.exe 文本。
+    probe = r"""
+$ErrorActionPreference = 'Stop'
+try { $driver = Get-Service -Name PECKbdProtector -ErrorAction Stop }
+catch {
+    if ($_.FullyQualifiedErrorId -like 'NoServiceFoundForGivenName,*') { 'inactive'; exit 0 }
+    throw
+}
+if ($driver.Status -eq 'Stopped') { 'inactive'; exit 0 }
+if ($driver.Status -ne 'Running') { throw 'Driver state is changing' }
+$key = 'HKLM:\SYSTEM\CurrentControlSet\Services\PECKbdProtector'
+$path = [Environment]::ExpandEnvironmentVariables((Get-ItemProperty -LiteralPath $key).ImagePath)
+$path = $path.Trim('"') -replace '^\\\?\?\\','' -replace '^\\SystemRoot\\',"$env:SystemRoot\" -replace '^System32\\',"$env:SystemRoot\System32\"
+$file = Get-Item -LiteralPath $path
+$v = $file.VersionInfo
+'{0}.{1}.{2}.{3}' -f $v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart
+([DateTimeOffset]([DateTime]::FromFileTimeUtc([Math]::Max($file.CreationTimeUtc.ToFileTimeUtc(), $file.LastWriteTimeUtc.ToFileTimeUtc())))).ToUnixTimeSeconds()
+"""
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    try:
+        result = subprocess.check_output([str(powershell), "-NoProfile", "-NonInteractive",
+                                          "-Command", probe], timeout=12)
+        lines = result.decode("ascii").strip().splitlines()
+        if lines == ["inactive"]:
+            return
+        version, modified = lines
+        parts = tuple(int(part) for part in version.split("."))
+        if len(parts) != 4 or not any(parts):
+            raise ValueError("invalid driver version")
+        file_time = int(modified)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("无法确认网银键盘驱动状态，烧录已暂停。") from exc
+    if parts == (1, 5, 19, 0):
+        raise RuntimeError("烧录已暂停：PECKP_x64.SYS 1.5.19.0 正在运行，曾在 USB 切换时导致蓝屏。"
+                           "请在另一台电脑烧录，或先安装银行确认兼容的驱动并重启。")
+    # 若本次开机后替换过驱动，磁盘文件可能与当前加载的版本不同。
+    tick_count = ctypes.windll.kernel32.GetTickCount64
+    tick_count.restype = ctypes.c_ulonglong
+    if file_time >= int(time.time() - tick_count() / 1000):
+        raise RuntimeError("网银键盘驱动文件在本次开机后发生变化，请重启后再烧录。")
+
+
+def flash_device(target, assistant_serial=None, device_serial=None, verify_wifi=False):
+    helper = Path(os.environ.get("CH32_AUTOFLASH_HOME", ROOT.parent / "CH32X035-AutoFlash"))
+    interpreter = helper / ".venv/Scripts/python.exe"
+    if not interpreter.is_file() or not (helper / "tools/jl_session.py").is_file():
+        raise RuntimeError("未找到 CH32 助手。请通过 CH32_AUTOFLASH_HOME 指定其安装目录")
+    args = [str(interpreter), str(ROOT / "firmware/flash_devkit.py"), target, str(helper / "tools")]
+    if assistant_serial:
+        args.extend(["--assistant-serial", assistant_serial])
+    if device_serial:
+        args.extend(["--device-serial", device_serial])
+    if verify_wifi:
+        args.append("--verify-wifi")
+    subprocess.run(args, check=True)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="编译/烧录 AC7922AF DevKit 固件（默认 Codex 宠物）")
-    parser.add_argument("--target", choices=("codex_pet", "test"), default="codex_pet",
-                        help="构建目标：codex_pet（默认，Codex 宠物）或 test（彩条/触摸最小测试）")
+    parser = argparse.ArgumentParser(description="AC7922AF 6.2 英寸 · Codex 助手")
+    parser.add_argument("--target", choices=BUILD_TARGETS, default=DEFAULT_TARGET,
+                        help="默认 workspace（Codex 助手），test 为彩条触摸测试")
     parser.add_argument("--tool-dir", type=Path, default=default_tool_dir(),
                         help="PI32 编译工具链 bin 目录")
     parser.add_argument("-j", "--jobs", type=int, default=8, help="并行编译线程数")
     parser.add_argument("--flash", action="store_true", help="编译完成后自动烧录并重启设备")
+    parser.add_argument("--check-sdk", action="store_true", help="仅校验官方 V3.1.9 SDK，不编译")
+    parser.add_argument("--web-package", action="store_true", help="生成芯萌网页升级包")
+    parser.set_defaults(verify_wifi=False)
+    parser.add_argument("--assistant-serial", help="已配对的 CH32 助手序列号")
+    parser.add_argument("--device-serial", help="对应 DevKit 的 USB 运行态序列号")
     args = parser.parse_args()
+    args.target = TARGET_ALIASES.get(args.target, args.target)
+    if args.check_sdk:
+        if args.flash or args.web_package:
+            parser.error("--check-sdk cannot be combined with --flash or --web-package")
+        print(f"SDK {SDK_COMMIT[:9]}: {check_sdk()} files verified")
+        return
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    if args.web_package and args.target != "workspace":
+        parser.error("--web-package 仅支持 Codex 助手")
+
+    if args.flash:
+        check_flash_host(args.target)
 
     tool_dir = args.tool_dir.resolve()
     if not (tool_dir / "clang.exe").is_file():
         raise SystemExit(f"未找到编译工具链: {tool_dir / 'clang.exe'}")
 
-    if args.target == "codex_pet":
-        result = build_codex_pet(tool_dir, args.jobs)
-    else:
-        result = build_screen_test(tool_dir, args.jobs)
-    print(f"已生成 {result}")
+    check_sdk()
+    try:
+        with usable_tool_dir(tool_dir) as compiler:
+            if args.target == "test":
+                result = build_screen_test(compiler, args.jobs)
+            else:
+                result = build_codex_pet(compiler, args.jobs, args.target)
+        print(f"已生成 {result}")
+        if args.web_package:
+            from web_package import make_package
+            print(make_package(pack_dir(args.target), result.with_suffix(".fxu"), SDK_PACK_TOOLS))
+    finally:
+        check_sdk()
     if args.flash:
-        flash_device(args.target)
+        flash_device(args.target, args.assistant_serial, args.device_serial, args.verify_wifi)
 
 
 if __name__ == "__main__":
