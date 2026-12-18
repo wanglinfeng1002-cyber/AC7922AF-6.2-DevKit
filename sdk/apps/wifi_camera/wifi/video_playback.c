@@ -1,6 +1,4 @@
 #include "sock_api/sock_api.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "os/os_api.h"
 #include "server/net_server.h"
 #include "server/server_core.h"
@@ -197,10 +195,10 @@ static void video_playback_cli_thread(void *arg)
     struct __playback_cli_info *cli = (struct __playback_cli_info *)arg;
 
     puts("start  video_playback_cli_thread\n");
-    cli->pinfo.data = (u8 *)net_zalloc(IMAGE_SIZE);
+    cli->pinfo.data = (u8 *)zalloc(IMAGE_SIZE);
     cli->pinfo.len = IMAGE_SIZE;
     if (!cli->pinfo.data) {
-        cli->pinfo.data = (u8 *)net_zalloc(IMAGE_SIZE / 2);
+        cli->pinfo.data = (u8 *)zalloc(IMAGE_SIZE / 2);
         cli->pinfo.len = IMAGE_SIZE / 2;
     }
     if (cli->pinfo.data == NULL) {
@@ -395,17 +393,17 @@ err1:
     avi_net_unpkg_exit(cli->pinfo.fd, cli->pinfo.state);
 #endif
     if (cli->pinfo.info.stco_tab != NULL) {
-        net_free(cli->pinfo.info.stco_tab);
+        free(cli->pinfo.info.stco_tab);
         cli->pinfo.info.stco_tab = NULL;
     }
 
     if (cli->pinfo.info.stsz_tab != NULL) {
-        net_free(cli->pinfo.info.stsz_tab);
+        free(cli->pinfo.info.stsz_tab);
         cli->pinfo.info.stsz_tab = NULL;
     }
 
     if (cli->pinfo.info.audio_stco_tab != NULL) {
-        net_free(cli->pinfo.info.audio_stco_tab);
+        free(cli->pinfo.info.audio_stco_tab);
         cli->pinfo.info.audio_stco_tab = NULL;
     }
 
@@ -414,7 +412,7 @@ err1:
         cli->pinfo.fd = NULL;
     }
     if (cli->pinfo.data) {
-        net_free(cli->pinfo.data);
+        free(cli->pinfo.data);
     }
     os_mutex_pend(&playback_info_hander->mutex, 0);
     list_del(&cli->entry);
@@ -424,7 +422,7 @@ err1:
     cli->pinfo.data = NULL;
     cli->kill_flag = 0;
 
-    net_free(cli);
+    free(cli);
     os_mutex_post(&playback_info_hander->mutex);
 
     /* puts("end  video_playback_cli_thread\n"); */
@@ -462,7 +460,7 @@ int video_playback_req_handler2(void *msg)
         } else if (ret1 == 0) {
             puts("accept time out\n");
             CTP_CMD_COMBINED(NULL, CTP_REQUEST, "TIME_AXIS_PLAY", "NOTIFY", CTP_REQUEST_MSG);
-            net_free(req);
+            free(req);
             return -1;
         } else {
             ret = sock_accept(playback_info_hander->video_playback_sock_hdl, (struct sockaddr *)&remote_addr, &addrlen, NULL, NULL);
@@ -474,7 +472,7 @@ int video_playback_req_handler2(void *msg)
 
 
             //malloc cli info res
-            struct __playback_cli_info *cli = net_zalloc(sizeof(struct __playback_cli_info));//&cli_playback_info;
+            struct __playback_cli_info *cli = zalloc(sizeof(struct __playback_cli_info));//&cli_playback_info;
 
             if (cli == NULL) {
                 printf("%s ::%d calloc \n", __func__, __LINE__);
@@ -490,7 +488,7 @@ int video_playback_req_handler2(void *msg)
             printf("new req->playback.filename : %s sec:%d\n", cli->pinfo.file_name, cli->msec);
 
             //malloc data's bufffer
-            cli->pinfo.data = NULL;//(u8 *)net_calloc(IMAGE_SIZE, 1);
+            cli->pinfo.data = NULL;//(u8 *)calloc(IMAGE_SIZE, 1);
             cli->pinfo.len = 0;//IMAGE_SIZE;
 
 
@@ -505,17 +503,17 @@ int video_playback_req_handler2(void *msg)
             sprintf(name, "playback_cli_%d", cout++);
             ret1 = thread_fork(name, 19, 1024, 0, &cli->pid, video_playback_cli_thread, (void *)cli);
             if (ret1 != OS_NO_ERR) {
-                net_free(cli);
+                free(cli);
                 printf("thread fork err =%d\n", ret1);
                 goto err1;
             }
-            net_free(req);
+            free(req);
             return 0;
 
         }
     }
 err1:
-    net_free(req);
+    free(req);
     sock_unreg(playback_info_hander->video_playback_sock_hdl);
     return -1;
 }
@@ -529,7 +527,7 @@ int video_playback_post_msg(struct net_req *_req)
     int ret = 0;
     static u32 count = 0;
     char buf[64];
-    struct net_req *req = (struct net_req *)net_calloc(1, sizeof(struct net_req));
+    struct net_req *req = (struct net_req *)calloc(1, sizeof(struct net_req));
 
     if (req == NULL) {
         return -1;
@@ -540,7 +538,7 @@ int video_playback_post_msg(struct net_req *_req)
     sprintf(buf, "time_axis_play_thread%d", count++);
     ret = thread_fork(buf, 18, 0x1000, 0, 0, time_axis_play_thread, (void *)req);
     if (ret != OS_NO_ERR) {
-        net_free(req);
+        free(req);
         return -1;
     }
     return 0;

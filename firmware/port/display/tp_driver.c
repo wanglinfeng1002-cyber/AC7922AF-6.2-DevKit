@@ -1,6 +1,8 @@
 #include "app_config.h"
 #include "lcd_config.h"
 #include "tp_driver.h"
+#include "system/sys_time.h"
+#include "perf_counter/perf_counter.h"
 #include "stdlib.h"
 
 #define LOG_TAG_CONST       TP
@@ -13,6 +15,9 @@
 #include "debug.h"
 
 #if TCFG_TP_DRIVER_ENABLE
+
+/* Exported by the SDK event library, but omitted from touch_event.h. */
+extern int touch_event_is_disable(void);
 
 #define TP_USE_TASK     1                      ///< TP是否使用任务
 
@@ -35,6 +40,7 @@ static OS_SEM tp_drdy_sem;                     ///< 表示TP芯片数据ready的
 static const tp_platform_data_t *tp_pd_data;   ///< 指向板级里注册的驱动配置
 static const tp_driver_t *tp_driver;           ///< 指向注册的TP芯片驱动接口
 #define __this tp_driver
+
 
 static tp_info_t tp_latest_info;               ///< 最新的提供给ui的坐标&状态数据
 #if TP_FILTER_SAME_COORDINATE
@@ -193,9 +199,6 @@ static void tp_xy_calc(tp_info_t *data_in, tp_info_t *data_out)
 
 void get_touch_x_y_status(uint16_t *x, uint16_t *y, uint8_t *status)
 {
-#if WORKSPACE_DISPLAY_BENCH
-    if (workspace_bench_pointer(x, y, status)) return;
-#endif
     if (touch_event_is_disable()) {
         *x = 0;
         *y = 0;

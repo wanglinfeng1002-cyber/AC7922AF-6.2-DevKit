@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_cvp_online.data.bss")
+#pragma data_seg(".audio_cvp_online.data")
+#pragma const_seg(".audio_cvp_online.text.const")
+#pragma code_seg(".audio_cvp_online.text")
 #endif
 #include "audio_cvp_online.h"
 #include "audio_cvp_def.h"
@@ -55,7 +55,7 @@ struct dns_coeff_data_handle {
 int dns_coeff_param_updata(const char *coeff_file, void *data, int len)
 {
     int coeff_len;
-    struct dns_coeff_data_handle *data_hdl = (struct dns_coeff_data_handle *)data;//media_zalloc(AUD_MODULE_CVP_1MIC_RUN, param_len);
+    struct dns_coeff_data_handle *data_hdl = (struct dns_coeff_data_handle *)data;//zalloc(param_len);
     printf("dns_coeff_param_updata");
     /*在线调试的时候直接更新eq参数*/
     if (!audio_aec_status()) {
@@ -115,7 +115,7 @@ void *read_dns_coeff_param(const char *coeff_file)
     len = resfile_get_len(fp);
     if (len) {
         data_hdl = NULL;
-        data_hdl = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, len);
+        data_hdl = zalloc(len);
     }
     if (data_hdl == NULL) {
         printf("[error] zalloc err !!!");
@@ -135,7 +135,7 @@ void *read_dns_coeff_param(const char *coeff_file)
 
     coeff_len = ((data_hdl->fft_points >> 1) + 1) * sizeof(float);
     printf("coeff_len %d", coeff_len);
-    void *TransferFunc = media_malloc(AUD_MODULE_CVP_1MIC_RUN, coeff_len);
+    void *TransferFunc = zalloc(coeff_len);
 
     if (data_hdl->eq_sel) {
         /*参考线数据*/
@@ -148,7 +148,7 @@ void *read_dns_coeff_param(const char *coeff_file)
     /* put_buf(data_hdl->data, coeff_len); */
     /* printf("\n\n\n eq data ==============================="); */
     /* put_buf(data_hdl->data + coeff_len, coeff_len); */
-    media_free(data_hdl);
+    free(data_hdl);
     return TransferFunc;
 }
 
@@ -682,7 +682,7 @@ int aec_cfg_online_init()
 {
     int ret = 0;
     u8 mic_index = 0;
-    aec_update = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(aec_update_t));
+    aec_update = zalloc(sizeof(aec_update_t));
     //读工具中的配置
     ret = cvp_node_param_cfg_read(&aec_update->cfg, 1);
     cvp_param_cfg_read();
@@ -733,7 +733,7 @@ int aec_cfg_online_update_fill(void *cfg, u16 len)
 int aec_cfg_online_exit()
 {
     if (aec_update) {
-        media_free(aec_update);
+        free(aec_update);
         aec_update = NULL;
     }
     return 0;
@@ -909,7 +909,7 @@ int spp_data_export(u8 ch, u8 *buf, u16 len)
 
 int aec_data_export_init(u8 ch)
 {
-    aec_rec = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(aec_record_t));
+    aec_rec = zalloc(sizeof(aec_record_t));
     //aec_rec->send_timer = sys_timer_add(NULL, aec_export_timer, 16);
     aec_rec->ch = ch;
     app_online_db_register_handle(DB_PKT_TYPE_EXPORT, aec_online_parse);
@@ -923,7 +923,7 @@ int aec_data_export_exit()
             sys_timer_del(aec_rec->send_timer);
             aec_rec->send_timer = 0;
         }
-        media_free(aec_rec);
+        free(aec_rec);
         aec_rec = NULL;
     }
     return 0;

@@ -5,22 +5,16 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 #include <errno.h>
 #include "utils/crypto_toolbox/endian.h"
 #include "sys/time.h"
 
 #define LWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS
 #define LWIP_NO_CTYPE_H 1
-//#define CONFIG_LWIP_IPV6_ENABLE
-
 
 #define LWIP_TIMEVAL_PRIVATE 0
 
 #define JL_LWIP                         1
-
-#define LWIP_HAVE_LOOPIF                1
-
 /**
  * LWIP_SOCKET==1: Enable Socket API (require to use sockets.c)
  */
@@ -70,10 +64,11 @@ extern "C" {
 
 #define DHCPS_UNICAST_ENABLE            0
 #if DHCPS_UNICAST_ENABLE
-// #define ETHARP_SUPPORT_STATIC_ENTRIES   1
-#endif
 #define ETHARP_SUPPORT_STATIC_ENTRIES   1
+#endif
 
+
+//注意:在windows下codeblock的sfc版本必须定义LIWP_USE_SMALL_MEMORY
 /*
    -----------------------------------------------
    ---------- Platform specific locking ----------
@@ -156,7 +151,7 @@ extern "C" {
  * available (and you have to watch out for yourself that you don't access
  * lwIP functions/structures from more than one context at a time!)
  */
-#define NO_SYS                          0
+#define NO_SYS                          0	 //0:Ê¹ÓÃ²Ù×÷ÏµÍ³,1:²»Ê¹ÓÃ²Ù×÷ÏµÍ³
 
 /**
  * LWIP_TIMERS==0: Drop support for sys_timeout and lwip-internal cyclic timers.
@@ -170,14 +165,12 @@ extern "C" {
  */
 #define LWIP_TCPIP_TIMEOUT              1
 
-
 /*---------- netif options ----------*/
 /**
  * LWIP_NETIF_REMOVE_CALLBACK==1: Support a callback function that is called
  * when a netif has been removed
  */
 #define LWIP_NETIF_REMOVE_CALLBACK      1
-
 
 /*---------- ARP options ----------*/
 /**
@@ -219,14 +212,7 @@ extern "C" {
  * interface, define this to 0.
  */
 #define IP_FORWARD                      IP_NAPT
-
 #define IP_NAPT_EXT                     IP_NAPT
-
-#define IP_BRIDGE                       IP_NAPT
-
-#if IP_BRIDGE
-#define LWIP_NUM_NETIF_CLIENT_DATA      4
-#endif
 
 /**
  * IP_REASSEMBLY==1: Reassemble incoming fragmented IP packets. Note that
@@ -272,7 +258,6 @@ ip4_route2(src, dest)
 
 #define LWIP_RANDOMIZE_INITIAL_LOCAL_PORTS 1
 #define LWIP_RAND()             (random32(0)+0xc000)
-extern unsigned int random32(int type);
 
 //#define LWIP_DHCP_MAX_NTP_SERVERS       8
 //#define LWIP_DHCP_GET_NTP_SRV           1
@@ -280,7 +265,7 @@ extern unsigned int random32(int type);
 #if IP_NAPT
 #define NETIF_MTU 1500
 #else
-#define NETIF_MTU 1500 //1240 虽然以太网标准是1500 ,但是会导致某些网关丢弃数据包,当发现数据包发不出去网关就降低该值测试
+#define NETIF_MTU 1240 // 虽然以太网标准是1500 ,但是会导致某些网关丢弃数据包,当发现数据包发不出去网关就降低该值测试
 #endif
 
 /*---------- TCP options ----------*/
@@ -329,8 +314,7 @@ extern unsigned int random32(int type);
 /**
  * TCP_LISTEN_BACKLOG: Enable the backlog option for tcp listen pcb.
  */
-#define TCP_LISTEN_BACKLOG      0
-
+#define TCP_LISTEN_BACKLOG       0
 #define TCP_QUICKACK_ENABLE     1
 
 /**
@@ -339,6 +323,7 @@ extern unsigned int random32(int type);
  * 0xff is the maximum (u8_t).
  */
 #define TCP_DEFAULT_LISTEN_BACKLOG      0xff
+
 
 /**
  * TCP_MAXRTX: Maximum number of retransmissions of data segments.
@@ -361,9 +346,7 @@ extern unsigned int random32(int type);
  */
 #ifdef CONFIG_LWIP_IPV6_ENABLE
 #define LWIP_IPV6               1
-#define LWIP_IPV6_DHCP6         0
-#define LWIP_IPV6_DUP_DETECT_ATTEMPTS   0
-#define LWIP_NETIF_EXT_STATUS_CALLBACK  1
+#define LWIP_IPV6_DHCP6         1
 #else
 #define LWIP_IPV6               0
 #define LWIP_IPV6_DHCP6         0
@@ -426,7 +409,7 @@ extern unsigned int random32(int type);
  * MEMP_NUM_TCP_SEG: the number of simultaneously queued TCP segments.
  * (requires the LWIP_TCP option)
  */
-#define MEMP_NUM_TCP_SEG       TCP_SND_QUEUELEN //((4 * (TCP_SND_BUF) + (TCP_MSS - 1))/(TCP_MSS))
+#define MEMP_NUM_TCP_SEG       TCP_SND_QUEUELEN//((4 * (TCP_SND_BUF) + (TCP_MSS - 1))/(TCP_MSS))
 
 /**
  * MEMP_NUM_SYS_TIMEOUT: the number of simultaneously active timeouts.
@@ -434,6 +417,7 @@ extern unsigned int random32(int type);
  * The formula expects settings to be either '0' or '1'.
  */
 #define MEMP_NUM_SYS_TIMEOUT    10
+
 
 /*---------- Internal Memory Pool Sizes ----------*/
 /**
@@ -461,6 +445,7 @@ extern unsigned int random32(int type);
  */
 #define MEMP_NUM_FRAG_PBUF              16
 
+
 /* ---------- Pbuf options ---------- */
 /**
  * PBUF_POOL_SIZE: the number of buffers in the pbuf pool.
@@ -474,32 +459,8 @@ extern unsigned int random32(int type);
  */
 #define PBUF_POOL_BUFSIZE       LWIP_MEM_ALIGN_SIZE(TCP_MSS+40+PBUF_LINK_ENCAPSULATION_HLEN+PBUF_LINK_HLEN)
 
-/**
- * MEMP_OVERFLOW_CHECK: memp overflow protection reserves a configurable
- * amount of bytes before and after each memp element in every pool and fills
- * it with a prominent default value.
- *    MEMP_OVERFLOW_CHECK == 0 no checking
- *    MEMP_OVERFLOW_CHECK == 1 checks each element when it is freed
- *    MEMP_OVERFLOW_CHECK >= 2 checks each element in every pool every time
- *      memp_malloc() or memp_free() is called (useful but slow!)
- */
-#define MEMP_OVERFLOW_CHECK             0//2
 
-/**
- * MEMP_SANITY_CHECK==1: run a sanity check after each memp_free() to make
- * sure that there are no cycles in the linked lists.
- */
-#define MEMP_SANITY_CHECK               0//1
 
-/**
- * LWIP_SO_RCVBUF==1: Enable SO_RCVBUF processing.
- */
-#define LWIP_SO_RCVBUF                  1
-
-/**
- * If LWIP_SO_RCVBUF is used, this is the default value for recv_bufsize.
- */
-#define RECV_BUFSIZE_DEFAULT            65535
 
 extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_memory_x")))  memp_memory_NETBUF_base[]  ;
 extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_memory_x"))) memp_memory_NETCONN_base[]  ;
@@ -517,12 +478,20 @@ extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_
 extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_memory_x"))) memp_memory_TCP_SEG_base[]  ;
 
 
+
+
+#define MEMP_OVERFLOW_CHECK             0//2
+#define MEMP_SANITY_CHECK               0//1
+
+
+#define LWIP_SO_RCVBUF                  1
+#define RECV_BUFSIZE_DEFAULT            65535
+
 /* ---------- TCP options ---------- */
 /**
  * LWIP_TCP==1: Turn on TCP.
  */
 #define LWIP_TCP                1
-
 /**
  * TCP_TTL: Default Time-To-Live value.
  */
@@ -543,7 +512,6 @@ extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_
 /*Don't change this unless you know what you're doing */
 /* The maximum segment lifetime in milliseconds */
 #define  TCP_MSL 0//60000UL
-
 
 /* ---------- UDP options ---------- */
 /**
@@ -583,6 +551,7 @@ extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_
  */
 #define ICMP_TTL                255
 
+
 /*  ---------- IGMP options ----------*/
 /**
  * LWIP_IGMP==1: Turn on IGMP module.
@@ -597,13 +566,12 @@ extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_
  */
 #define MEMP_NUM_IGMP_GROUP             2
 
+
 /*---------- DHCP options ----------*/
 /**
  * LWIP_DHCP==1: Enable DHCP module.
  */
 #define LWIP_DHCP                       1
-
-#define LWIP_DHCP_SAVE_TO_FLASH         0
 
 /*---------- AUTOIP options ----------*/
 /**
@@ -677,19 +645,11 @@ extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_
  * if DNS_LOCAL_HOSTLIST_IS_DYNAMIC==1.
  */
 #define MEMP_NUM_LOCALHOSTLIST          8   //2
-
-/**
- * LWIP_IPV6_DHCP6_STATEFUL==1: enable DHCPv6 stateful address autoconfiguration.
- */
-#define LWIP_IPV6_DHCP6_STATEFUL        0
-
 #define LOCAL_WIRELESS_HOST_NAME "lwip_wireless_host"
 #define LOCAL_WIRE_HOST_NAME "lwip_wire_host"
 #define LOCAL_BT_HOST_NAME "lwip_bt_host"
 #define LOCAL_LTE_HOST_NAME "lwip_lte_host"
 #define LOCAL_EXT_WIRELESS_HOST_NAME "lwip_ext_wireless_host"
-#define LOCAL_UART_HOST_NAME "lwip_uart_host"
-#define LOCAL_BRIDGE_HOST_NAME "lwip_bridge_host"
 //#define DNS_LOCAL_HOSTLIST_INIT {{LOCAL_WIRELESS_HOST_NAME, 0x0101a8c0},{LOCAL_WIRE_HOST_NAME, 0x0201a8c0},}
 
 /**
@@ -801,9 +761,10 @@ extern void dns_set_server(unsigned int *dnsserver);
  */
 #define MIB2_STATS                      0
 
+
 /*---------- Checksum options ----------*/
 // #include "eth/ethmac.h"
-//#define LWIP_CHKSUM  ethernet_checksum
+//#define LWIP_CHKSUM                     ethernet_checksum    //Ê¹ÓÃÓ²¼þËãchecksum
 
 /*
    ---------------------------------------
@@ -824,7 +785,7 @@ extern void dns_set_server(unsigned int *dnsserver);
 #define NETIF_DEBUG                    LWIP_DBG_OFF
 #define PBUF_DEBUG                     LWIP_DBG_OFF
 #define API_LIB_DEBUG                  LWIP_DBG_OFF
-#define API_MSG_DEBUG                  LWIP_DBG_ON
+#define API_MSG_DEBUG                  LWIP_DBG_OFF
 #define SOCKETS_DEBUG                  LWIP_DBG_OFF
 #define ICMP_DEBUG                     LWIP_DBG_OFF
 #define IGMP_DEBUG                     LWIP_DBG_OFF
@@ -870,6 +831,5 @@ extern void dns_set_server(unsigned int *dnsserver);
 #ifdef __cplusplus
 }
 #endif
-
 #endif
 

@@ -57,8 +57,6 @@ struct audio_dac_io_param {
 */
 int audio_dac_init(struct audio_dac_hdl *dac, const struct dac_platform_data *pd);
 
-void audio_dac_uninit(struct audio_dac_hdl *dac);
-
 void *audio_dac_get_pd_data(void);
 /*
 *********************************************************************
@@ -270,8 +268,6 @@ u8  audio_dac_digital_mute_state(struct audio_dac_hdl *hdl);
 void audio_dac_digital_mute(struct audio_dac_hdl *dac, u8 mute);
 
 int audio_dac_open(struct audio_dac_hdl *dac);
-
-void audio_dac_off(void);
 
 /*
 *********************************************************************

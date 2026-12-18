@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".plc_node.data.bss")
+#pragma data_seg(".plc_node.data")
+#pragma const_seg(".plc_node.text.const")
+#pragma code_seg(".plc_node.text")
 #endif
 #include "jlstream.h"
 #include "audio_plc.h"
@@ -48,7 +48,7 @@ struct music_plc {
 
 static struct music_plc *music_plc_open(struct plc_node_hdl *hdl, u32 sr, u8 ch_num)
 {
-    struct music_plc *plc = media_zalloc(AUD_MODULE_FRAMEWORK_NODE, sizeof(struct music_plc));
+    struct music_plc *plc = zalloc(sizeof(struct music_plc));
     if (plc) {
         plc->datatype.IndataBit  = hdl->data_wide.iport_data_wide;
         plc->datatype.OutdataBit = hdl->data_wide.oport_data_wide;
@@ -56,18 +56,18 @@ static struct music_plc *music_plc_open(struct plc_node_hdl *hdl, u32 sr, u8 ch_
         plc->datatype.OutdataInc = (ch_num == 2) ? 2 : 1;
         plc->plc_ops = get_lfaudioPLC_api();
         int plc_mem_size = plc->plc_ops->need_buf(ch_num, &plc->datatype); // 3660bytes，请衡量是否使用该空间换取PLC处理
-        plc->plc_mem = media_malloc(AUD_MODULE_FRAMEWORK_NODE, plc_mem_size);
+        plc->plc_mem = malloc(plc_mem_size);
         if (!plc->plc_mem) {
             plc->plc_ops = NULL;
-            media_free(plc);
+            free(plc);
             return NULL;
         }
         int ret = plc->plc_ops->open(plc->plc_mem, ch_num, sr, tws_api_get_low_latency_state() ? 4 : 0, &plc->datatype); //4是延时最低 16个点
         if (ret) { //低于 16k采样率,不支持做plc
-            media_free(plc->plc_mem);
+            free(plc->plc_mem);
             plc->plc_mem = NULL;
             plc->plc_ops = NULL;
-            media_free(plc);
+            free(plc);
             return NULL;
         }
     }
@@ -88,10 +88,10 @@ static void music_plc_close(struct music_plc *plc)
 {
     if (plc) {
         if (plc->plc_mem) {
-            media_free(plc->plc_mem);
+            free(plc->plc_mem);
             plc->plc_mem = NULL;
         }
-        media_free(plc);
+        free(plc);
     }
 }
 
@@ -119,12 +119,12 @@ static void esco_plc_run(struct plc_node_hdl *hdl, s16 *data, u16 len, u8 repair
     if (ch_num == 2) {
         if (hdl->out_buf_len < len / 2) {
             if (hdl->out_buf) {
-                media_free(hdl->out_buf);
+                free(hdl->out_buf);
                 hdl->out_buf = NULL;
             }
         }
         if (!hdl->out_buf) {
-            hdl->out_buf = media_malloc(AUD_MODULE_FRAMEWORK_NODE, len / 2);
+            hdl->out_buf = malloc(len / 2);
             hdl->out_buf_len = len / 2;
         }
         if (hdl->out_buf) {
@@ -222,7 +222,7 @@ static void plc_ioc_stop(struct plc_node_hdl *hdl)
             hdl->esco_plc = NULL;
         }
         if (hdl->out_buf) {
-            media_free(hdl->out_buf);
+            free(hdl->out_buf);
             hdl->out_buf = NULL;
         }
     } else {

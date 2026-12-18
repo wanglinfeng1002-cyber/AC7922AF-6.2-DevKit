@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_dc_offset_remove.data.bss")
+#pragma data_seg(".audio_dc_offset_remove.data")
+#pragma const_seg(".audio_dc_offset_remove.text.const")
+#pragma code_seg(".audio_dc_offset_remove.text")
 #endif
 /*
  ****************************************************************

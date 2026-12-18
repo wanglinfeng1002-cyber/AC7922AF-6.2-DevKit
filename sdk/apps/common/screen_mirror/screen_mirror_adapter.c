@@ -3,7 +3,6 @@
 #include "video/video_ioctl.h"
 #include "sock_api/sock_api.h"
 #include "app_config.h"
-#include "lcd_config.h"
 #include "server/rt_stream_pkg.h"
 #include "screen_mirror_api.h"
 
@@ -60,6 +59,7 @@ struct scr_state {
 #define UDP_MAX_RECV  1 * 1472
 static u8 recv_buf[UDP_MAX_RECV];
 
+
 #define SCR_CHANNEL_MAX     (1)
 static struct scr_handle *g_scr_used[SCR_CHANNEL_MAX];
 static struct scr_state g_scr_state = {
@@ -114,7 +114,7 @@ static int scr_init(pipe_plugin_t *plugin)
     }
 
     if (!g_scr_used[channel]) {
-        hdl = (struct scr_handle *)ui_zalloc(sizeof(struct scr_handle));
+        hdl = (struct scr_handle *)zalloc(sizeof(struct scr_handle));
     } else {
         hdl = g_scr_used[channel];
     }
@@ -209,7 +209,7 @@ static int scr_prepare(pipe_plugin_t *plugin, int source_channel)
 
     if (net_scr_sock_init(hdl)) {
         log_error("socket init err\n");
-        ui_free(hdl);
+        free(hdl);
         return -1;
     }
 
@@ -416,7 +416,7 @@ static void scr_recv_task(void *priv)
     }
 
     //外部传进来的
-    struct __JPG_INFO *jpg = ui_zalloc(sizeof(struct __JPG_INFO) + JPG_BUF_MAX_SIZE);
+    struct __JPG_INFO *jpg = zalloc(sizeof(struct __JPG_INFO) + JPG_BUF_MAX_SIZE);
     ASSERT(jpg);
 
     jpg->src_w = hdl->src_width;
@@ -486,7 +486,7 @@ static void scr_recv_task(void *priv)
     }
 
     sys_timer_del(timer_id);
-    ui_free(jpg);
+    free(jpg);
 }
 
 static int scr_start(pipe_plugin_t *plugin, int source_channel)
@@ -537,6 +537,7 @@ static int scr_stop(pipe_plugin_t *plugin, int source_channel)
 
     return 0;
 }
+
 
 static int net_scr_sock_uninit(struct scr_handle *hdl)
 {
@@ -693,6 +694,7 @@ void connect_to_server_port_8888(void)
     }
 }
 
+
 REGISTER_PLUGIN(scr0) = {
     .name           = "scr0",
     .type           = PLUGIN_SOURCE,
@@ -706,5 +708,6 @@ REGISTER_PLUGIN(scr0) = {
     .set_parameter  = scr_set_parameter,
     .msg_cb         = scr_message_callback,
 };
+
 
 #endif

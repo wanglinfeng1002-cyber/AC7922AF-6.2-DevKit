@@ -37,8 +37,8 @@ int fb_combine_updata(struct fb_out_t *ep, struct fb_map_user *map);
 void *fb_lcd_device_open(struct fb_out_info *out_info);
 int fb_lcd_device_close(u8 id);
 
-#ifdef CONFIG_WORKSPACE_SYNC_ROTATION
-int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map);
+#if defined(CONFIG_WORKSPACE_SYNC_ROTATION) || defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+int fb_lcd_present_single_layer(u8 id, const struct fb_map_user *map);
 #endif
 
 static u8 _open_fb; /* 打开fb的个数 */
@@ -122,10 +122,10 @@ __exit:
 static int fb_out_dev_putmap(struct fb_out_t *ep, struct fb_map_user *map)
 {
 
-#ifdef CONFIG_WORKSPACE_SYNC_ROTATION
+#if defined(CONFIG_WORKSPACE_SYNC_ROTATION) || defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
     fb_combine_mutex_enter(ep->out_id);
     int presented = _open_fb == 1 && !strcmp(ep->fb_name, "fb0") &&
-                    fb_lcd_present_workspace(ep->out_id, map);
+                    fb_lcd_present_single_layer(ep->out_id, map);
     fb_combine_mutex_exit(ep->out_id);
     if (presented) return 0;
 #endif

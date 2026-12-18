@@ -19,7 +19,6 @@
 /* #define LOG_DUMP_ENABLE */
 #define LOG_CLI_ENABLE
 #include "debug.h"
-#include "app_memory.h"
 
 #define EVENT_POOL_SIZE         64
 
@@ -57,7 +56,7 @@ int wireless_custom_data_send_to_sibling(u8 uuid, void *data, u16 len, u8 device
 #endif
 
     int buffer_len = sizeof(struct custom_data_transmit) + len;
-    struct custom_data_transmit *dt = app_zalloc(buffer_len);
+    struct custom_data_transmit *dt = zalloc(buffer_len);
     if (!dt) {
         return -ENOMEM;
     }
@@ -76,7 +75,7 @@ int wireless_custom_data_send_to_sibling(u8 uuid, void *data, u16 len, u8 device
 #endif
     if (!slen) {
         log_error("wireless_custom_data_send_to_sibling err");
-        app_free(dt);
+        free(dt);
     }
 
     return slen;
@@ -98,7 +97,7 @@ static int wireless_custom_data_send_suss(void *data, int len)
     if (dt->type != WIRELESS_CUSTOM_DATA_TRANSMIT_TYPE) {
         return false;
     }
-    app_free(data);
+    free(data);
     return true;
 }
 
@@ -201,7 +200,7 @@ int wireless_key_event_sync(int key_msg)
 
     int slen = 0;
     u8 len = sizeof(int) + 1;
-    u8 *buffer = app_zalloc(len);
+    u8 *buffer = zalloc(len);
     u8 device_channel = WIRELESS_MASTER_DEV | WIRELESS_SLAVE_DEV1 | WIRELESS_SLAVE_DEV2;
     ASSERT(buffer);
     buffer[0] = WIRELESS_KEY_SYNC_TYPE;
@@ -215,7 +214,7 @@ int wireless_key_event_sync(int key_msg)
         slen = app_broadcast_send_custom_data(device_channel, (void *)buffer, len);
 #endif
         if (!slen) {
-            app_free(buffer);
+            free(buffer);
 
             struct key_event event = {0};
             event.type   = KEY_DRIVER_TYPE_SOFTKEY;
@@ -279,7 +278,7 @@ static int wireless_tx_key_events_suss(void *data, int len)
 
     sys_event_notify(SYS_KEY_EVENT, KEY_EVENT_FROM_CIG, &event, sizeof(event));
 
-    app_free(data);
+    free(data);
 
     return true;
 }

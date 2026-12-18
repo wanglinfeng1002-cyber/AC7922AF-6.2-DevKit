@@ -261,13 +261,13 @@ void *net_fopen(char *path, char *mode)//net_fopen支持写flash固件升级和�
         return NULL;
     }
 
-    struct net_update *net_update = update_zalloc(sizeof(struct net_update));
+    struct net_update *net_update = zalloc(sizeof(struct net_update));
     if (!net_update) {
         printf("err in no mem \n\n");
         goto err;
     }
     if (strstr(path, CONFIG_UPGRADE_OTA_FILE_NAME)) {//名字是OTA升级名字就进行写flash升级模式
-        net_update->recv_buf = update_malloc(NET_UPDATE_BUFF_SIZE_MAX + 4);
+        net_update->recv_buf = malloc(NET_UPDATE_BUFF_SIZE_MAX + 4);
         if (!net_update->recv_buf) {
             goto err;
         }
@@ -294,9 +294,9 @@ void *net_fopen(char *path, char *mode)//net_fopen支持写flash固件升级和�
 err:
     if (net_update) {
         if (net_update->recv_buf) {
-            update_free(net_update->recv_buf);
+            free(net_update->recv_buf);
         }
-        update_free(net_update);
+        free(net_update);
     }
     net_update_info = NULL;
     return NULL;
@@ -369,10 +369,10 @@ int net_fclose(void *fd, char is_socket_err)
         fclose(net_update->fd);
     }
     if (net_update->recv_buf) {
-        update_free(net_update->recv_buf);
+        free(net_update->recv_buf);
     }
     net_update_info = NULL;
-    update_free(net_update);
+    free(net_update);
     return err;
 }
 int net_flen(void *fd)

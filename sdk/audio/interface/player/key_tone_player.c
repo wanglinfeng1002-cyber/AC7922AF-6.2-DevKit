@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".key_tone_player.data.bss")
+#pragma data_seg(".key_tone_player.data")
+#pragma const_seg(".key_tone_player.text.const")
+#pragma code_seg(".key_tone_player.text")
 #endif
 #include "tone_player.h"
 #include "os/os_api.h"
@@ -40,7 +40,7 @@ static void key_tone_player_callback(void *_player_id, int event)
         if (player->file) {
             resfile_close(player->file);
         }
-        media_free(player);
+        free(player);
         break;
     }
 }
@@ -78,7 +78,7 @@ __exit:
         resfile_close(player->file);
         player->file = NULL;
     }
-    media_free(player);
+    free(player);
     return err;
 }
 
@@ -91,14 +91,14 @@ int play_key_tone_file(const char *file_name)
         return 0;
     }
 
-    struct tone_player *player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    struct tone_player *player = zalloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
 
     int err = tone_player_init(player, file_name);
     if (err) {
-        media_free(player);
+        free(player);
         return err;
     }
 

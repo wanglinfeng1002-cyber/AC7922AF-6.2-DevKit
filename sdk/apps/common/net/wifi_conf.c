@@ -1,5 +1,5 @@
+#include <string.h>
 #include "generic/typedef.h"
-#include "net_memory.h"
 #include "asm/power/power_api.h"
 #include "app_config.h"
 #include "asm/crc16.h"
@@ -58,8 +58,6 @@ const u8 config_wifi_lowpower_enable = 1;
 const u8 config_wifi_lowpower_enable = 0;
 #endif
 
-const u8 config_lwip_memory_cfg_enable = 1; //lwip动态内存配置开关，1=PBUF_POOL动态申请+TCP_WND运行时读取，0=走原版逻辑
-
 const char WL_TX_DEBUG = 0; //WIFI底层发送数据FIFO繁忙打印
 const char WL_RX_DEBUG = 0; //WIFI底层接收FIFO塞满导致丢包打印
 
@@ -84,19 +82,9 @@ const char WIFI_PA_ENABLE = 0; //wifi开启外挂硬件PA功率放大，需要�
 #if defined CONFIG_NO_SDRAM_ENABLE
 const u8 RxReorderEnable = 0; //底层包乱序整理，0为关闭(关闭时UDP重发包也会上传到上层, 但关闭可以减少内存消耗)，1为开启
 const u32 MAX_REORDERING_MPDU_NUM = 1; //当RxReorderEnable开启时需要内存较大，该值也需要根据实际设置大一点(128)
-const u8 MAX_LEN_OF_BSS_TABLE = 2; //BSS table 个数设置用于存放扫描结果，最少为1个，不能为0，个数越多占用内存越大
-const u8 MAX_LEN_OF_MLME_QUEUE = 6;
-const u8 MAX_NUM_OF_TX_RING = 1;
-const u8 BULKAGGRE_SIZE = 6;
-const u8 MGMT_RING_SIZE = 8;
 #else
 const u8 RxReorderEnable = 0; //底层包乱序整理，0为关闭(关闭时UDP重发包也会上传到上层, 但关闭可以减少内存消耗)，1为开启
 const u32 MAX_REORDERING_MPDU_NUM = 128; //当RxReorderEnable开启时需要内存较大，该值也需要根据实际设置大一点(128)
-const u8 MAX_LEN_OF_BSS_TABLE = 6; //BSS table 个数设置用于存放扫描结果，最少为1个，不能为0，个数越多占用内存越大
-const u8 MAX_LEN_OF_MLME_QUEUE = 16;
-const u8 MAX_NUM_OF_TX_RING = 4;
-const u8 BULKAGGRE_SIZE = 30;
-const u8 MGMT_RING_SIZE = 32;
 #endif
 
 const u16 MAX_CHANNEL_TIME_BSS_INFRA = 120;//扫描每个信道停留时间,单位ms,最小20ms, 200-400ms最佳
@@ -147,6 +135,12 @@ const u8 WIFI_TX_FULL_WAIT_MODE = 1; // 可以设置为0,1,2, 数值越大一定
 
 const u8 WIFI_COLD_START_FAST_CONNECTION = 1; //启用WIFI冷启动快连, 0为关闭，1为开启
 
+#if defined CONFIG_NO_SDRAM_ENABLE
+const u8 MAX_LEN_OF_BSS_TABLE = 2; //BSS table 个数设置用于存放扫描结果，最少为1个，不能为0，个数越多占用内存越大
+#else
+const u8 MAX_LEN_OF_BSS_TABLE = 6; //BSS table 个数设置用于存放扫描结果，最少为1个，不能为0，个数越多占用内存越大
+#endif
+
 const u8 wifi_recv_poll = 0; //wifi接收数据方式，0为中断方式接收，1为轮询方式接收
 
 const u8 CONFIG_WIFI_USE_TLSF_MEM = 0; //配置wifi使用独立的内存管理，与系统内存管理分割开
@@ -167,6 +161,19 @@ short CHL_BUSY_CONFIG = (0xe & 0x0f); //0xe
 
 const u8 CONFIG_WPA3_SUPPORT = 1;  //1：使能wpa3支持，0：关闭wpa3支持
 /*--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------*/
+
+
+#define WIFI_MAX_MEM_POOL_SIZE   (512 * 1024) //允许wifi使用的内存大小
+static u8 wifi_mem_pool[WIFI_MAX_MEM_POOL_SIZE] sec(.wifi_mem_pool);
+
+void *wifi_mem_pool_get_size(u32 *size)
+{
+    if (size) {
+        *size = sizeof(wifi_mem_pool);
+    }
+
+    return wifi_mem_pool;
+}
 
 #ifdef CONFIG_NET_ENABLE
 #if 0
@@ -434,9 +441,6 @@ PHY_11N_5G,		/* 11n-only with 5G band                11 */
 /*
  MaxStaNum  最大连接数不能超过 MAX_LEN_OF_MAC_TABLE(5)
  */
-#if defined CONFIG_NO_SDRAM_ENABLE && defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-sec(.wifi.liba.data)
-#endif
 static char WL_AP_DAT[] = {
     "\
 Default\n\

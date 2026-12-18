@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".volume_node.data.bss")
+#pragma data_seg(".volume_node.data")
+#pragma const_seg(".volume_node.text.const")
+#pragma code_seg(".volume_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -151,7 +151,7 @@ static void volume_ioc_start(struct volume_hdl *hdl)
         /* log_debug("enter volume_node.c %d,%d,%d\n", __LINE__, ret, info.size); */
         if (ret) {
             hdl->cfg_len = info.size;
-            vol_cfg = hdl->vol_cfg = media_zalloc(AUD_MODULE_FRAMEWORK_NODE, info.size);
+            vol_cfg = hdl->vol_cfg = zalloc(info.size);
             len = jlstream_read_form_cfg_data(&info, (void *)hdl->vol_cfg);
             if (info.size > sizeof(struct volume_cfg)) { //有自定义音量表,dB转成对应音量
                 for (int i = 0; i < vol_cfg->cfg_level_max; i++) {
@@ -178,7 +178,7 @@ static void volume_ioc_start(struct volume_hdl *hdl)
 
     if (len != hdl->cfg_len) {
         if (hdl->vol_cfg) {
-            media_free(hdl->vol_cfg);
+            free(hdl->vol_cfg);
             hdl->vol_cfg = NULL;
         }
         vol_cfg = &default_vol_cfg;
@@ -191,7 +191,7 @@ static void volume_ioc_start(struct volume_hdl *hdl)
        * */
     if (config_audio_cfg_online_enable) {
         u32 online_cfg_len = sizeof(struct volume_cfg) + DIGITAL_VOLUME_LEVEL_MAX * sizeof(float);
-        struct volume_cfg *online_vol_cfg = media_zalloc(AUD_MODULE_FRAMEWORK_NODE, online_cfg_len);
+        struct volume_cfg *online_vol_cfg = zalloc(online_cfg_len);
         if (jlstream_read_effects_online_param(hdl_node(hdl)->uuid, hdl->name, online_vol_cfg, online_cfg_len)) {
             /* printf("cfg_level_max = %d\n", online_vol_cfg->cfg_level_max); */
             /* printf("cfg_vol_min = %d\n", online_vol_cfg->cfg_vol_min); */
@@ -214,7 +214,7 @@ static void volume_ioc_start(struct volume_hdl *hdl)
 #endif
             log_debug("get volume online param");
         }
-        media_free(online_vol_cfg);
+        free(online_vol_cfg);
     }
 
     hdl->bypass = vol_cfg->bypass;
@@ -392,14 +392,14 @@ int volume_ioc_get_cfg(const char *name, struct volume_cfg *vol_cfg)
     if (!ret) {
         *vol_cfg = default_vol_cfg;
     } else {
-        struct volume_cfg *temp_vol_cfg = media_zalloc(AUD_MODULE_FRAMEWORK_NODE, info.size);
+        struct volume_cfg *temp_vol_cfg = zalloc(info.size);
         int len = jlstream_read_form_cfg_data(&info, (void *)temp_vol_cfg);
         if (len == info.size) {
             *vol_cfg = *temp_vol_cfg;
         } else {
             *vol_cfg = default_vol_cfg;
         }
-        media_free(temp_vol_cfg); //赋值完结构体释放内存
+        free(temp_vol_cfg); //赋值完结构体释放内存
         /* printf("volume node read cfg name %s", name); */
         /* printf("cfg_level_max = %d\n", vol_cfg->cfg_level_max); */
         /* printf("cfg_vol_min = %d\n", vol_cfg->cfg_vol_min); */
@@ -571,7 +571,7 @@ static void volume_release(struct stream_node *node)
     struct volume_hdl *hdl = (struct volume_hdl *)node->private_data;
 
     if (hdl->vol_cfg) {
-        media_free(hdl->vol_cfg);
+        free(hdl->vol_cfg);
         hdl->vol_cfg = NULL;
     }
 }

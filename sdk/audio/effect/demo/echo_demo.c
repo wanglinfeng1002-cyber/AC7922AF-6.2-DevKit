@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".echo_demo.data.bss")
+#pragma data_seg(".echo_demo.data")
+#pragma const_seg(".echo_demo.text.const")
+#pragma code_seg(".echo_demo.text")
 #endif
 
 #include "effects/effects_adj.h"

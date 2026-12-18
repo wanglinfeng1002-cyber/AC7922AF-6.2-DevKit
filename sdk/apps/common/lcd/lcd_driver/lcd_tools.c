@@ -511,15 +511,15 @@ static void msg_handle_task(void *priv)
             }
 
             if (str) {
-                ui_free(str);
+                free(str);
                 str = NULL;
             }
 
 _exit_list_:
             json_object_put(new_obj);
             list_del(&msg->entry);
-            ui_free(msg->data);
-            ui_free(msg->self);
+            free(msg->data);
+            free(msg->self);
             break;
         }
         os_mutex_post(&__THIS->list_mutex);
@@ -590,8 +590,8 @@ static void data_handle_task(void *priv)
 
         switch (head->type) {
         case DATA_TYPE_OPCODE:
-            msg = ui_zalloc(sizeof(struct display_msg));
-            msg->data = ui_zalloc(head->len);
+            msg = zalloc(sizeof(struct display_msg));
+            msg->data = zalloc(head->len);
             if (!msg || !msg->data) {
                 break;
             }
@@ -620,15 +620,15 @@ u8 lcd_tools_main(void)
 {
 
     if (!__THIS) {
-        __THIS = ui_zalloc(sizeof(struct lcd_tools_hdl_type));
+        __THIS = zalloc(sizeof(struct lcd_tools_hdl_type));
         ASSERT(__THIS);
     }
 
     lcd_tools_info("\r\n================ENTER LCD TOOLS MODE================\r\n");
 
     __THIS->enter_flag = 1;
-    __THIS->recv_buf = ui_zalloc(RECV_BUFFER_SIZE);
-    __THIS->resp_buf = ui_zalloc(RESP_BUFFER_SIZE);
+    __THIS->recv_buf = zalloc(RECV_BUFFER_SIZE);
+    __THIS->resp_buf = zalloc(RESP_BUFFER_SIZE);
     ASSERT(__THIS->recv_buf && __THIS->recv_buf, "lcd tool zalloc buffer err");
 
     INIT_LIST_HEAD(&__THIS->msg_list);  //链表头部初始化

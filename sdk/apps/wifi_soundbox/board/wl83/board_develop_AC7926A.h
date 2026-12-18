@@ -554,7 +554,6 @@
 #define TCFG_WIFI_ENABLE                    1
 #endif
 
-#define TCFG_LTE_PHY_ENABLE                 0              //USB  WIFI
 
 //*********************************************************************************//
 //                                  USB相关配置                                    //
@@ -562,9 +561,9 @@
 #if defined CONFIG_VIDEO_ENABLE
 #define TCFG_HOST_UVC_ENABLE                1              //UVC主机功能
 #endif
-#if TCFG_LTE_PHY_ENABLE
-#define TCFG_HOST_WIRELESS_ENABLE           1
-#define TCFG_ADB_ENABLE                     1              //usb虚拟网卡
+#if defined CONFIG_NET_ENABLE
+#define TCFG_HOST_WIRELESS_ENABLE           0
+#define TCFG_ADB_ENABLE                     0              //usb虚拟网卡
 #endif
 #define TCFG_HOST_RNDIS_ENABLE              0
 

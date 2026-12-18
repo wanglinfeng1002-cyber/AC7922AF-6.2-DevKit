@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_setup.data.bss")
+#pragma data_seg(".audio_setup.data")
+#pragma const_seg(".audio_setup.text.const")
+#pragma code_seg(".audio_setup.text")
 #endif
 /*
  ******************************************************************************************
@@ -27,7 +27,6 @@
 #include "audio_dac.h"
 #include "syscfg/syscfg_id.h"
 #include "system/init.h"
-#include "jlstream.h"
 #include "update.h"
 #include "asm/gpio.h"
 #include "asm/power_interface.h"
@@ -276,52 +275,13 @@ static void audio_config_trace(void *priv)
 }
 
 int audio_local_time_init(int timer_id);
-int audio_local_time_uninit(int timer_id);
-int audio_eq_lib_init(void);
-int audio_volume_init(void);
-int tws_tone_player_init(void);
-int tts_player_init(void);
-int music_player_init(void);
-int net_player_init(void);
-int vir_source_player_init(void);
-int tone_player_global_init(void);
-int ring_player_init(void);
-int virtual_player_init(void);
-void audio_eq_uninit(void);
-void audio_common_uninit(void);
-void audio_volume_mixer_uninit(void);
 
 /*audio模块初始化*/
-int audio_init(void)
+static int audio_init(void)
 {
     puts("audio_init\n");
 
-    jlstream_init();
-
-    tone_player_global_init();
-    ring_player_init();
-#if TCFG_APP_MUSIC_EN
-    music_player_init();
-#endif
-#if TCFG_APP_NET_MUSIC_EN
-    net_player_init();
-#endif
-#if TCFG_SOURCE_DEV4_NODE_ENABLE
-    vir_source_player_init();
-#endif
-#if TCFG_USER_TWS_ENABLE
-    tws_tone_player_init();
-#endif
-#if TCFG_VIRTUAL_DATA_RX_NODE_ENABLE
-    virtual_player_init();
-#endif
-#ifdef CONFIG_NET_ENABLE
-    tts_player_init();
-#endif
-
-    audio_volume_init();
     audio_clock_early_init();
-    audio_eq_lib_init();
     audio_general_init();
     audio_input_initcall();
     audio_dac_initcall();
@@ -342,22 +302,13 @@ int audio_init(void)
 }
 __initcall(audio_init);
 
-void audio_uninit(void)
-{
-    puts("audio_uninit");
 #if TCFG_SMART_VOICE_ENABLE
-    audio_smart_voice_detect_close();
-#endif
-#if TCFG_DAC_NODE_ENABLE
-    audio_dac_off();
-    audio_dac_uninit(&dac_hdl);
-#endif
-    audio_eq_uninit();
-    audio_common_uninit();
-    audio_local_time_uninit(2);
-    audio_volume_mixer_uninit();
-    jlstream_uninit();
+static int audio_smart_voice_init(void)
+{
+    return audio_smart_voice_detect_init(NULL);
 }
+late_initcall(audio_smart_voice_init);
+#endif
 
 /*关闭audio相关模块使能*/
 u8 audio_disable_all(void)
@@ -479,62 +430,3 @@ void audio_config_dump(void)
     printf("[DAC],DGain(Max:%d):%d,%d\n", dac_dgain_max, dac_dgain_fl, dac_dgain_fr);
 }
 
-#if 0 //音频+ddr卸载 挂载
-//测试基于本地模式
-
-static void media_load_to_ext_memory(void)
-{
-    printf("bss_size:%x  bss_addr:%x  data_lma:%x  data_vma:%x  data_size:%d", &bss_size, &bss_begin, &data_lma, &data_vma, &data_size);
-
-    ddr_exit_hibernate();
-    os_time_dly(10);
-    if (LZ4_DATA_CODE_ENABLE) {
-        app_load_data();
-    } else {
-        DcuFlushinvAll();
-        dma_copy_sync(NO_CACHE_ADDR(&data_vma), &data_lma, &data_size);
-    }
-    dma_memset_sync(NO_CACHE_ADDR(&bss_begin), 0, &bss_size);
-    ext_memory_malloc_stats();
-
-    os_time_dly(100);
-    /* vm_eraser(); */
-    /* sdx_dev_detect_timer_add(); */
-    audio_init();
-    /* local_music_init(); */
-    /* os_time_dly(3 * 100); */
-    /* app_send_message(APP_MSG_LOCAL_MUSIC_PLAY_START, 0); */
-}
-
-static void media_unload_to_ext_memory(void)
-{
-    /* app_send_message(APP_MSG_STOP, 0); */
-    /* os_time_dly(3 * 100); */
-    /* local_music_exit(); */
-    audio_uninit();
-    /* sdx_dev_detect_timer_del(); */
-    ext_memory_malloc_stats();
-
-    os_time_dly(3 * 100);
-    DcuFlushinvAll();
-    DcuWaitIdle();
-    ddr_enter_hibernate();
-}
-
-static void memory_test_task(void *hdl)
-{
-    int res;
-    int msg[32];
-
-    os_time_dly(10 * 100);
-
-    while (1) {
-        media_unload_to_ext_memory();
-        os_time_dly(3 * 100);
-        media_load_to_ext_memory();
-        os_time_dly(10 * 100);
-        malloc_dump();
-        malloc_stats();
-    }
-}
-#endif

@@ -32,9 +32,14 @@
 #endif
 #endif
 
+#ifdef CONFIG_NO_SDRAM_ENABLE
+#undef  __SDRAM_SIZE__
+#define __SDRAM_SIZE__    0
+#else
 #if (__SDRAM_SIZE__ == 0)
 #ifndef CONFIG_NO_SDRAM_ENABLE
 #define CONFIG_NO_SDRAM_ENABLE
+#endif
 #endif
 #endif
 

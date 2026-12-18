@@ -1,0 +1,19 @@
+#ifndef LV_CONF_H
+#define LV_CONF_H
+#define LV_COLOR_DEPTH 16
+#define LV_USE_OS 0
+#define LV_USE_STDLIB_MALLOC 1
+#define LV_USE_STDLIB_STRING 1
+#define LV_USE_STDLIB_SPRINTF 1
+#define LV_USE_DRAW_SW 1
+#define LV_USE_DRAW_JLDMA2D 0
+#define LV_USE_DRAW_JLVG 0
+#define LV_FONT_MONTSERRAT_16 1
+#define LV_FONT_DEFAULT &lv_font_montserrat_16
+#define LV_USE_SYSMON 0
+#define LV_USE_BIDI 0
+#define LV_USE_ARABIC_PERSIAN_CHARS 0
+#define LV_USE_TINY_TTF 1
+#define LV_TINY_TTF_FILE_SUPPORT 1
+#define STBTT_RASTERIZER_VERSION 1
+#endif

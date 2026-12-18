@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".source_dev4_file.data.bss")
+#pragma data_seg(".source_dev4_file.data")
+#pragma const_seg(".source_dev4_file.text.const")
+#pragma code_seg(".source_dev4_file.text")
 #endif
 #include "classic/hci_lmp.h"
 #include "source_node.h"
@@ -90,7 +90,7 @@ static void source_dev4_packet_rx_notify(void *_hdl)
 
 static void *source_dev4_init(void *priv, struct stream_node *node)
 {
-    struct source_dev4_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct source_dev4_file_hdl *hdl = zalloc(sizeof(*hdl));
     printf("source_dev4_init");
     hdl->node = node;
 #if SOURCE_DEV4_IRQ_ENABLE
@@ -172,7 +172,7 @@ static void source_dev4_release(void *_hdl)
     struct source_dev4_file_hdl *hdl = (struct source_dev4_file_hdl *)_hdl;
     printf("source_dev4_release");
 
-    media_free(hdl);
+    free(hdl);
 }
 
 

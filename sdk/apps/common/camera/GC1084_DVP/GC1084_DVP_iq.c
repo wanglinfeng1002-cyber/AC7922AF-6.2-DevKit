@@ -1,7 +1,6 @@
 
 
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "GC1084_DVP_iq.h"
 
 /*

@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""仅处理本分支 水果忍者 的素材。"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+import random
+import struct
+from PIL import Image, ImageDraw, ImageFilter
+
+W, H = 1280, 452
+REPO = Path(__file__).resolve().parents[2]
+ART_DIR = Path(__file__).resolve().parent / "art"
+OUT_DIR = REPO / "firmware/codex_pet/pvz/assets"
+HDR_DIR = REPO / "firmware/codex_pet/pvz"
+
+_IMA_IDX = (-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8)
+_IMA_STEP = (
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
+    34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143,
+    157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
+    724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024,
+    3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
+    15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
+)
+
+
+def encode_ima_adpcm(samples: list[int]) -> bytes:
+    pred = 0
+    step_idx = 0
+    out = bytearray((len(samples) + 1) // 2)
+    for i, s in enumerate(samples):
+        step = _IMA_STEP[step_idx]
+        diff = s - pred
+        nib = 0
+        if diff < 0:
+            nib = 8
+            diff = -diff
+        vpdiff = step >> 3
+        if diff >= step:
+            nib |= 4; diff -= step; vpdiff += step
+        step >>= 1
+        if diff >= step:
+            nib |= 2; diff -= step; vpdiff += step
+        step >>= 1
+        if diff >= step:
+            nib |= 1; vpdiff += step
+        pred = max(-32768, min(32767, pred - vpdiff if (nib & 8) else pred + vpdiff))
+        step_idx = max(0, min(88, step_idx + _IMA_IDX[nib]))
+        if i & 1:
+            out[i >> 1] |= nib << 4
+        else:
+            out[i >> 1] = nib
+    return bytes(out)
+
+
+def to_rgb565(im: Image.Image) -> bytes:
+    rgb = im.convert("RGB").tobytes()
+    out = bytearray((len(rgb) // 3) * 2)
+    j = 0
+    for i in range(0, len(rgb), 3):
+        v = ((rgb[i] & 0xF8) << 8) | ((rgb[i + 1] & 0xFC) << 3) | (rgb[i + 2] >> 3)
+        out[j] = v & 0xFF
+        out[j + 1] = v >> 8
+        j += 2
+    return bytes(out)
+
+
+def crop_cover_aspect(im: Image.Image, tw: int, th: int) -> Image.Image:
+    im = im.convert("RGB")
+    sw, sh = im.size
+    target = tw / th
+    cur = sw / sh
+    if cur > target:
+        nw = round(sh * target)
+        x0 = (sw - nw) // 2
+        im = im.crop((x0, 0, x0 + nw, sh))
+    else:
+        nh = round(sw / target)
+        y0 = (sh - nh) // 2
+        im = im.crop((0, y0, sw, y0 + nh))
+    return im.resize((tw, th), Image.Resampling.LANCZOS)
+
+
+def pack_pvzs(out_path: Path, header_path: Path, guard: str, enum_type: str,
+              count_name: str, anims: list[tuple[str, int, list[Image.Image], str]]) -> None:
+    anim_entries: list[tuple[int, int, int, int]] = []
+    frame_entries: list[tuple[int, int, int, int, int]] = []
+    payload = bytearray()
+    names: list[str] = []
+
+    for name, fps_x10, imgs, anchor in anims:
+        first = len(frame_entries)
+        for im in imgs:
+            rgba = im.convert("RGBA")
+            sw, sh = rgba.size
+            bbox = rgba.getchannel("A").point(lambda a: 255 if a >= 10 else 0).getbbox()
+            if bbox is None:
+                bbox = (0, 0, min(sw, 4), min(sh, 4))
+            x0, y0, x1, y1 = bbox
+            cropped = rgba.crop(bbox)
+            cw, ch = cropped.size
+            if anchor == "bottom_center":
+                ax, ay = sw // 2, sh - 2
+            elif anchor == "top_left":
+                ax, ay = 0, 0
+            else:
+                ax, ay = sw // 2, sh // 2
+            ox, oy = x0 - ax, y0 - ay
+            raw = cropped.tobytes()
+            buf = bytearray(cw * ch * 3)
+            j = 0
+            for i in range(0, len(raw), 4):
+                r, g, b, a = raw[i], raw[i + 1], raw[i + 2], raw[i + 3]
+                if a < 8:
+                    a = r = g = b = 0
+                c = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+                buf[j] = c & 0xFF
+                buf[j + 1] = c >> 8
+                buf[j + 2] = a
+                j += 3
+            off = len(payload)
+            payload.extend(buf)
+            frame_entries.append((off, cw, ch, ox, oy))
+        anim_entries.append((first, len(imgs), fps_x10, 0))
+        names.append(name)
+
+    with out_path.open("wb") as f:
+        f.write(struct.pack("<4sIII", b"PVZS", 1, len(anim_entries), len(frame_entries)))
+        for first, cnt, fps_x10, flags in anim_entries:
+            f.write(struct.pack("<HHHH", first, cnt, fps_x10, flags))
+        for off, cw, ch, ox, oy in frame_entries:
+            f.write(struct.pack("<IHHhh", off, cw, ch, ox, oy))
+        f.write(payload)
+    print(f"Wrote {out_path.name} ({out_path.stat().st_size:,} B, {len(anim_entries)} anims, {len(frame_entries)} frames)")
+
+    lines = [
+        f"#ifndef {guard}",
+        f"#define {guard}",
+        "",
+        "/* Auto-generated by tools/arcade/pack_arcade.py */",
+        "typedef enum {",
+    ]
+    for i, nm in enumerate(names):
+        lines.append(f"    {nm} = {i},")
+    lines.extend([
+        f"    {count_name} = {len(names)}",
+        f"}} {enum_type};",
+        "",
+        "#endif",
+        "",
+    ])
+    header_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+# ============================================================================
+# High-Craft 4x Supersampled Cartoon Fruit Ninja & Angry Birds Sprite Painters
+# ============================================================================
+
+def _ss(size: int, fn) -> Image.Image:
+    """Draw at 4x supersampling then LANCZOS-downsample for razor-sharp anti-aliased sprites."""
+    big = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    fn(d, size * 4)
+    return big.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def _rot_frames(im: Image.Image, n: int) -> list[Image.Image]:
+    pad = int(math.ceil(max(im.size) * 1.45))
+    if pad & 1:
+        pad += 1
+    base = Image.new("RGBA", (pad, pad), (0, 0, 0, 0))
+    base.paste(im, ((pad - im.width) // 2, (pad - im.height) // 2))
+    return [base.rotate(-i * 360.0 / n, resample=Image.Resampling.BICUBIC) for i in range(n)]
+
+
+def _draw_fruit_whole(kind: str, sz: int) -> Image.Image:
+    def paint(d: ImageDraw.ImageDraw, s: int):
+        cx = cy = s // 2
+        r = int(s * 0.41)
+        out = max(4, s // 26)
+        if kind == "watermelon":
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(36, 138, 48, 255), outline=(14, 54, 20, 255), width=out)
+            for k in (-0.58, -0.22, 0.22, 0.58):
+                x0 = cx + int(r * k)
+                d.arc((x0 - r // 4, cy - r + out, x0 + r // 4, cy + r - out), 270, 90, fill=(18, 86, 28, 230), width=max(6, s // 20))
+            d.ellipse((cx - int(r * 0.62), cy - int(r * 0.68), cx - int(r * 0.14), cy - int(r * 0.34)), fill=(168, 240, 148, 150))
+        elif kind == "orange":
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(252, 146, 20, 255), outline=(136, 58, 6, 255), width=out)
+            d.ellipse((cx - int(r * 0.85), cy - int(r * 0.85), cx + int(r * 0.72), cy + int(r * 0.72)), fill=(255, 168, 36, 180))
+            d.ellipse((cx - int(r * 0.58), cy - int(r * 0.66), cx - int(r * 0.12), cy - int(r * 0.28)), fill=(255, 236, 168, 195))
+            d.polygon([(cx, cy - r), (cx + r // 3, cy - r - r // 3), (cx + r // 8, cy - r + r // 9)], fill=(56, 178, 52, 255))
+        elif kind == "apple":
+            d.ellipse((cx - r, cy - int(r * 0.92), cx + r, cy + r), fill=(112, 208, 48, 255), outline=(36, 92, 16, 255), width=out)
+            d.ellipse((cx - int(r * 0.58), cy - int(r * 0.62), cx - int(r * 0.14), cy - int(r * 0.22)), fill=(224, 255, 180, 190))
+            d.line([(cx, cy - int(r * 0.82)), (cx + r // 7, cy - int(r * 1.16))], fill=(104, 62, 24, 255), width=max(5, s // 24))
+            d.ellipse((cx + r // 10, cy - int(r * 1.15), cx + int(r * 0.56), cy - int(r * 0.82)), fill=(62, 182, 42, 255), outline=(28, 86, 20, 255), width=3)
+        elif kind == "kiwi":
+            d.ellipse((cx - r, cy - int(r * 0.88), cx + r, cy + int(r * 0.88)), fill=(154, 112, 66, 255), outline=(74, 48, 22, 255), width=out)
+            for fx, fy in ((-0.45, -0.25), (0.35, -0.30), (-0.15, 0.35), (0.40, 0.25), (-0.50, 0.20), (0.08, -0.45)):
+                d.ellipse((cx + int(r * fx) - 5, cy + int(r * fy) - 4, cx + int(r * fx) + 5, cy + int(r * fy) + 4), fill=(116, 78, 38, 175))
+            d.ellipse((cx - int(r * 0.52), cy - int(r * 0.54), cx - int(r * 0.08), cy - int(r * 0.22)), fill=(214, 176, 122, 130))
+            d.ellipse((cx + int(r * 0.72), cy - 9, cx + int(r * 0.96), cy + 9), fill=(88, 56, 24, 255))
+        elif kind == "coconut":
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(112, 68, 38, 255), outline=(48, 26, 12, 255), width=out)
+            for dx, dy in ((-r // 5, -r // 4), (r // 6, -r // 5), (0, 0)):
+                d.ellipse((cx + dx - r // 8, cy + dy - r // 8, cx + dx + r // 8, cy + dy + r // 8), fill=(58, 32, 16, 255))
+            d.ellipse((cx - int(r * 0.55), cy - int(r * 0.68), cx - int(r * 0.12), cy - int(r * 0.35)), fill=(176, 126, 84, 120))
+        elif kind == "strawberry":
+            pts = [(cx, cy + int(r * 1.06)), (cx - int(r * 0.88), cy - int(r * 0.10)),
+                   (cx - int(r * 0.65), cy - int(r * 0.82)), (cx, cy - int(r * 0.72)),
+                   (cx + int(r * 0.65), cy - int(r * 0.82)), (cx + int(r * 0.88), cy - int(r * 0.10))]
+            d.polygon(pts, fill=(232, 34, 48, 255), outline=(112, 10, 22, 255))
+            d.ellipse((cx - int(r * 0.85), cy - int(r * 0.82), cx + int(r * 0.85), cy + int(r * 0.52)), fill=(236, 40, 54, 255), outline=(112, 10, 22, 255), width=out)
+            for sx, sy in ((-0.4, -0.2), (0.0, -0.1), (0.4, -0.2), (-0.28, 0.25), (0.28, 0.25), (0.0, 0.55)):
+                d.ellipse((cx + int(r * sx) - 5, cy + int(r * sy) - 7, cx + int(r * sx) + 5, cy + int(r * sy) + 7), fill=(255, 226, 112, 240))
+            d.polygon([(cx - r // 2, cy - int(r * 0.72)), (cx, cy - int(r * 1.12)), (cx + r // 2, cy - int(r * 0.72)), (cx, cy - int(r * 0.45))], fill=(58, 186, 46, 255))
+        elif kind == "pineapple":
+            d.ellipse((cx - int(r * 0.78), cy - int(r * 0.70), cx + int(r * 0.78), cy + int(r * 1.02)),
+                      fill=(244, 182, 32, 255), outline=(136, 82, 10, 255), width=out)
+            for k in range(-3, 4):
+                d.line([(cx - int(r * 0.65), cy + k * r // 3), (cx + int(r * 0.65), cy + k * r // 3 + r // 2)], fill=(184, 116, 14, 180), width=4)
+                d.line([(cx + int(r * 0.65), cy + k * r // 3), (cx - int(r * 0.65), cy + k * r // 3 + r // 2)], fill=(184, 116, 14, 180), width=4)
+            # Green leafy crown
+            for ang, hh in ((-34, 0.95), (-14, 1.12), (0, 1.22), (14, 1.12), (34, 0.95)):
+                rad = math.radians(ang)
+                tip_x = cx + int(math.sin(rad) * r * hh)
+                tip_y = cy - int(r * 0.55) - int(math.cos(rad) * r * hh * 0.72)
+                d.polygon([(cx - r // 5, cy - int(r * 0.55)), (tip_x, tip_y), (cx + r // 5, cy - int(r * 0.55))],
+                          fill=(46, 174, 48, 255), outline=(20, 82, 22, 255))
+        elif kind == "starfruit":
+            pts = []
+            for k in range(10):
+                ang = math.radians(k * 36 - 90)
+                rr = r * (1.02 if k % 2 == 0 else 0.48)
+                pts.append((cx + int(math.cos(ang) * rr), cy + int(math.sin(ang) * rr)))
+            d.polygon(pts, fill=(255, 226, 48, 255), outline=(174, 114, 10, 255))
+            d.ellipse((cx - r // 3, cy - r // 3, cx + r // 3, cy + r // 3), fill=(255, 248, 176, 180))
+        elif kind in ("banana_freeze", "banana_frenzy", "banana_double"):
+            if kind == "banana_freeze":
+                body_c, stripe_c, out_c, glow_c = (118, 228, 255, 255), (235, 252, 255, 255), (26, 98, 148, 255), (140, 236, 255, 90)
+            elif kind == "banana_frenzy":
+                body_c, stripe_c, out_c, glow_c = (255, 212, 42, 255), (236, 48, 34, 255), (128, 34, 12, 255), (255, 132, 32, 95)
+            else:
+                body_c, stripe_c, out_c, glow_c = (242, 198, 48, 255), (156, 72, 242, 255), (72, 24, 118, 255), (192, 112, 255, 95)
+            # Soft aura behind special banana
+            d.ellipse((cx - int(r * 1.12), cy - int(r * 1.12), cx + int(r * 1.12), cy + int(r * 1.12)), fill=glow_c)
+            # Curved crescent banana polygon
+            pts = [
+                (cx - int(r * 0.92), cy - int(r * 0.42)),
+                (cx - int(r * 0.56), cy - int(r * 0.72)),
+                (cx - int(r * 0.05), cy - int(r * 0.22)),
+                (cx + int(r * 0.48), cy + int(r * 0.28)),
+                (cx + int(r * 0.95), cy + int(r * 0.26)),
+                (cx + int(r * 0.76), cy + int(r * 0.74)),
+                (cx + int(r * 0.14), cy + int(r * 0.82)),
+                (cx - int(r * 0.48), cy + int(r * 0.38)),
+                (cx - int(r * 0.88), cy - int(r * 0.05)),
+            ]
+            d.polygon(pts, fill=body_c, outline=out_c)
+            d.line(pts + [pts[0]], fill=out_c, width=out, joint="curve")
+            # Distinct bold stripes so each special banana is unmistakable mid-air!
+            for sx, sy in ((-0.45, -0.18), (-0.05, 0.22), (0.36, 0.48)):
+                px, py = cx + int(r * sx), cy + int(r * sy)
+                d.line([(px - r // 5, py + r // 4), (px + r // 4, py - r // 5)], fill=stripe_c, width=max(10, s // 14))
+            # Brown stem tip
+            d.ellipse((cx - int(r * 0.98), cy - int(r * 0.50), cx - int(r * 0.72), cy - int(r * 0.24)), fill=(78, 48, 24, 255))
+        elif kind == "pomegranate":
+            # Glowing crimson multi-slice boss fruit
+            d.ellipse((cx - int(r * 1.12), cy - int(r * 1.12), cx + int(r * 1.12), cy + int(r * 1.12)), fill=(255, 64, 72, 85))
+            # Crown at top
+            crown = [
+                (cx - r // 3, cy - int(r * 0.78)),
+                (cx - r // 2, cy - int(r * 1.18)),
+                (cx - r // 7, cy - int(r * 0.95)),
+                (cx,          cy - int(r * 1.24)),
+                (cx + r // 7, cy - int(r * 0.95)),
+                (cx + r // 2, cy - int(r * 1.18)),
+                (cx + r // 3, cy - int(r * 0.78)),
+            ]
+            d.polygon(crown, fill=(198, 28, 46, 255), outline=(88, 10, 20, 255))
+            d.ellipse((cx - r, cy - int(r * 0.88), cx + r, cy + int(r * 0.96)), fill=(208, 24, 48, 255), outline=(86, 10, 22, 255), width=out)
+            d.ellipse((cx - int(r * 0.78), cy - int(r * 0.66), cx + int(r * 0.56), cy + int(r * 0.62)), fill=(242, 46, 68, 200))
+            d.ellipse((cx - int(r * 0.56), cy - int(r * 0.62), cx - int(r * 0.14), cy - int(r * 0.24)), fill=(255, 198, 198, 195))
+            # Golden belt band marking multi-slice power fruit
+            d.arc((cx - int(r * 0.86), cy - int(r * 0.42), cx + int(r * 0.86), cy + int(r * 0.62)), 15, 165, fill=(255, 224, 88, 245), width=max(7, s // 22))
+        elif kind == "bomb":
+            d.ellipse((cx - r, cy - r + r // 8, cx + r, cy + r + r // 8), fill=(34, 38, 46, 255), outline=(12, 14, 18, 255), width=out)
+            d.ellipse((cx - int(r * 0.62), cy - int(r * 0.54), cx - int(r * 0.16), cy - int(r * 0.16)), fill=(120, 130, 148, 160))
+            # Red warning X emblem
+            xr = int(r * 0.36)
+            d.line([(cx - xr, cy - xr + r // 8), (cx + xr, cy + xr + r // 8)], fill=(255, 58, 42, 255), width=max(8, s // 16))
+            d.line([(cx + xr, cy - xr + r // 8), (cx - xr, cy + xr + r // 8)], fill=(255, 58, 42, 255), width=max(8, s // 16))
+            # Metal cap + lit spark fuse
+            d.rectangle((cx - r // 4, cy - r - r // 10, cx + r // 4, cy - int(r * 0.72)), fill=(84, 92, 104, 255), outline=(22, 24, 28, 255), width=3)
+            d.arc((cx, cy - int(r * 1.45), cx + int(r * 0.75), cy - int(r * 0.75)), 180, 310, fill=(196, 154, 92, 255), width=max(5, s // 26))
+            sx, sy = cx + int(r * 0.64), cy - int(r * 1.24)
+            d.ellipse((sx - r // 4, sy - r // 4, sx + r // 4, sy + r // 4), fill=(255, 118, 24, 235))
+            d.ellipse((sx - r // 7, sy - r // 7, sx + r // 7, sy + r // 7), fill=(255, 248, 148, 255))
+    return _ss(sz, paint)
+
+
+def _draw_fruit_half(kind: str, sz: int, right_half: bool) -> Image.Image:
+    palette = {
+        "watermelon": ((32, 134, 44), (242, 246, 212), (242, 42, 54), (24, 20, 18)),
+        "orange":     ((248, 136, 16), (255, 240, 198), (255, 178, 28), (255, 230, 160)),
+        "apple":      ((102, 198, 42), (244, 248, 210), (246, 244, 208), (82, 48, 20)),
+        "kiwi":       ((146, 106, 60), (168, 218, 72),  (124, 202, 48),  (22, 26, 18)),
+        "coconut":    ((108, 64, 34),  (252, 252, 250), (230, 238, 244), (200, 214, 224)),
+        "strawberry": ((228, 32, 46),  (255, 176, 184), (244, 72, 86),   (255, 220, 196)),
+        "pineapple":  ((238, 174, 26), (255, 244, 152), (255, 216, 48),  (224, 162, 16)),
+        "starfruit":  ((248, 210, 32), (255, 250, 186), (255, 234, 86),  (196, 138, 18)),
+    }
+    rind, pith, flesh, seed = palette[kind]
+
+    def paint(d: ImageDraw.ImageDraw, s: int):
+        cx = cy = s // 2
+        r = int(s * 0.42)
+        out = max(4, s // 26)
+        start, end = (270, 90) if right_half else (90, 270)
+        d.pieslice((cx - r, cy - r, cx + r, cy + r), start, end, fill=rind + (255,), outline=(22, 22, 22, 255), width=out)
+        r2 = int(r * 0.87)
+        d.pieslice((cx - r2, cy - r2, cx + r2, cy + r2), start, end, fill=pith + (255,))
+        r3 = int(r * 0.78)
+        d.pieslice((cx - r3, cy - r3, cx + r3, cy + r3), start, end, fill=flesh + (255,))
+        # Juicy radial segments or seeds
+        sgn = 1 if right_half else -1
+        for ang_deg in (-55, -20, 20, 55):
+            rad = math.radians(ang_deg)
+            sx = cx + sgn * int(math.cos(rad) * r * 0.48)
+            sy = cy + int(math.sin(rad) * r * 0.48)
+            d.ellipse((sx - 6, sy - 6, sx + 6, sy + 6), fill=seed + (240,))
+        # Glossy cut edge line
+        d.line([(cx, cy - r), (cx, cy + r)], fill=(255, 255, 255, 210), width=max(4, s // 34))
+    return _ss(sz, paint)
+
+
+# ============================================================================
+# Procedural High-Quality BGM + SFX Synthesizer -> PVZM v2 (16 kHz IMA-ADPCM)
+# ============================================================================
+
+def _norm(buf: list[float], peak_target: int) -> list[int]:
+    pk = max((abs(v) for v in buf), default=0.0)
+    g = (peak_target / pk) if pk > 1e-6 else 1.0
+    out = [max(-32768, min(32767, int(round(v * g)))) for v in buf]
+    n = len(out)
+    fi = min(64, n // 6)
+    fo = min(192, n // 4)
+    for k in range(fi):
+        out[k] = int(out[k] * (k / float(fi)))
+    for k in range(fo):
+        out[n - 1 - k] = int(out[n - 1 - k] * (k / float(fo)))
+    return out
+
+
+def _sfx_layers(dur_ms: int, layers: list[tuple[int, int, float, float, float, float, float, float]], peak: int) -> list[int]:
+    rate = 16000
+    n = max(64, dur_ms * (rate // 1000))
+    buf = [0.0] * n
+    rng = random.Random(dur_ms * 131 + peak)
+    tau = math.tau
+    for start_ms, ldur_ms, f0, f1, amp, decay, harm, n_mix in layers:
+        s0 = start_ms * (rate // 1000)
+        d = max(1, ldur_ms * (rate // 1000))
+        ph = 0.0
+        for i in range(d):
+            idx = s0 + i
+            if idx >= n:
+                break
+            u = i / float(d)
+            env = math.exp(-decay * u)
+            if i < 24:
+                env *= i / 24.0
+            hz = f0 + (f1 - f0) * u
+            ph = (ph + tau * hz / rate) % tau
+            sig = math.sin(ph)
+            if harm > 0.0:
+                sig += harm * math.sin(2.0 * ph) + (harm * 0.45) * math.sin(3.0 * ph)
+            if n_mix > 0.0:
+                sig = sig * (1.0 - n_mix) + (rng.random() * 2.0 - 1.0) * n_mix
+            buf[idx] += amp * env * sig
+    return _norm(buf, peak)
+
+
+def _synth_melody_bgm(dur_s: float, bpm: float, notes_hz: list[float], bass_hz: list[float],
+                      taiko: bool) -> list[int]:
+    rate = 16000
+    n = int(round(dur_s * rate))
+    buf = [0.0] * n
+    step_s = 60.0 / bpm / 2.0  # 8th note
+    step_n = int(round(step_s * rate))
+    rng = random.Random(42 if taiko else 99)
+    tau = math.tau
+    total_steps = n // step_n
+    for st in range(total_steps):
+        s0 = st * step_n
+        hz = notes_hz[st % len(notes_hz)]
+        if hz > 0:
+            dur = int(step_n * (1.6 if taiko else 1.25))
+            ph = 0.0
+            for i in range(dur):
+                idx = s0 + i
+                if idx >= n:
+                    break
+                u = i / float(dur)
+                env = math.exp(-(3.2 if taiko else 2.6) * u)
+                if i < 36:
+                    env *= i / 36.0
+                ph = (ph + tau * hz / rate) % tau
+                sig = math.sin(ph) + 0.35 * math.sin(2.0 * ph) + 0.14 * math.sin(3.0 * ph)
+                buf[idx] += 7800.0 * env * sig
+        if st % 2 == 0:
+            bhz = bass_hz[(st // 2) % len(bass_hz)]
+            if bhz > 0:
+                dur = int(step_n * 1.9)
+                ph = 0.0
+                for i in range(dur):
+                    idx = s0 + i
+                    if idx >= n:
+                        break
+                    u = i / float(dur)
+                    env = math.exp(-2.4 * u)
+                    if i < 40:
+                        env *= i / 40.0
+                    ph = (ph + tau * bhz / rate) % tau
+                    buf[idx] += 5400.0 * env * (math.sin(ph) + 0.25 * math.sin(2.0 * ph))
+        # Percussion
+        if (taiko and st % 4 in (0, 3)) or (not taiko and st % 2 == 1):
+            dur = int(0.11 * rate)
+            ph = 0.0
+            for i in range(dur):
+                idx = s0 + i
+                if idx >= n:
+                    break
+                u = i / float(dur)
+                env = math.exp(-7.5 * u)
+                if taiko:
+                    hz_d = 135.0 - 65.0 * u
+                    ph = (ph + tau * hz_d / rate) % tau
+                    buf[idx] += 6200.0 * env * (0.75 * math.sin(ph) + 0.25 * (rng.random() * 2.0 - 1.0))
+                else:
+                    buf[idx] += 2600.0 * env * (rng.random() * 2.0 - 1.0)
+    return _norm(buf, 22000)
+
+
+def write_pvzm_v2(out_path: Path, bgm_tracks: list[list[int]], sfx_tracks: list[list[int]]) -> None:
+    entries: list[tuple[int, int, int]] = []
+    payload = bytearray()
+    for trk in bgm_tracks + sfx_tracks:
+        adpcm = encode_ima_adpcm(trk)
+        off = len(payload)
+        payload.extend(adpcm)
+        entries.append((off, len(adpcm), len(trk)))
+    with out_path.open("wb") as f:
+        f.write(struct.pack("<4sIIII", b"PVZM", 2, 16000, len(bgm_tracks), len(sfx_tracks)))
+        for off, blen, scnt in entries:
+            f.write(struct.pack("<III", off, blen, scnt))
+        f.write(payload)
+    print(f"Wrote {out_path.name} ({out_path.stat().st_size:,} B, {len(bgm_tracks)} BGM + {len(sfx_tracks)} SFX)")
+
+
+def pack_fruit_ninja() -> None:
+    # 1. Background (1280x452 dojo wood plank wall)
+    bg_src = Image.open(ART_DIR / "fn_dojo_bg.jpg").convert("RGB")
+    bg_img = crop_cover_aspect(bg_src, W, H)
+    bg_path = OUT_DIR / "fn_bg.bin"
+    with bg_path.open("wb") as f:
+        f.write(struct.pack("<4sIIII", b"PVZB", 1, 1, W, H))
+        f.write(to_rgb565(bg_img))
+    print(f"Wrote {bg_path.name} ({bg_path.stat().st_size:,} B)")
+
+    # 2. Sprites (pre-baked rotation frames for zero runtime sin/cos blitting!)
+    fruits = [
+        ("WATERMELON", "watermelon", 92),
+        ("PINEAPPLE",  "pineapple",  84),
+        ("COCONUT",    "coconut",    74),
+        ("ORANGE",     "orange",     72),
+        ("APPLE",      "apple",      70),
+        ("KIWI",       "kiwi",       66),
+        ("STRAWBERRY", "strawberry", 62),
+        ("STARFRUIT",  "starfruit",  78),
+    ]
+    anims: list[tuple[str, int, list[Image.Image], str]] = []
+    for tag, key, sz in fruits:
+        anims.append((f"FN_ANIM_{tag}_WHOLE",  10, _rot_frames(_draw_fruit_whole(key, sz), 12), "center"))
+        anims.append((f"FN_ANIM_{tag}_HALF_L", 10, _rot_frames(_draw_fruit_half(key, sz, False), 8), "center"))
+        anims.append((f"FN_ANIM_{tag}_HALF_R", 10, _rot_frames(_draw_fruit_half(key, sz, True), 8), "center"))
+    anims.append(("FN_ANIM_BOMB", 10, _rot_frames(_draw_fruit_whole("bomb", 74), 8), "center"))
+    anims.append(("FN_ANIM_BANANA_FREEZE", 10, _rot_frames(_draw_fruit_whole("banana_freeze", 78), 8), "center"))
+    anims.append(("FN_ANIM_BANANA_FRENZY", 10, _rot_frames(_draw_fruit_whole("banana_frenzy", 78), 8), "center"))
+    anims.append(("FN_ANIM_BANANA_DOUBLE", 10, _rot_frames(_draw_fruit_whole("banana_double", 78), 8), "center"))
+    anims.append(("FN_ANIM_POMEGRANATE",   10, _rot_frames(_draw_fruit_whole("pomegranate",   88), 8), "center"))
+
+    pack_pvzs(OUT_DIR / "fn_sprites.bin", HDR_DIR / "fn_assets_ids.h",
+              "DEVKIT_FN_ASSETS_IDS_H", "fn_anim_id_t", "FN_ANIM_COUNT", anims)
+
+    # 3. Audio (1 Oriental Dojo BGM + 10 SFX)
+    # D-minor pentatonic Japanese dojo groove
+    D4, F4, G4, A4, C5, D5, F5 = 293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46
+    mel = [D4, 0, F4, G4, A4, 0, C5, A4, G4, F4, D4, 0, A4, C5, D5, 0,
+           F5, 0, D5, C5, A4, G4, F4, 0, G4, A4, C5, A4, G4, F4, D4, 0]
+    bass = [146.83, 146.83, 174.61, 196.00, 220.00, 196.00, 174.61, 146.83]
+    bgm = _synth_melody_bgm(18.0, 128.0, mel, bass, taiko=True)
+    sfx = [
+        _sfx_layers(140, [(0, 130, 1800, 320, 9000, 5.2, 0.1, 0.85)], 14500),  # 0: WHOOSH
+        _sfx_layers(220, [(0, 140, 480, 140, 11000, 4.8, 0.25, 0.55), (25, 160, 920, 380, 7500, 5.5, 0.2, 0.65)], 19500),  # 1: SPLAT_MELON
+        _sfx_layers(180, [(0, 120, 620, 220, 9500, 5.5, 0.18, 0.50), (15, 120, 1280, 540, 6000, 6.2, 0.1, 0.55)], 18000),  # 2: SPLAT_JUICY
+        _sfx_layers(420, [(0, 180, 659, 665, 9000, 3.0, 0.25, 0.0), (95, 220, 880, 890, 9800, 2.8, 0.25, 0.0), (190, 220, 1175, 1190, 10500, 2.6, 0.3, 0.0)], 21500),  # 3: COMBO
+        _sfx_layers(480, [(0, 200, 784, 1568, 10000, 2.5, 0.35, 0.05), (120, 320, 1568, 1580, 11000, 2.2, 0.3, 0.0)], 22500),  # 4: CRITICAL
+        _sfx_layers(140, [(0, 120, 240, 480, 6500, 4.5, 0.12, 0.25)], 12500),  # 5: THROW
+        _sfx_layers(240, [(0, 230, 2400, 1600, 6500, 2.2, 0.1, 0.90)], 15000),  # 6: BOMB_FUSE
+        _sfx_layers(680, [(0, 640, 130, 34, 14500, 2.6, 0.45, 0.68), (0, 320, 420, 72, 10000, 4.2, 0.25, 0.60)], 25000),  # 7: BOMB_BOOM
+        _sfx_layers(280, [(0, 250, 240, 125, 9200, 3.0, 0.45, 0.10)], 17500),  # 8: MISS
+        _sfx_layers(880, [(0, 840, 220, 212, 11500, 2.2, 0.55, 0.18), (0, 620, 331, 326, 7200, 2.6, 0.40, 0.12)], 23000),  # 9: GONG
+    ]
+    write_pvzm_v2(OUT_DIR / "fn_bgm.bin", [bgm], sfx)
+
+
+def main():
+    import sys
+    sys.path.insert(0, str(REPO))
+    from build import stage_pvz_sd_assets
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    pack_fruit_ninja()
+    print(stage_pvz_sd_assets(REPO / "output/pvz_sd"))
+
+
+if __name__ == "__main__":
+    main()

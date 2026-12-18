@@ -5,10 +5,6 @@
 
 #ifdef CONFIG_IPERF_ENABLE
 
-extern volatile char iperf_exit_flag;
-static int iperf_test_pid1;
-static int iperf_test_pid2;
-
 extern int iperf_main(int argc, char **argv);
 
 static void iperf_test_thread(void *priv)
@@ -44,34 +40,22 @@ static void iperf_test_thread(void *priv)
 #endif
 
     iperf_main(++argc, argv);
+
 }
 #endif
 
 void iperf_test(void)
 {
 #ifdef CONFIG_IPERF_ENABLE
-    if (iperf_test_pid1 == 0 && iperf_test_pid2 == 0) {
-        iperf_exit_flag = 0;
-        thread_fork("iperf_test", 16, 1024, 0, &iperf_test_pid1, iperf_test_thread, "5001");
+    static int iperf_test_pid;
+    if (iperf_test_pid == 0) {
+        thread_fork("iperf_test", 16, 1024, 0, &iperf_test_pid, iperf_test_thread, "5001");
         os_time_dly(2); //防止iperf_main 重入
-        thread_fork("iperf_test2", 16, 1024, 0, &iperf_test_pid2, iperf_test_thread, "5000");
+        thread_fork("iperf_test2", 16, 1024, 0, 0, iperf_test_thread, "5000");
     }
 #endif
 }
 
-void iperf_test_stop(void)
-{
-#ifdef CONFIG_IPERF_ENABLE
-    iperf_exit_flag = 1;
-    if (iperf_test_pid1) {
-        thread_kill(&iperf_test_pid1, KILL_WAIT);
-    }
-    if (iperf_test_pid2) {
-        thread_kill(&iperf_test_pid2, KILL_WAIT);
-    }
-    iperf_exit_flag = 0;
-#endif
-}
 
 #if 0 //iperf2 组播测试
 extern u32 timer_get_ms(void);

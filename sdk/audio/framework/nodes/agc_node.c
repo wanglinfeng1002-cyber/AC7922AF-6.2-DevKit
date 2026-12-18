@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".agc_node.data.bss")
+#pragma data_seg(".agc_node.data")
+#pragma const_seg(".agc_node.text.const")
+#pragma code_seg(".agc_node.text")
 #endif
 #include "jlstream.h"
 #include "app_config.h"

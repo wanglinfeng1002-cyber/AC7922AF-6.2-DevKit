@@ -367,10 +367,6 @@ static void mipi_backlight_ctrl(struct lcd_board_cfg *bd_cfg, u8 on)
         return;
     }
 
-#if defined(CONFIG_WORKSPACE_SYNC_ROTATION) && !WORKSPACE_DISPLAY_BENCH
-    extern int fb_lcd_workspace_first_frame_done(void);
-    if (on && !fb_lcd_workspace_first_frame_done()) return;
-#endif
     // 💡 AC7922AF_DevKit 使用 PB1 (SY7200) 1kHz PWM 软启背光，防止开机瞬间拉低供电
     devkit_backlight_pwm_set(on ? 1 : 0);
 }

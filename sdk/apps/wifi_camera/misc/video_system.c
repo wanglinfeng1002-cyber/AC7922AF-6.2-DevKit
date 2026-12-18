@@ -2,7 +2,6 @@
 #include "system/includes.h"
 #include "video_system.h"
 #include "action.h"
-#include "video_config.h"
 #include "app_msg.h"
 
 extern int video_sys_set_config(struct intent *it);

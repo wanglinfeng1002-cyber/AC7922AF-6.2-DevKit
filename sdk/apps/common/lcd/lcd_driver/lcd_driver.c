@@ -30,7 +30,6 @@ struct lcd_device_info {
     struct lcd_dev_drive *lcd;             ///< 屏驱配置
     struct lcd_board_cfg *bd_cfg;          ///< 板级配置项
     void *lcd_if_hdl;                      ///< spi/mcu屏的接口(spi/pap)句柄
-    int lcd_pid;                           ///< lcd 初始化线程ID
     OS_SEM *lcd_wait_sem;                  ///< 指向等待init完成的信号量
     u8 *draw_buf;                          ///< spi/mcu屏图像大小端转换的存放buf
     int te_id;                             ///< TE的IO的外部中断ID
@@ -632,7 +631,6 @@ int lcd_reinit(u8 lcd_id)
 
     return 0;
 }
-
 static int lcd_dev_init(const struct dev_node *node, void *pdata)
 {
     int lcd_num = 0;
@@ -660,21 +658,9 @@ static int lcd_dev_init(const struct dev_node *node, void *pdata)
     __this->bd_cfg = lcd_bd_cfg_match((char *)NULL, lcd_pdata);
     __this->is_early_init = 1;
 
-    thread_fork("lcd_early_init_task", 30, 1024, 0, &__this->lcd_pid, lcd_early_init_task, (void *)&p->id);
+    thread_fork("lcd_early_init_task", 30, 1024, 0, 0, lcd_early_init_task, (void *)&p->id);
 #endif
 
-    return 0;
-}
-
-static int lcd_dev_uninit(const struct dev_node *node, void *pdata)
-{
-    struct lcd_dev_drive *p = lcd_dev_match(NULL);
-    if (!p) {
-        return 0;
-    }
-    u8 lcd_id = p->id;
-    __this->lcd_wait_sem = NULL;
-    thread_kill(&__this->lcd_pid, KILL_WAIT);
     return 0;
 }
 
@@ -748,9 +734,9 @@ static int __lcd_open(struct lcd_dev_drive *lcd, struct lcd_board_cfg *bd_cfg)
         if ((dev->imd.data_out_endian == MODE_BE) || \
             (dev->imd.info.in_fmt != dev->imd.info.out_fmt)) {
             __this->fmt_need_tran = 1;
-            __this->draw_buf = ui_malloc(dev->imd.info.target_xres * \
-                                         dev->imd.info.target_yres * \
-                                         out_fmt_size_map[dev->imd.info.out_fmt]);
+            __this->draw_buf = malloc(dev->imd.info.target_xres * \
+                                      dev->imd.info.target_yres * \
+                                      out_fmt_size_map[dev->imd.info.out_fmt]);
             if (!__this->draw_buf) {
                 dev_close(__this->lcd_if_hdl);
                 log_error("lcd driver draw buf malloc fail!!!");
@@ -798,9 +784,9 @@ static int __lcd_open(struct lcd_dev_drive *lcd, struct lcd_board_cfg *bd_cfg)
         if ((dev->spi.data_out_endian == MODE_BE) || \
             (dev->spi.info.in_fmt != dev->spi.info.out_fmt)) {
             __this->fmt_need_tran = 1;
-            __this->draw_buf = ui_malloc(dev->spi.info.target_xres * \
-                                         dev->spi.info.target_yres * \
-                                         out_fmt_size_map[dev->imd.info.out_fmt]);
+            __this->draw_buf = malloc(dev->spi.info.target_xres * \
+                                      dev->spi.info.target_yres * \
+                                      out_fmt_size_map[dev->imd.info.out_fmt]);
             if (!__this->draw_buf) {
                 dev_close(__this->lcd_if_hdl);
                 log_error("lcd driver draw buf malloc fail!!!");
@@ -1058,7 +1044,7 @@ static int lcd_dev_close(struct device *device)
             __this->lcd_if_hdl = NULL;
         }
         if (__this->lcd->dev->imd.data_out_endian == MODE_BE) {
-            ui_free(__this->draw_buf);
+            free(__this->draw_buf);
             __this->draw_buf = NULL;
             dma2d_free();
         }
@@ -1074,7 +1060,7 @@ static int lcd_dev_close(struct device *device)
             __this->lcd_if_hdl = NULL;
         }
         if (__this->lcd->dev->spi.data_out_endian == MODE_BE) {
-            ui_free(__this->draw_buf);
+            free(__this->draw_buf);
             __this->draw_buf = NULL;
             dma2d_free();
         }
@@ -1094,10 +1080,10 @@ static int lcd_dev_close(struct device *device)
 
 const struct device_operations lcd_dev_ops = {
     .init  = lcd_dev_init,
-    .uninit = lcd_dev_uninit,
     .open  = lcd_dev_open,
     .ioctl = lcd_dev_ioctl,
     .close = lcd_dev_close,
 };
+
 
 #endif

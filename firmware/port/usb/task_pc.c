@@ -279,6 +279,15 @@ void usb_start(const usb_dev usbfd, u32 class)
 
     if (class & MASSSTORAGE_CLASS) {
 #if TCFG_USB_SLAVE_MSD_ENABLE
+#if defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE
+#if defined(CONFIG_CODEX_USB_SD_TRANSFER) && CONFIG_CODEX_USB_SD_TRANSFER
+        /* 💾 临时 USB 读卡器模式：把 SD0 暴露为可读写 U 盘供电脑拷入素材 */
+        msd_register_disk(usbfd, "sd0", NULL);
+#else
+        /* 🤖 Codex Pet: 唯一的 LUN 是资源区只读驱动 U 盘, 不暴露 SD 卡。 */
+        msd_register_disk(usbfd, "codex_udisk", NULL);
+#endif
+#else
 #if TCFG_MSD_CDROM_ENABLE
         msd_register_disk(usbfd, "cdrom", NULL);
 #endif
@@ -315,6 +324,7 @@ void usb_start(const usb_dev usbfd, u32 class)
 #if TCFG_EXTFLASH_UDISK_ENABLE
         msd_register_disk(usbfd, "extflash", NULL);
 #endif
+#endif /* CONFIG_USB_CODEX_PET_ENABLE */
 
         msd_set_reset_wakeup_handle(usbfd, usb_msd_reset_wakeup);
         if (msd_set_wakeup_handle(usbfd, usb_msd_wakeup)) {

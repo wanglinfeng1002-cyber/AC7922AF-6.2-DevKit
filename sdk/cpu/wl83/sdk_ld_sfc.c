@@ -21,28 +21,17 @@ TLB_SIZE = 0;
 MMU_TAG_ADDR = 0;
 #endif
 
-SDRAM_ORIGIN = 0x18000000;
 SDRAM_SIZE = __SDRAM_SIZE__;
 #ifdef CONFIG_VIDEO_ENABLE
-VIDEO_RAM_SIZE = 128K - 40K;
+VIDEO_RAM_SIZE = 0;
 #else
 VIDEO_RAM_SIZE = 128K;
 #endif
-#if TEE_ENABLE
-TA_MEMORY_SIZE = 0x30000;
-RAM0_SIZE = 0x1196e0 - 0x100000 - BOOT_INFO_SIZE - 128;
-UPDATA_BEG = 0x1196e0 - 128;
-CODE_BEG = 0x8000300;
-#else
 RAM0_SIZE = 0x11fe00 - 0x100000 - BOOT_INFO_SIZE - 128;
 UPDATA_BEG = 0x11fe00 - 128;
 CODE_BEG = 0x8000120;
-#endif
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-FREE_DCACHE_WAY = 0;
-#else
+
 FREE_DCACHE_WAY = TCFG_FREE_DCACHE_WAY; //max is 7
-#endif
 //建议不要占据ICACHE,否则会极大地影响CPU性能以及访问flash的功耗
 FREE_ICACHE0_WAY = 0; //max is 7
 FREE_ICACHE1_WAY = 0; //max is 7
@@ -54,7 +43,7 @@ ICACHE1_RAM_SIZE = FREE_ICACHE1_WAY*4K;
 MEMORY
 {
     rom(rx)             : ORIGIN =  CODE_BEG, LENGTH = __FLASH_SIZE__
-    sdram(rwx)          : ORIGIN =  SDRAM_ORIGIN, LENGTH = SDRAM_SIZE
+    sdram(rwx)          : ORIGIN =  0x18000000, LENGTH = SDRAM_SIZE
     ram0(rwx)           : ORIGIN =  0x100000, LENGTH = RAM0_SIZE
     boot_info(rwx)      : ORIGIN =  0x100000 + RAM0_SIZE, LENGTH = BOOT_INFO_SIZE
     dcache_ram(rw)      : ORIGIN =  0x378000-((FREE_DCACHE_WAY)*4K), LENGTH = FREE_DCACHE_WAY*4K - TLB_SIZE
@@ -74,12 +63,21 @@ SECTIONS
 
         *startup.S.o(.text)
         *(.boot_code)
+        *(.*.text)
+        *(.text*)
 
+#if defined CONFIG_TRUSTZONE_ENABLE
+        . = ALIGN(8);
+        _TRUSTZONE_CODE_START = .;
+        *(.trustzone)
+        . = ALIGN(8);
+        _TRUSTZONE_CODE_END = .;
+#endif
+
+        #include "system/ui/ui.ld"
         #include "system/system_lib_text.ld"
         #include "common/movable/movable_text.ld"
-#if defined CONFIG_AUDIO_ENABLE
         #include "server/media_text.ld"
-#endif
 #if defined CONFIG_BT_ENABLE
         #include "btctrler/btctler_lib_text.ld"
         #include "btstack/btstack_lib_text.ld"
@@ -88,25 +86,14 @@ SECTIONS
         *(*.rf.text.cache.L2.rf_trim)
 #endif
         #include "driver/cpu/wl83/asm/power/ld/power_driver.ld"
-#if defined CONFIG_MEDIA_ENABLE
-        #include "media/media_lib_text.ld"
-        #include "media/framework/section_text.ld"
-        *(.*.cache.L1)
-        *(.*.cache.L2.run)
-#endif
-        *(.*.cache.L2.code)
-        *(.*.text)
-        *(.text*)
 
         . = ALIGN(4);
         _rom_text_code_end = .;
         PROVIDE(rom_text_code_end = .);
 
         *(.*.text.const)
-        *(.*.cache.L2.const)
         *(.rodata*)
 
-        #include "system/ui/ui.ld"
         . = ALIGN(4);
         #include "system/system.ld"
         . = ALIGN(4);
@@ -118,50 +105,13 @@ SECTIONS
     . = ORIGIN(sdram);
     .data ALIGN(32):
     {
-#if defined CONFIG_MEDIA_ENABLE
-        #include "media/media_lib_data.ld"
-        *(.audio.data)
-#endif
-#if defined CONFIG_VIDEO_ENABLE
-        #include "net/server/net_server_data.ld"
-        *(.video.data)
-#endif
-#if defined CONFIG_UI_ENABLE
-        #include "system/driver_data.ld"
-        *(.ui.data)
-#endif
-        *(.app.data)
-        *(.*.liba.data)
         . = ALIGN(4);
     } > sdram
 
     .bss ALIGN(32):
     {
-        *(.wifi_mem_pool)
-#if defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-        *(.memp_memory_x)
-#endif
-#if defined CONFIG_MEDIA_ENABLE
-        #include "media/media_lib_bss.ld"
-        *(.audio.data.bss)
-#endif
-#if defined CONFIG_VIDEO_ENABLE
-        *(.video.data.bss)
-#endif
-#if defined CONFIG_UI_ENABLE
-        *(.ui.data.bss)
-#endif
-        *(.app.data.bss)
-        *(.*.liba.data.bss)
         . = ALIGN(4);
     } > sdram
-
-    _EXT_MEMORY_HEAP_BEGIN = ( . + 31 ) / 32 * 32;
-    PROVIDE(EXT_MEMORY_HEAP_BEGIN = (. + 31) / 32 * 32);
-    _EXT_MEMORY_HEAP_END = SDRAM_ORIGIN + SDRAM_SIZE - 32;
-    PROVIDE(EXT_MEMORY_HEAP_END = SDRAM_ORIGIN + SDRAM_SIZE - 32);
-    _EXT_MEMORY_MALLOC_SIZE = _EXT_MEMORY_HEAP_END - _EXT_MEMORY_HEAP_BEGIN;
-    PROVIDE(EXT_MEMORY_MALLOC_SIZE = _EXT_MEMORY_HEAP_END - _EXT_MEMORY_HEAP_BEGIN);
 
 
     . = ORIGIN(ram0);
@@ -186,6 +136,9 @@ SECTIONS
         PROVIDE(ram_text_code_end = .);
 
         . = ALIGN(4);
+        *(.data)
+
+        . = ALIGN(4);
         *(.volatile_ram)
         *(.non_volatile_ram)
         *(.fft_data)
@@ -201,6 +154,14 @@ SECTIONS
 #endif
         . = ALIGN(4);
         #include "system/system_data.ld"
+        . = ALIGN(4);
+        #include "net/server/net_server_data.ld"
+#if defined CONFIG_BT_ENABLE
+        . = ALIGN(4);
+        #include "btctrler/btctler_lib_data.ld"
+        . = ALIGN(4);
+        #include "btstack/btstack_lib_data.ld"
+#endif
         #include "common/movable/movable_data.ld"
 
         . = ALIGN(4);
@@ -213,11 +174,27 @@ SECTIONS
 
     .ram0_bss ALIGN(4) (NOLOAD):
     {
+#if defined CONFIG_BT_ENABLE
+        #include "btctrler/btctler_lib_bss.ld"
+        #include "btstack/btstack_lib_bss.ld"
+        *(.bt_dma)
+#endif
         . = ALIGN(4);
         *(.power_driver.data.bss)
 
         . = ALIGN(4);
         *(.debug_exception.data.bss)
+
+        . = ALIGN(4);
+        *(.bss)
+#if defined CONFIG_CXX_SUPPORT
+        *(.bss.*)
+#endif
+        *(COMMON)
+        *(.mem_heap)
+#if TCFG_FREE_DCACHE_WAY < 7
+        *(.memp_memory_x)
+#endif
 
         . = ALIGN(4);
         *(.os_port_bss)
@@ -247,7 +224,6 @@ SECTIONS
         _stack_info_end = .;
         PROVIDE(stack_info_end = .);
 
-        *(.bt_dma)
         *(.sram)
 
         . = ALIGN(4);
@@ -350,7 +326,6 @@ SECTIONS
         dlog_seg_end = .;
     } > dlog0
 
-
 /********************************************/
     //dcache_ram由于设计时CPU0访问优先级总比CPU1高，导致双核不能当代码区会导致内核死锁，只能用来做数据存储
     . = ORIGIN(dcache_ram);
@@ -361,6 +336,9 @@ SECTIONS
 
     .dcache_ram_bss ALIGN(4) (NOLOAD):
     {
+#if TCFG_FREE_DCACHE_WAY == 7
+        *(.memp_memory_x)
+#endif
         . = ALIGN(4); // must at tail, make ram0_data size align 4
     } > dcache_ram
 
@@ -368,39 +346,13 @@ SECTIONS
     . =ORIGIN(video_ram);
     .video_ram_data ALIGN(4):
     {
-#if defined CONFIG_BT_ENABLE
-        . = ALIGN(4);
-        #include "btctrler/btctler_lib_data.ld"
-        . = ALIGN(4);
-        #include "btstack/btstack_lib_data.ld"
-#endif
-        . = ALIGN(4);
-        *(.data)
-
         . = ALIGN(4); // must at tail, make ram0_data size align 4
     } > video_ram
 
     .video_ram_bss ALIGN(4) (NOLOAD):
     {
-#if defined CONFIG_BT_ENABLE
-        #include "btctrler/btctler_lib_bss.ld"
-        #include "btstack/btstack_lib_bss.ld"
-#endif
-        . = ALIGN(4);
-#if !defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-        *(.memp_memory_x)
-#endif
-        *(.bss)
-#if defined CONFIG_CXX_SUPPORT
-        *(.bss.*)
-#endif
-        *(COMMON)
-
-        . = ALIGN(32); // must at tail, make ram0_data size align 32
+        . = ALIGN(4); // must at tail, make ram0_data size align 4
     } > video_ram
-
-    PROVIDE(VIDEO_RAM_HEAP_BEGIN = .);
-    PROVIDE(VIDEO_RAM_HEAP_SIZE = 0x7f20000 - VIDEO_RAM_HEAP_BEGIN);
 }
 
     text_begin = ADDR(.text);
@@ -419,16 +371,14 @@ SECTIONS
     _dcache_ram_bss_size = SIZEOF(.dcache_ram_bss);
     PROVIDE(dcache_ram_bss_size = SIZEOF(.dcache_ram_bss));
 
-    _video_ram_bss_vma = ADDR(.video_ram_bss);
-    _video_ram_bss_size = SIZEOF(.video_ram_bss);
-    PROVIDE(video_ram_bss_size = SIZEOF(.video_ram_bss));
-
-#ifdef CONFIG_LZ4_DATA_CODE_ENABLE
-
     _dcache_ram_data_vma = ADDR(.dcache_ram_data);
     _dcache_ram_data_lma = text_begin + SIZEOF(.text);
     _dcache_ram_data_size = SIZEOF(.dcache_ram_data);
     PROVIDE(dcache_ram_data_size = SIZEOF(.dcache_ram_data));
+
+    _video_ram_bss_vma = ADDR(.video_ram_bss);
+    _video_ram_bss_size = SIZEOF(.video_ram_bss);
+    PROVIDE(video_ram_bss_size = SIZEOF(.video_ram_bss));
 
     _video_ram_data_vma = ADDR(.video_ram_data);
     _video_ram_data_lma = text_begin + SIZEOF(.text) + SIZEOF(.dcache_ram_data);
@@ -444,30 +394,6 @@ SECTIONS
     data_lma = text_begin + SIZEOF(.text) + SIZEOF(.dcache_ram_data) + SIZEOF(.video_ram_data) + SIZEOF(.ram0_data);
     data_size = SIZEOF(.data);
     PROVIDE(data_size = SIZEOF(.data));
-
-#else
-
-    data_vma = ADDR(.data);
-    data_lma = text_begin + SIZEOF(.text);
-    data_size = SIZEOF(.data);
-    PROVIDE(data_size = SIZEOF(.data));
-
-    _dcache_ram_data_vma = ADDR(.dcache_ram_data);
-    _dcache_ram_data_lma = text_begin + SIZEOF(.text) + SIZEOF(.data);
-    _dcache_ram_data_size = SIZEOF(.dcache_ram_data);
-    PROVIDE(dcache_ram_data_size = SIZEOF(.dcache_ram_data));
-
-    _video_ram_data_vma = ADDR(.video_ram_data);
-    _video_ram_data_lma = text_begin + SIZEOF(.text) + SIZEOF(.data) + SIZEOF(.dcache_ram_data);
-    _video_ram_data_size = SIZEOF(.video_ram_data);
-    PROVIDE(video_ram_data_size = SIZEOF(.video_ram_data));
-
-    _ram0_data_vma = ADDR(.ram0_data);
-    _ram0_data_lma = text_begin + SIZEOF(.text) + SIZEOF(.data) + SIZEOF(.dcache_ram_data) + SIZEOF(.video_ram_data);
-    _ram0_data_size = SIZEOF(.ram0_data);
-    PROVIDE(ram0_data_size = SIZEOF(.ram0_data));
-
-#endif
 
     bank_code_load_addr = _ram0_data_lma;
     common_code_run_addr = _ram0_data_vma;

@@ -1,5 +1,4 @@
 #include "logo_show.h"
-#include "video_config.h"
 #include "app_config.h"
 
 #ifdef CONFIG_UI_ENABLE

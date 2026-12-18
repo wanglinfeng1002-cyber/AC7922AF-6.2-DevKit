@@ -5,7 +5,6 @@
  ******************************************************************************************/
 
 #include "asm/iic.h"
-#include "video_config.h"
 #include "asm/isp_dev.h"
 #include "asm/isp_alg.h"
 #include "gpio.h"

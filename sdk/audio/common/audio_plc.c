@@ -1,15 +1,14 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_plc.data.bss")
+#pragma data_seg(".audio_plc.data")
+#pragma const_seg(".audio_plc.text.const")
+#pragma code_seg(".audio_plc.text")
 #endif
 
 #include "PLC.h"
 #include "os/os_api.h"
 #include "audio_config.h"
 #include "effects/AudioEffect_DataType.h"
-#include "media_memory.h"
 #include "media/audio_splicing.h"
 #include "app_config.h"
 
@@ -46,7 +45,7 @@ void *audio_plc_open(u16 sr, u16 ch_num, af_DataType *dataTypeobj)
 {
     PLC_LOG("audio_plc_open:%d\n", sr);
 
-    audio_plc_t *plc = media_zalloc(AUD_MODULE_MUSIC_PLC, sizeof(audio_plc_t));
+    audio_plc_t *plc = zalloc(sizeof(audio_plc_t));
     if (!plc) {
         return NULL;
     }
@@ -60,13 +59,13 @@ void *audio_plc_open(u16 sr, u16 ch_num, af_DataType *dataTypeobj)
 
     int run_buf_size = PLC_query(&plc_parm, dataTypeobj);
     if (run_buf_size <= 0) {
-        media_free(plc);
+        free(plc);
         return NULL;
     }
 
-    plc->run_buf = media_malloc(AUD_MODULE_MUSIC_PLC, run_buf_size); /*buf_size:1040*/
+    plc->run_buf = malloc(run_buf_size); /*buf_size:1040*/
     if (!plc->run_buf) {
-        media_free(plc);
+        free(plc);
         return NULL;
     }
 
@@ -75,8 +74,8 @@ void *audio_plc_open(u16 sr, u16 ch_num, af_DataType *dataTypeobj)
     int err = PLC_init(plc->run_buf, &plc_parm, dataTypeobj);
     if (err) {
         PLC_LOG("PLC_init err:%d", err);
-        media_free(plc->run_buf);
-        media_free(plc);
+        free(plc->run_buf);
+        free(plc);
         return NULL;
     }
 
@@ -185,12 +184,12 @@ int audio_plc_close(void *_plc)
     os_mutex_pend(&plc->mutex, 0);
     plc->state = PLC_STA_CLOSE;
     if (plc->run_buf) {
-        media_free(plc->run_buf);
+        free(plc->run_buf);
         plc->run_buf = NULL;
     }
     os_mutex_post(&plc->mutex);
     os_mutex_del(&plc->mutex, OS_DEL_ALWAYS);
-    media_free(plc);
+    free(plc);
     PLC_LOG("audio_plc_close succ\n");
     return 0;
 }

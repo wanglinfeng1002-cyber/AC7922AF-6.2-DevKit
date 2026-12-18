@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".eq_demo.data.bss")
+#pragma data_seg(".eq_demo.data")
+#pragma const_seg(".eq_demo.text.const")
+#pragma code_seg(".eq_demo.text")
 #endif
 
 #include "effects/effects_adj.h"
@@ -89,10 +89,10 @@ void user_eq_update_file_parm_demo()
     char cfg_index        = 0;               //目标配置项序号（当前节点无多参数组，cfg_index是0）
     int ret = jlstream_read_form_node_info_base(mode_index, node_name, cfg_index, &info);
     if (!ret) {
-        struct eq_tool *tab = media_zalloc(AUD_MODULE_DEFAULT, info.size);
+        struct eq_tool *tab = zalloc(info.size);
         if (!jlstream_read_form_cfg_data(&info, tab)) {
             printf("user eq cfg parm read err\n");
-            media_free(tab);
+            free(tab);
             return;
         }
 
@@ -113,7 +113,7 @@ void user_eq_update_file_parm_demo()
             memcpy(&eff.param.seg, &tab->seg[j], sizeof(struct eq_seg_info));
             jlstream_set_node_param(NODE_UUID_EQ, node_name, &eff, sizeof(eff));//更新滤波器系数
         }
-        media_free(tab);
+        free(tab);
     }
 }
 

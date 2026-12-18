@@ -3,8 +3,8 @@
 ROOT := $(abspath .)
 SDK := $(ROOT)/sdk
 APP := $(ROOT)/firmware
+PORT := $(ROOT)/firmware/port
 TARGET := test
-PANEL_SOURCES := firmware/lcd_axs15260d.c firmware/touch_axs15260.c
 OUT_DIR := $(ROOT)/.build/$(TARGET)
 TOOL_DIR ?= $(ROOT)/tools/pi32/bin
 BUILD_DIR ?= $(OUT_DIR)/obj
@@ -13,22 +13,17 @@ OUT_ELF ?= $(OUT_DIR)/$(TARGET).elf
 OBJ_FILE := $(BUILD_DIR)/objects.rsp
 MAP_FILE := $(OUT_DIR)/$(TARGET).map
 
+ifneq ($(OS),Windows_NT)
+$(error 本独立工程仅支持随包提供的 Windows 工具链)
+endif
 ifneq ($(abspath $(BUILD_DIR))|$(abspath $(PACK_DIR))|$(abspath $(OUT_ELF)),$(OUT_DIR)/obj|$(OUT_DIR)/pack|$(OUT_DIR)/$(TARGET).elf)
 $(error 构建产物必须位于 $(OUT_DIR) 下)
 endif
 
-ifeq ($(JL_LINUX),1)
-CC := /opt/jieli/common/bin/clang
-LD := /opt/jieli/pi32v2/bin/lto-wrapper
-MKDIR := mkdir -p
-else ifeq ($(OS),Windows_NT)
 CC := "$(TOOL_DIR)/clang.exe"
 LD := "$(TOOL_DIR)/pi32v2-lto-wrapper.exe"
 # Python's mkdir accepts drive-qualified paths reliably, unlike the vendor mkdir helper.
 MKDIR := python -c "import pathlib,sys; pathlib.Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)"
-else
-$(error 请在仓库根目录运行 python3 build.py)
-endif
 
 CFLAGS := \
 	-target pi32v2 \
@@ -76,10 +71,10 @@ SDK_INCLUDE_DIRS := include_lib include_lib/newlib/include include_lib/driver \
     include_lib/utils include_lib/utils/syscfg include_lib/utils/event include_lib/btctrler \
     include_lib/btctrler/port/wl83 apps apps/common/include \
     apps/common/system apps/common/system/perf_counter apps/common/lcd/include \
-    apps/common/dma2d_gpu apps/common/video
+    apps/common/dma2d_gpu
 INCLUDES := -I$(APP) $(addprefix -I$(SDK)/,$(SDK_INCLUDE_DIRS))
 
-SOURCE_PATHS := firmware/app_main.c firmware/board.c $(PANEL_SOURCES) \
+SOURCE_PATHS := firmware/app_main.c firmware/board.c firmware/lcd_axs15260d.c firmware/touch_axs15260.c \
     firmware/sgm41542s.c \
     sdk/cpu/wl83/setup.c sdk/cpu/wl83/adc_api.c sdk/cpu/wl83/debug.c sdk/cpu/wl83/debug_exception.c \
     sdk/apps/common/config/user_cfg.c sdk/apps/common/config/log_config/lib_driver_config.c \
@@ -156,7 +151,7 @@ endif
 .DELETE_ON_ERROR:
 
 all:
-	$(QUIET) python "$(ROOT)/build.py" --target $(TARGET) $(if $(filter 1,$(BIST)),--bist) --tool-dir "$(TOOL_DIR)"
+	$(QUIET) python "$(ROOT)/build.py" --target $(TARGET) --tool-dir "$(TOOL_DIR)"
 
 build: $(OUT_ELF) $(PACK_INPUTS)
 

@@ -8,7 +8,6 @@
 #include "action.h"
 #include "lcd_config.h"
 #include "app_msg.h"
-#include "app_memory.h"
 
 #define AUDIO_DEC_BUF_SIZE  64 * 1024
 
@@ -41,7 +40,6 @@ const char *dec_path[DEC_PATH_NUM][2] = {
 extern int video_dec_change_status(struct video_dec_hdl *, struct intent *it);
 extern int video_dec_set_config(struct video_dec_hdl *, struct intent *it);
 extern int video_dec_get_config(struct intent *it);
-extern const int config_ext_memory_manager_enable;
 
 struct video_dec_hdl dec_handler;
 
@@ -555,7 +553,7 @@ static int video_dec_get_frame(void)
         return 0;
     }
 
-    img_buf = video_malloc(img_size);
+    img_buf = malloc(img_size);
     if (!img_buf) {
         log_e("img_buf malloc err");
         goto exit;
@@ -582,7 +580,7 @@ static int video_dec_get_frame(void)
 
 exit:
     if (img_buf) {
-        video_free(img_buf);
+        free(img_buf);
         img_buf = NULL;
     }
     if (fp) {
@@ -1135,7 +1133,7 @@ static int msg_handler(struct application *app, int *msg)
         /* it = (struct intent*)(*(int*)(msg[1])); */
         printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
         ret = video_dec_change_status(__this, it);
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_DEC_SET_CONFIG:
@@ -1149,7 +1147,7 @@ static int msg_handler(struct application *app, int *msg)
         /* ret = dec_set_config(__this, it); */
         /* #else */
         ret = video_dec_set_config(__this, it);
-        app_free(it);
+        free(it);
         it = NULL;
         /* #endif */
         break;
@@ -1165,7 +1163,7 @@ static int msg_handler(struct application *app, int *msg)
         printf("fd:%p, path:%s", it->data, it->exdata);
         strcpy(__this->cur_path, (char *)it->exdata);
         dec_open_file();
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_DEC_PREV_NEXT_CONTROL:
@@ -1197,7 +1195,7 @@ static int msg_handler(struct application *app, int *msg)
             }
         }
         printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_DEC_CONTROL:
@@ -1218,7 +1216,7 @@ static int msg_handler(struct application *app, int *msg)
         /* it = (struct intent*)(*(int*)(msg[1])); */
         printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
         video_dec_set_speed(*(float *)it->exdata);
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_DEC_CUR_PAGE:

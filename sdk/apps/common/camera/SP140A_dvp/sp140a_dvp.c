@@ -1,5 +1,4 @@
 #include "app_config.h"
-#include "video_config.h"
 #include "device/iic.h"
 #include "asm/iic.h"
 #include "asm/isp_dev.h"

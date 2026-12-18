@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "jlstream.h"
 #include "media/audio_base.h"
 #include "effects/effects_adj.h"
@@ -21,6 +15,11 @@
 
 #if (defined(TCFG_LHDC_X_NODE_ENABLE) && TCFG_LHDC_X_NODE_ENABLE)
 
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma code_seg(".lhdc_x.text")
+#pragma data_seg(".lhdc_x.data")
+#pragma const_seg(".lhdc_x.text.const")
+#endif
 
 struct lhdc_x_node_hdl {
     char name[16];

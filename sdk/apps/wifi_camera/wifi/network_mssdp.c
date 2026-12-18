@@ -1,6 +1,4 @@
 #include "mssdp/mssdp.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "device/device.h"
 #include "camera.h"
 #include "fs/fs.h"

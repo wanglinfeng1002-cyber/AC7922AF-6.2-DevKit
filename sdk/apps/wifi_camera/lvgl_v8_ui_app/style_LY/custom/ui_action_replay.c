@@ -11,7 +11,6 @@ uint8_t lock_all_flag = 1;
 #include "fs/fs.h"
 #include "video_dec_server.h"
 #include "video_dec.h"
-#include "lcd_config.h"
 
 #define FILE_DISP_REVERSE_ORDER 1
 struct replay_info {
@@ -57,7 +56,6 @@ struct replay_info {
 
 extern u8 deleting_flag;
 static struct replay_info handler;
-extern const int config_ext_memory_manager_enable;
 #define __this  (&handler)
 #define sizeof_this     (sizeof(struct replay_info))
 void post_msg2_dec(int mode)
@@ -295,7 +293,7 @@ int gui_set_video_volume(void)
 int browser_open_file(void *p, char *path, char *name)
 {
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     if (strcmp(lv_fs_get_ext(name), "jpg") == 0 || strcmp(lv_fs_get_ext(name), "JPG") == 0) {
         __this->type = 0;   //文件为jpg
     } else {
@@ -324,7 +322,7 @@ void dec_video_prev_next(u32 mode)
     }
 #endif
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     printf("it:%p", it);
     init_intent(it);
     it->exdata = mode;
@@ -364,7 +362,7 @@ void lock_file_callback(void *priv, int err)
 static void cfun_dec_lock_all(u8 lock_flag)
 {
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     if (lock_flag) {
         it->data = "lock:all";
@@ -380,7 +378,7 @@ static void cfun_dec_lock_all(u8 lock_flag)
 static void cfun_dec_lock()
 {
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     if (__this->is_lock) {
         init_intent(it);
         it->data = "unlock:cur";
@@ -409,7 +407,7 @@ static void cfun_dec_delete(void)
     deleting_flag = 1;
     __this->refresh_flag = 1;
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     it->data = "del:cur";
     it->exdata = (const char *)__this->edit_fd;
@@ -420,7 +418,7 @@ static void cfun_dec_delete(void)
 static void cfun_dec_delete_all(void)
 {
     struct intent *it;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     deleting_flag = 1;
     __this->refresh_flag = 1;
@@ -494,9 +492,8 @@ void video_dec_edit_files(u8 mode)
             FILE *fp = fselect(fs, FSEL_BY_NUMBER, __this->file_num - i);
             fget_name(fp, file_name, sizeof(file_name));
             char *file_path;
-            ui_asprintf(&file_path, "%s%s", text_dir, file_name);
+            asprintf(&file_path, "%s%s", text_dir, file_name);
             printf("edit cur file: %s\n", file_path);
-            ui_free(file_path);
             __this->edit_fd = NULL;
             __this->edit_fd = fp;  //edit_fd会传到video_dec下对文件进行加锁或者删除
             int attr;
@@ -598,9 +595,8 @@ int get_focused_file(void)
 #if 1
     char *file_path;
     fget_name(fp, file_name, sizeof(file_name));
-    ui_asprintf(&file_path, "%s%s", text_dir, file_name);
+    asprintf(&file_path, "%s%s", text_dir, file_name);
     printf("edit cur file: %s\n", file_path);
-    ui_free(file_path);
 #endif
     fget_attr(fp, &attr);
     if (attr & F_ATTR_RO) {
@@ -649,7 +645,7 @@ void lock_flie(uint8_t file_num, uint8_t lock)
     lv_obj_t *lock_icon_obj = NULL;
     uint32_t video_file_num = 0;
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     lv_ui_video_file *ui_scr = ui_get_scr_ptr(&guider_ui, GUI_SCREEN_VIDEO_FILE);
     if (!ui_scr) {
@@ -708,7 +704,7 @@ void lock_flie(uint8_t file_num, uint8_t lock)
 void speed_change(int index)
 {
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     float speed;
 

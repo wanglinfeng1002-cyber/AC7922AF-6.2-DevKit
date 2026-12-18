@@ -3,7 +3,6 @@
 /*H63  ID: 0x0A 0x63*/
 
 #include "device/iic.h"
-#include "video_config.h"
 #include "asm/iic.h"
 #include "asm/isp_dev.h"
 #include "gpio.h"

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".wasnon_asr.data.bss")
+#pragma data_seg(".wanson_asr.data")
+#pragma const_seg(".wasnon_asr.text.const")
+#pragma code_seg(".wanson_asr.text")
 #endif
 /*****************************************************************
 >file name : wanson_asr.c
@@ -198,7 +198,7 @@ int wanson_platform_asr_open(void)
         return 0;
     }
 
-    struct wanson_platform_asr_context *asr = (struct wanson_platform_asr_context *)media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct wanson_platform_asr_context));
+    struct wanson_platform_asr_context *asr = (struct wanson_platform_asr_context *)zalloc(sizeof(struct wanson_platform_asr_context));
 
     if (!asr) {
         return -ENOMEM;
@@ -215,7 +215,7 @@ int wanson_platform_asr_open(void)
     return 0;
 __err:
     if (asr) {
-        media_free(asr);
+        free(asr);
     }
     return err;
 }
@@ -227,14 +227,14 @@ void wasnson_platform_asr_close(void)
     }
 
     if (__this) {
-        OS_SEM *sem = (OS_SEM *)media_malloc(AUD_MODULE_SMART_VOICE, sizeof(OS_SEM));
+        OS_SEM *sem = (OS_SEM *)malloc(sizeof(OS_SEM));
         os_sem_create(sem, 0);
         smart_voice_core_post_msg(2, SMART_VOICE_MSG_MIC_CLOSE, (int)sem);
         os_sem_pend(sem, 0);
         os_sem_del(sem, OS_DEL_ALWAYS);
-        media_free(sem);
+        free(sem);
         smart_voice_core_free();
-        media_free(__this);
+        free(__this);
         __this = NULL;
     }
 }
@@ -242,7 +242,7 @@ void wasnson_platform_asr_close(void)
 void wanson_asr_hdl_free()
 {
     if (__this) {
-        media_free(__this);
+        free(__this);
         __this = NULL;
     }
 }

@@ -3,9 +3,6 @@
 #include "timer.h"
 #include "event/key_event.h"
 #include "event/touch_event.h"
-#if WORKSPACE_OPTIMIZED
-#include "system/spinlock.h"
-#endif
 #include "lvgl.h"
 extern uint32_t timer_get_ms(void);
 
@@ -25,42 +22,8 @@ enum {
     UI_MSG_SUSPEND,
     UI_MSG_RESUME,
     UI_MSG_RPC_FUNC,
-#if WORKSPACE_OPTIMIZED
-    UI_MSG_WORKSPACE_WAKE,
-#endif
 };
 
-#if WORKSPACE_OPTIMIZED
-static DEFINE_SPINLOCK(workspace_event_lock);
-static unsigned workspace_events;
-
-void workspace_ui_notify(enum workspace_ui_event event)
-{
-    spin_lock(&workspace_event_lock);
-    bool wake = workspace_events == 0;
-    workspace_events |= event;
-    spin_unlock(&workspace_event_lock);
-    if (wake) {
-        int message = UI_MSG_WORKSPACE_WAKE;
-        /* A full queue already has a message that will drive the drain. */
-        os_taskq_post_type(LVGL_TASK_NAME, Q_USER, 1, &message);
-    }
-}
-
-static void workspace_ui_drain(void)
-{
-    spin_lock(&workspace_event_lock);
-    unsigned events = workspace_events;
-    workspace_events = 0;
-    spin_unlock(&workspace_event_lock);
-    if (!events) return;
-    lv_lock();
-    if (events & WORKSPACE_UI_DISPLAY) workspace_display_complete();
-    if (events & WORKSPACE_UI_VIDEO) workspace_video_update();
-    if (events & WORKSPACE_UI_LINK) workspace_link_update();
-    lv_unlock();
-}
-#endif
 
 
 enum LVGL_Q_USER_TYPE {
@@ -484,7 +447,7 @@ _WEAK_ void lvgl_v9_gui_init(void)
     lv_monkey_set_enable(lv_monkey_create(&monkey_encode_config), true);
 #endif
 
-    /* lv_demo_benchmark(); */
+    lv_demo_benchmark();
     /*lv_demo_widgets();*/
     /*lv_demo_keypad_encoder();*/
 }
@@ -504,7 +467,11 @@ void lvgl_main_task(void *priv)
     //刷新第一帧不需要事件触发
     time_till_next = lv_timer_handler();
     if (time_till_next != 0xFFFFFFFF) {
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+        lvgl_timeout_id = sys_hi_timeout_add(NULL, lvgl_timer_event_timeout, time_till_next ? time_till_next : 1);
+#else
         sys_hi_timeout_add(NULL, lvgl_timer_event_timeout, time_till_next);
+#endif
     }
 
     while (1) {
@@ -576,9 +543,7 @@ void lvgl_main_task(void *priv)
         if (lvgl_suspend_flag) {
             time_till_next = 0xFFFFFFFF;
         } else {
-#if WORKSPACE_OPTIMIZED
-            workspace_ui_drain();
-#endif
+
             time_till_next = lv_timer_handler();
         }
 
@@ -592,17 +557,29 @@ void lvgl_main_task(void *priv)
                 if (lvgl_timerout_msg_remain_flag == 2) { //定时器超时消息已经被消耗掉
                     lvgl_timerout_msg_remain_flag = 0;
                     /* printf("lvgl add timeout msg %d\r\n",time_till_next); */
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+                    lvgl_timeout_id = sys_hi_timeout_add(NULL, lvgl_timer_event_timeout, time_till_next ? time_till_next : 1);
+#else
                     lvgl_timeout_id = sys_timeout_add(NULL, lvgl_timer_event_timeout, time_till_next < 3 ? 3 : time_till_next); //FIX_ME:系统未支持1ms时间超时释放cpu
+#endif
                 } else if (lvgl_timerout_msg_remain_flag == 1) { //超时函数已跑起，并且post消息成功，但是消息还在队列内未消耗
                     lvgl_timerout_msg_remain_flag = 0;
                     if (os_taskq_del_type(LVGL_TASK_NAME, Q_EVENT)) {
                         //puts("lvgl_timeout_event_del err\r\n"); //有可能由于超时定时器和lvgl任务不同gpu导致lvgl_timerout_msg_remain_flag执行乱序,不过不会造成不良影响
                     }
                     /* printf("lvgl add timeout msg %d\r\n", time_till_next); */
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+                    lvgl_timeout_id = sys_hi_timeout_add(NULL, lvgl_timer_event_timeout, time_till_next ? time_till_next : 1);
+#else
                     lvgl_timeout_id = sys_timeout_add(NULL, lvgl_timer_event_timeout, time_till_next < 3 ? 3 : time_till_next); //FIX_ME:系统未支持1ms时间超时释放cpu
+#endif
                 } else { //超时函数未跑起
                     if (lvgl_timeout_id) {
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+                        sys_hi_timeout_modify(lvgl_timeout_id, time_till_next ? time_till_next : 1);
+#else
                         sys_timer_modify(lvgl_timeout_id, time_till_next < 3 ? 3 : time_till_next); //有可能由于超时函数已经跑起修改不成功,但是也没所谓,  主要担心修改到其他ID的注册定时器
+#endif
                     }
                 }
             }

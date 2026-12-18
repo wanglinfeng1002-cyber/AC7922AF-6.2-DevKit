@@ -26,9 +26,6 @@
 <Add option="-mllvm -pi32v2-large-program=true" />
 <Add option="-fms-extensions" />
 <Add option="-DSUPPORT_MS_EXTENSIONS" />
-<Add option="-DAUDIO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DVIDEO_SUPPORT_MS_EXTENSIONS" />
-<Add option="-DUI_SUPPORT_MS_EXTENSIONS" />
 <Add option="-w" />
 <Add option="-DCONFIG_RELEASE_ENABLE" />
 <Add option="-DCONFIG_CPU_WL83" />
@@ -166,7 +163,6 @@
 <Unit filename="../../../../../apps/common/rf_fcc_tool/wifi_adaptivity.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../../apps/common/system/init.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../../apps/common/system/init_expand.c"><Option compilerVer="CC"/></Unit>
-<Unit filename="../../../../../apps/common/system/mem_mmu.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../../apps/common/system/perf_counter/example/main.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../../apps/common/system/perf_counter/perf_counter.c"><Option compilerVer="CC"/></Unit>
 <Unit filename="../../../../../apps/common/system/perf_counter/perf_counter.h" />
@@ -380,7 +376,6 @@
 <Unit filename="../../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_struct.h" />
 <Unit filename="../../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_types.h" />
 <Unit filename="../../../../../include_lib/net/mbedtls_3_4_0/psa/crypto_values.h" />
-<Unit filename="../../../../../include_lib/net/net_memory.h" />
 <Unit filename="../../../../../include_lib/net/server/net_server.h" />
 <Unit filename="../../../../../include_lib/net/version.z.S" />
 <Unit filename="../../../../../include_lib/net/web_socket/websocket_api.h" />

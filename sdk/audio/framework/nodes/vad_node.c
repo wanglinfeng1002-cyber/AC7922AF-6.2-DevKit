@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "vad_node.h"
 #include "jlstream.h"
 #include "generic/circular_buf.h"
@@ -97,13 +91,13 @@ static void vad_node_handle_frame(struct stream_iport *iport, struct stream_note
     if (hdl->start) {
         if (hdl->input_buf_len < (frame->len + 640)) {
             if (hdl->input_buf) {
-                media_free(hdl->input_buf);
+                free(hdl->input_buf);
             }
             hdl->input_buf_len = 2 * 1024;
             if (hdl->input_buf_len < frame->len + 640) {
                 hdl->input_buf_len = frame->len + 640;
             }
-            hdl->input_buf = (u8 *)media_malloc(AUD_MODULE_FRAMEWORK_NODE, hdl->input_buf_len);
+            hdl->input_buf = (u8 *)zalloc(hdl->input_buf_len);
             if (!hdl->input_buf) {
                 log_error("vad input_buf malloc fail!");
                 return;
@@ -199,7 +193,7 @@ static void vad_node_release(struct stream_node *node)
             hdl->vad = NULL;
         }
         if (hdl->input_buf) {
-            media_free(hdl->input_buf);
+            free(hdl->input_buf);
         }
     }
 }

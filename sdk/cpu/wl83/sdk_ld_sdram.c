@@ -79,7 +79,13 @@ SECTIONS
 
         *startup.S.o(.text)
         *(.boot_code)
-
+#if defined CONFIG_TRUSTZONE_ENABLE
+        . = ALIGN(8);
+        _TRUSTZONE_CODE_START = .;
+        *(.trustzone)
+        . = ALIGN(8);
+        _TRUSTZONE_CODE_END = .;
+#endif
 #if !defined CONFIG_SFC_ENABLE
         *(.dlmalloc_code)
         *(.mem_heap_code)
@@ -156,7 +162,6 @@ SECTIONS
 
         . = ALIGN(4);
         #include "system/system_data.ld"
-        #include "system/driver_data.ld"
         . = ALIGN(4);
         #include "net/server/net_server_data.ld"
 #if defined CONFIG_BT_ENABLE
@@ -178,15 +183,7 @@ SECTIONS
 #endif
 #if defined CONFIG_MEDIA_ENABLE
         #include "media/media_lib_data.ld"
-        *(.audio.data)
 #endif
-#if defined CONFIG_VIDEO_ENABLE
-        *(.video.data)
-#endif
-#if defined CONFIG_UI_ENABLE
-        *(.ui.data)
-#endif
-        *(.app.data)
         . = ALIGN(4);
         *(.debug_exception.debug_text)
         *(.debug_exception.debug_const)
@@ -206,15 +203,8 @@ SECTIONS
 #endif
 #if defined CONFIG_MEDIA_ENABLE
         #include "media/media_lib_bss.ld"
-        *(.audio.data.bss)
 #endif
-#if defined CONFIG_VIDEO_ENABLE
-        *(.video.data.bss)
-#endif
-#if defined CONFIG_UI_ENABLE
-        *(.ui.data.bss)
-#endif
-        *(.app.data.bss)
+
         . = ALIGN(4);
         *(.debug_exception.data.bss)
 
@@ -427,9 +417,6 @@ SECTIONS
     {
         . = ALIGN(4); // must at tail, make ram0_data size align 4
     } > video_ram
-
-    PROVIDE(VIDEO_RAM_HEAP_BEGIN = .);
-    PROVIDE(VIDEO_RAM_HEAP_SIZE = 0x7f20000 - VIDEO_RAM_HEAP_BEGIN);
 }
 
     text_begin = ADDR(.text);

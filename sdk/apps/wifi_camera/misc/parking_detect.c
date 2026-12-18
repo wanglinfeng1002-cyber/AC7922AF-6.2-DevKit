@@ -5,7 +5,6 @@
 *****************************************************************/
 
 #include "app_config.h"
-#include "video_config.h"
 #include "system/includes.h"
 #include "device/device.h"
 #include "device_event.h"
@@ -322,14 +321,6 @@ static int uvc_event_handler(void *priv, int event)
 
 static void video_device_event_handler(struct sys_event *sys_eve)
 {
-
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI/业务模块已卸载, 其静态数据在sdram不可访问, 事件直接忽略
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return;
-    }
-#endif
     int id = 0;
     struct device_event *device_eve = (struct device_event *) sys_eve->payload;
     /* #ifdef CONFIG_VIDEO1_ENABLE */

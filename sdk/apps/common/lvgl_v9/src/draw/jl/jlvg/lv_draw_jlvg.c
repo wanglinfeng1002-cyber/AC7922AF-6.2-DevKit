@@ -368,7 +368,7 @@ static void _jlvg_render_thread_cb(void *ptr)
         }
 
         if (u->exit_status) {
-            LV_LOG_INFO("Ready to exit JL JLVG draw thread.");
+            LV_LOG_INFO("Ready to exit JL DMA2D draw thread.");
             break;
         }
 

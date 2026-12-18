@@ -7,6 +7,9 @@
 #include "sdio/sdmmc.h"
 #include "generic/ascii.h"
 #include "app_config.h"
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+#include "generic/atomic.h"
+#endif
 
 #if TCFG_USB_SLAVE_ENABLE || TCFG_USB_HOST_ENABLE
 #include "usb_stack.h"
@@ -53,6 +56,36 @@ static u32 sd_mount_retry_ms[2];
 static u8 sd_mount_fail_cnt[2];
 static OS_MUTEX sd_mutex;
 static char sd_active_root[24] = CONFIG_ROOT_PATH;
+
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+static DEFINE_ATOMIC(sd0_media_generation);
+
+u32 codex_sd0_generation(void)
+{
+    return (u32)atomic_read(&sd0_media_generation);
+}
+
+bool codex_sd0_font_lock(u32 generation)
+{
+    if (os_mutex_pend(&sd_mutex, 0)) return false;
+    if (sd_mount[0] == SD_MOUNT_SUSS && codex_sd0_generation() == generation) return true;
+    os_mutex_post(&sd_mutex);
+    return false;
+}
+
+bool codex_sd0_font_trylock(u32 generation)
+{
+    if (os_mutex_pend(&sd_mutex, 5)) return false;
+    if (sd_mount[0] == SD_MOUNT_SUSS && codex_sd0_generation() == generation) return true;
+    os_mutex_post(&sd_mutex);
+    return false;
+}
+
+void codex_sd0_font_unlock(void)
+{
+    os_mutex_post(&sd_mutex);
+}
+#endif
 
 extern u32 timer_get_ms(void);
 #define SD_MOUNT_RETRY_COOLDOWN_MS 500u
@@ -139,14 +172,19 @@ static void sd_select_active_partition(struct imount *mt, const char *mount_path
         snprintf(cand, sizeof(cand), "%s/%c/", mount_path, letter);
         snprintf(chipmoe_dir, sizeof(chipmoe_dir), "%schipmoe", cand);
 
-        int has_font = sd_asset_readable(cand, "chipmoe/font.otf");
+        int has_font = sd_asset_readable(cand, "chipmoe/font.otf") ||
+                       sd_asset_readable(cand, "chipmoe/fonts/MISANS.TTF");
         int has_gpt = sd_asset_readable(cand, "chipmoe/gpt/idle_calm.mjpg") ||
                       sd_asset_readable(cand, "chipmoe/gpt/wake.mjpg");
         int has_gem = sd_asset_readable(cand, "chipmoe/gemini/idle_calm.mjpg") ||
                       sd_asset_readable(cand, "chipmoe/gemini/wake.mjpg");
+        int has_aq = sd_asset_readable(cand, "aquarium/day.565") ||
+                     sd_asset_readable(cand, "aquarium/scene1.bin") ||
+                     sd_asset_readable(cand, "aquarium/aq_day.rgb565") ||
+                     sd_asset_readable(cand, "aquarium/aq_scene1.bin");
         /* 本板 FAT 上即使目录查询失败，读到子文件也能确认父目录存在。 */
-        int has_dir = has_font || has_gpt || has_gem || fdir_exist(chipmoe_dir);
-        int score = has_dir + has_font * 4 + has_gpt * 4 + has_gem * 2;
+        int has_dir = has_font || has_gpt || has_gem || has_aq || fdir_exist(chipmoe_dir);
+        int score = has_dir + has_font * 4 + has_gpt * 4 + has_gem * 2 + has_aq * 4;
 
         printf("[SD_MOUNT] 分区[%u] %s fs=%u size=%u MB chipmoe=%d font=%d gpt=%d gemini=%d\n",
                (unsigned)idx, cand, (unsigned)part->fs_type,
@@ -295,6 +333,9 @@ __err:
         if (id == (SDX_DEV[2] - '0')) {
             sd_select_active_partition(mt, mount_path);
         }
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+        if (id == 0) atomic_inc(&sd0_media_generation);
+#endif
         printf("[SD_MOUNT] ✅ %s 挂载成功 (耗时 %u ms, 容量 %u MB, class=%u, 分区数=%u, 根目录=%s, 此前失败 %u 次)\n",
                sd_name, (unsigned)(timer_get_ms() - t_start), (unsigned)cap_mb,
                (unsigned)class_num, (unsigned)(mt ? mt->part_num : 0),
@@ -335,6 +376,9 @@ static void unmount_sd_to_fs(const char *sd_name)
     {
         unmount(id ? "storage/sd1" : "storage/sd0");
     }
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    if (id == 0 && sd_mount[id] == SD_MOUNT_SUSS) atomic_inc(&sd0_media_generation);
+#endif
     sd_mount[id] = SD_UNMOUNT;
     sd_mount_fail_cnt[id] = 0;
     sd_mount_retry_ms[id] = 0;
@@ -361,43 +405,6 @@ int storage_device_ready(void)
     return false;
 #endif
 }
-
-#if TCFG_SD0_ENABLE || TCFG_SD1_ENABLE
-static u8 sd_recheck_sector[512] __attribute__((aligned(32)));
-
-int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
-{
-    if (cap_mb_out) *cap_mb_out = 0;
-    if (force_remount) unmount_sd_to_fs(SDX_DEV);
-    if (!storage_device_ready()) return 0;
-
-    u32 capacity = 0, block_size = 0;
-    void *fd = dev_open(SDX_DEV, 0);
-    bool readable = false;
-    if (fd) {
-        dev_ioctl(fd, IOCTL_GET_CAPACITY, (u32)&capacity);
-        dev_ioctl(fd, IOCTL_GET_BLOCK_SIZE, (u32)&block_size);
-        if (!block_size) block_size = 512;
-
-        /* Capacity can be cached. Read a real sector to detect a removed SD card. */
-        readable = block_size != sizeof(sd_recheck_sector) || dev_bulk_read(fd, sd_recheck_sector, 0, 1) == 1;
-        dev_close(fd);
-    }
-    if (!readable) {
-        unmount_sd_to_fs(SDX_DEV);
-        return 0;
-    }
-    if (cap_mb_out) *cap_mb_out = (u32)(((u64)capacity * (u64)block_size) / (1024u * 1024u));
-    return 1;
-}
-#else
-int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
-{
-    (void)force_remount;
-    if (cap_mb_out) *cap_mb_out = 0;
-    return 0;
-}
-#endif
 
 int sdcard_storage_device_ready(const char *sd_name)
 {

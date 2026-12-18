@@ -25,11 +25,7 @@
 #define AXS15260_POLLING_XY_TIME       30
 #define AXS15260_INT_EDGE              EDGE_NEGATIVE
 /* 🔍 触摸状态切换时打印原始帧(诊断幻触指纹用,确认后可关) */
-#if WORKSPACE_OPTIMIZED
-#define AXS15260_DEBUG_RAW_FRAME       0
-#else
 #define AXS15260_DEBUG_RAW_FRAME       1
-#endif
 
 #define AXS15260_IIC_ADDR              0x3B
 #define AXS15260_WRCMD                 (AXS15260_IIC_ADDR << 1)
@@ -249,14 +245,6 @@ static void axs15260_get_xy(tp_info_t *data)
             printf("[TP]💥 连续 %u 次 I2C 异常,判定 IC 跑飞,执行硬复位恢复\n", invalid_cnt);
             axs15260_reset(axs15260_pd_data);
             invalid_cnt = 0;
-            if (last_status == TP_STATUS_PRESS) {
-                last_status = TP_STATUS_RELEASE;
-                temp.status = TP_STATUS_RELEASE;
-                data->x = temp.x;
-                data->y = temp.y;
-                data->status = TP_STATUS_RELEASE;
-                return;
-            }
         }
         data->status = TP_STATUS_NULL;
         return;
@@ -293,14 +281,6 @@ static void axs15260_get_xy(tp_info_t *data)
                 printf("[TP]💥 连续 %u 帧非法,判定 IC 跑飞,执行硬复位恢复\n", invalid_cnt);
                 axs15260_reset(axs15260_pd_data);
                 invalid_cnt = 0;
-                if (last_status == TP_STATUS_PRESS) {
-                    last_status = TP_STATUS_RELEASE;
-                    temp.status = TP_STATUS_RELEASE;
-                    data->x = temp.x;
-                    data->y = temp.y;
-                    data->status = TP_STATUS_RELEASE;
-                    return;
-                }
             }
             data->status = TP_STATUS_NULL;
             return;

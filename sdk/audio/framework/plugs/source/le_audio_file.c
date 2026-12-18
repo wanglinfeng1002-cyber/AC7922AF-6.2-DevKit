@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 /*************************************************************************************************/
 /*!
 *  \file      le_audio_file.c
@@ -102,7 +96,7 @@ static enum stream_node_state le_audio_get_frame(void *file, struct stream_frame
 
 static void *le_audio_file_init(void *priv, struct stream_node *node)
 {
-    struct le_audio_file_handle *hdl = (struct le_audio_file_handle *)media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(struct le_audio_file_handle));
+    struct le_audio_file_handle *hdl = (struct le_audio_file_handle *)zalloc(sizeof(struct le_audio_file_handle));
 
     hdl->node = node;
     node->type |= /* NODE_TYPE_IRQ | */ NODE_TYPE_FLOW_CTRL;//关闭irq类型的配置，避免解码器拆包的情况下，激活不及时的问题
@@ -220,7 +214,7 @@ static void le_audio_file_release(void *file)
 
     le_audio_file_stop_abandon_data(hdl);
 
-    media_free(hdl);
+    free(hdl);
 }
 
 REGISTER_SOURCE_NODE_PLUG(le_audio_file_plug) = {

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spatial_imu_trim.data.bss")
+#pragma data_seg(".spatial_imu_trim.data")
+#pragma const_seg(".spatial_imu_trim.text.const")
+#pragma code_seg(".spatial_imu_trim.text")
 #endif
 #include "spatial_imu_trim.h"
 #include "app_config.h"
@@ -187,7 +187,7 @@ static int spatial_imu_trim_init()
         printf("imu trim is alreadly init !!!");
         return -1;
     }
-    imu_trim_hdl = media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(imu_trim_hdl_t));
+    imu_trim_hdl = zalloc(sizeof(imu_trim_hdl_t));
     if (imu_trim_hdl == NULL) {
         printf("imu_trim_hdl zalloc fail !!!");
         return -1;
@@ -195,12 +195,12 @@ static int spatial_imu_trim_init()
 
     int Accsize = AccCelBuff();//加速度计校准buf大小
     printf("AccCelBuff size %d", Accsize);
-    imu_trim_hdl->Accbuf = (char *)media_malloc(AUD_MODULE_SPATIAL_ADV, Accsize);
+    imu_trim_hdl->Accbuf = (char *)zalloc(Accsize);
     AccCelInit(imu_trim_hdl->Accbuf, &info_spa, IMU_TRIM_TIME);//加速度计校准参数初始化
 
     int Gyrosize = GroCelBuff();//陀螺仪计校准buf大小
     printf("GroCelBuff size %d", Accsize);
-    imu_trim_hdl->Gyrobuf = (char *)media_malloc(AUD_MODULE_SPATIAL_ADV, Gyrosize);
+    imu_trim_hdl->Gyrobuf = (char *)zalloc(Gyrosize);
     GroCelInit(imu_trim_hdl->Gyrobuf, &info_spa, IMU_TRIM_TIME);//校准参数初始化
 
     /*imu初始化*/
@@ -240,19 +240,19 @@ static int spatial_imu_trim_exit()
     printf("%s\n", __func__);
     if (imu_trim_hdl) {
         if (imu_trim_hdl->Accbuf) {
-            media_free(imu_trim_hdl->Accbuf);
+            free(imu_trim_hdl->Accbuf);
             imu_trim_hdl->Accbuf = NULL;
         }
 
         if (imu_trim_hdl->Gyrobuf) {
-            media_free(imu_trim_hdl->Gyrobuf);
+            free(imu_trim_hdl->Gyrobuf);
             imu_trim_hdl->Gyrobuf = NULL;
         }
         if (imu_trim_hdl->sensor) {
             space_motion_detect_close(imu_trim_hdl->sensor);
             imu_trim_hdl->sensor = NULL;
         }
-        media_free(imu_trim_hdl);
+        free(imu_trim_hdl);
         imu_trim_hdl = NULL;
     }
     return 0;

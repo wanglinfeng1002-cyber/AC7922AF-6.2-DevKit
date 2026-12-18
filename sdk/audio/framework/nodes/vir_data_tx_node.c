@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".vir_data_tx_node.data.bss")
+#pragma data_seg(".vir_data_tx_node.data")
+#pragma const_seg(".vir_data_tx_node.text.const")
+#pragma code_seg(".vir_data_tx_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"

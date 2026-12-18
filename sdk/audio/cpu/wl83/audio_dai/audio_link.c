@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_link.data.bss")
+#pragma data_seg(".audio_link.data")
+#pragma const_seg(".audio_link.text.const")
+#pragma code_seg(".audio_link.text")
 #endif
 #include "media/includes.h"
 #include "system/includes.h"
@@ -10,6 +10,11 @@
 #include "sdk_config.h"
 #include "device/gpio.h"
 
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma   code_seg(".audio_link.text")
+#pragma   data_seg(".audio_link.data")
+#pragma  const_seg(".audio_link.text.const")
+#endif
 
 #if TCFG_IIS_NODE_ENABLE || TCFG_MULTI_CH_IIS_NODE_ENABLE || TCFG_MULTI_CH_IIS_RX_NODE_ENABLE
 
@@ -631,7 +636,7 @@ void *alink_init(void *hw_alink)
     if (hw_alink_parm && hw_alink_parm->init_cnt != 0) {	//ALNK0已被初始化过
         return hw_alink_parm;
     } else if (!hw_alink_parm) {							//ALNK0初始化
-        p_alink0_parm = media_zalloc(AUD_MODULE_DAI, sizeof(ALINK_PARM));
+        p_alink0_parm = zalloc(sizeof(ALINK_PARM));
         hw_alink_parm = p_alink0_parm;
     }
 
@@ -815,7 +820,7 @@ int alink_uninit_base(void *hw_alink, void *hw_channel)
         }
         hw_alink_parm->init_cnt = 0;
         if (p_alink0_parm) {
-            media_free(p_alink0_parm);
+            free(p_alink0_parm);
             p_alink0_parm = NULL;
         }
         alink_printf("audio_link_exit OK\n");
@@ -846,7 +851,7 @@ void alink_uninit_force(void *hw_alink)
     ALNK_CON_RESET(module);
     hw_alink_parm->init_cnt = 0;
     if (p_alink0_parm) {
-        media_free(p_alink0_parm);
+        free(p_alink0_parm);
         p_alink0_parm = NULL;
     }
     alink_printf("audio_link_force_exit OK\n");

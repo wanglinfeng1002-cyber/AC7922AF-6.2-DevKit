@@ -88,7 +88,7 @@ u8 *fb_combine_get_outbuf(u8 id);
 static void __fb_buf_clear(u8 *frame_buffer, u32 frame_size, u32 format)
 {
     if (format == FB_COLOR_FORMAT_YUV422) {
-        for (int i = 0; i < frame_size; i += 4) {
+        for (u32 i = 0; i < frame_size; i += 4) {
             frame_buffer[i] = 0x00;
             frame_buffer[i + 1] = 0x80;
             frame_buffer[i + 2] = 0x00;
@@ -123,9 +123,9 @@ static u16 __fb_abs(int x, int y, u8 *flag)
 
 static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
 {
-    u32 cur_line = 0;
     if (!wait_line) {
 #if 0
+        u32 cur_line = 0;
         // TODO : cur_line 计算受中断影响，不同场景会出现计算有误差,导致cur_line不准影响判断
         //只要当前dmm读的行数大于最小被追上的行,则不用等line pend
         if (g_dmm_line_period) {
@@ -152,6 +152,24 @@ static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
 static volatile u32 g_fb_lcd_vsync_cnt;
 static OS_SEM *g_fb_lcd_vsync_sem;
 
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+/* The first fb0 putmap clears the display before the UI exists. Only
+ * accept a successful presentation made after the startup scene was built. */
+static enum { BOOT_FRAME_IDLE, BOOT_FRAME_ARMED, BOOT_FRAME_LATCHED } boot_frame;
+static u32 boot_frame_vsync;
+
+void fb_lcd_arm_boot_frame(void)
+{
+    boot_frame = BOOT_FRAME_ARMED;
+}
+
+int fb_lcd_boot_frame_scanned(void)
+{
+    /* Two ends guarantee a complete scan even when sampled mid-frame. */
+    return boot_frame == BOOT_FRAME_LATCHED && g_fb_lcd_vsync_cnt - boot_frame_vsync >= 2u;
+}
+#endif
+
 u32 fb_lcd_get_vsync_cnt(u8 id)
 {
     (void)id;
@@ -163,6 +181,13 @@ void fb_lcd_set_vsync_sem(u8 id, OS_SEM *sem)
     (void)id;
     g_fb_lcd_vsync_sem = sem;
 }
+
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+static OS_SEM aquarium_latched;
+static volatile u32 aquarium_pending;
+static u32 aquarium_confirmed;
+static bool aquarium_sem_ready;
+#endif
 
 static void *__fb_lcd_frame_end_hook_func(void)
 {
@@ -176,6 +201,11 @@ static void *__fb_lcd_frame_end_hook_func(void)
     }
     void *cur_fb = __this->next_disp;
     __this->next_disp = NULL;
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    if (aquarium_pending == (u32)cur_fb) {
+        os_sem_post(&aquarium_latched);
+    }
+#endif
 
     return cur_fb;
 }
@@ -196,27 +226,100 @@ static int __fb_lcd_frame_swap_flush(u8 id, u8 *frame_buffer)
     return 0;
 }
 
-#ifdef CONFIG_WORKSPACE_SYNC_ROTATION
-static u8 s_workspace_ready[FB_MAX_OUT_NUM];
-static u8 s_workspace_first_frame_done;
-
-void fb_lcd_set_workspace_ready(u8 id, u8 ready)
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+/* The rotate task and LVGL take turns owning fb0. Only the display
+ * interrupt consumes next_disp. Never recycle an unconfirmed target. */
+u32 fb_lcd_aquarium_confirmed(void)
 {
-    if (id < FB_MAX_OUT_NUM) s_workspace_ready[id] = ready;
+    return aquarium_confirmed;
 }
 
-int fb_lcd_workspace_first_frame_done(void)
+static int aquarium_finish_present(u8 id)
 {
-    return s_workspace_first_frame_done;
+    if (id != 0 || !aquarium_pending) {
+        return 1;
+    }
+    /* The scan register is authoritative. The ISR can already have taken
+     * next_disp while the old frame is still being scanned. */
+    if (CPU_ADDR(dmm_addr_base) != aquarium_pending) {
+        /* The generic swap event may belong to an earlier frame. This
+         * semaphore is signalled only for the requested scanout buffer. */
+        os_sem_pend(&aquarium_latched, 4);
+        /* The hook returns the new address to the ISR. On the other core
+         * we may wake a few instructions before it writes the register. */
+        u32 start = get_system_us();
+        while (CPU_ADDR(dmm_addr_base) != aquarium_pending && get_system_us() - start < 200u) {
+        }
+    }
+    if (CPU_ADDR(dmm_addr_base) != aquarium_pending) {
+        /* An early wakeup must not allow reuse of a pending buffer. */
+        return 0;
+    }
+    aquarium_pending = 0;
+    ++aquarium_confirmed;
+    return 1;
 }
 
+#ifdef CONFIG_PVZ
+/* Called after the rotate worker drains, including the last frame before idle. */
+int fb_lcd_pvz_finish_present(void)
+{
+    return aquarium_finish_present(0);
+}
+#endif
+
+int fb_lcd_present_rgb565(u8 id, const uint8_t *src, u16 w, u16 h,
+                          u32 *rotate_us_out, u32 *swap_us_out)
+{
+    if (id != 0 || !__this->lcd || !__this->lcd_kick_start ||
+        __this->out_buf_num != 2 || !src || w != __this->out_h || h != __this->out_w ||
+        (__this->rotate != ROTATE_90 && __this->rotate != ROTATE_270)) {
+        return 0;
+    }
+
+    if (!aquarium_sem_ready) {
+        if (os_sem_create(&aquarium_latched, 0)) {
+            return 0;
+        }
+        aquarium_sem_ready = true;
+    }
+    u32 wait_start = get_system_us();
+    if (!aquarium_finish_present(id)) {
+        return 0;
+    }
+    *swap_us_out = get_system_us() - wait_start;
+    u32 scanning = CPU_ADDR(dmm_addr_base);
+    u32 target = (__this->out_buf[0] == scanning) ? __this->out_buf[1] : __this->out_buf[0];
+    int elapsed = fb_frame_buf_rotate((uint8_t *)src, (u8 *)target, w, h, 0,
+                                      __this->out_w, __this->out_h, 0, __this->rotate, 0, 0,
+                                      FB_COLOR_FORMAT_RGB565, __this->out_format, 0);
+    if (elapsed < 0) {
+        return 0;
+    }
+    *rotate_us_out = (u32)elapsed;
+    if (__this->lcd_type == LCD_MIPI || __this->lcd_type == LCD_RGB) {
+        os_sem_set(&aquarium_latched, 0);
+        aquarium_pending = target;
+        __this->next_disp = (u8 *)target;
+    } else {
+        __fb_lcd_frame_swap_flush(id, (u8 *)target);
+    }
+    return 1;
+}
+#endif
+
+#if defined(CONFIG_WORKSPACE_SYNC_ROTATION) || defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
 /* 工作台仅有一个不透明的全屏 UI 图层。直接旋转到空闲显存，
  * 等面板在帧边界接收后再归还源图，避免异步合成读取已被 LVGL 复用的帧。 */
-int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map)
+int fb_lcd_present_single_layer(u8 id, const struct fb_map_user *map)
 {
-    if (id >= FB_MAX_OUT_NUM) return 0;
-    /* The initial putmap only advances the SDK's buffer state. */
-    if (!s_workspace_ready[id]) return 1;
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    /* Drain the direct frame before LVGL takes over for menus or overlays. */
+    if (!aquarium_finish_present(id)) {
+        /* Keep the current scanout until the next LVGL refresh. */
+        return 1;
+    }
+#endif
     if (__this->out_buf_num != 2 || !map || !map->baddr ||
         map->width != __this->out_h || map->height != __this->out_w ||
         map->rotate || map->mirror || map->xoffset || map->yoffset ||
@@ -230,26 +333,24 @@ int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map)
                                       __this->out_w, __this->out_h, 0, __this->rotate, 0, 0,
                                       map->format, __this->out_format, 0);
     if (elapsed >= 0) {
-#if WORKSPACE_DISPLAY_BENCH
-        uint32_t before_swap = get_system_us();
-#endif
         __fb_lcd_frame_swap_flush(id, (u8 *)target);
-#if WORKSPACE_DISPLAY_BENCH
-        workspace_bench_scan(elapsed, get_system_us() - before_swap, CPU_ADDR(dmm_addr_base) == target);
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+        if (boot_frame == BOOT_FRAME_ARMED && CPU_ADDR(dmm_addr_base) == target) {
+            boot_frame_vsync = g_fb_lcd_vsync_cnt;
+            boot_frame = BOOT_FRAME_LATCHED;
+            printf("[DevKit LCD] boot image latched vsync=%u\n", boot_frame_vsync);
+        }
 #endif
         static u8 verified_slots;
         u8 slot = target == __this->out_buf[1];
         if (!(verified_slots & BIT(slot)) && CPU_ADDR(dmm_addr_base) == target) {
             verified_slots |= BIT(slot);
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+            printf("[DevKit LCD] VSYNC slot=%u scan=%x -> %x rotate=%d us\n",
+#else
             printf("[workspace LCD] VSYNC slot=%u scan=%x -> %x rotate=%d us\n",
-                   slot, scanning, target, elapsed);
-        }
-        if (!s_workspace_first_frame_done && CPU_ADDR(dmm_addr_base) == target) {
-            s_workspace_first_frame_done = 1;
-#if !WORKSPACE_DISPLAY_BENCH
-            extern void devkit_backlight_pwm_set(u8 on);
-            devkit_backlight_pwm_set(1);
 #endif
+                   slot, scanning, target, elapsed);
         }
     }
     return 1;
@@ -674,6 +775,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
             __fb_lcd_set_buf_num(1);
 #else
             __fb_lcd_set_buf_num(2);
+#if !defined(CONFIG_WORKSPACE_SYNC_ROTATION) && !defined(CONFIG_AQUARIUM) && !defined(CONFIG_PVZ)
             if (__this->lcd_push_task_run == 0) {
                 //创建线程,用于异步等待vsync的动作
                 char async_lcd_task_name[20];
@@ -682,6 +784,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
                 __this->lcd_push_task_run = 1;
 
             }
+#endif
 #endif
         } else {
             if (__this->interpolation_en || __this->out_buf_x || __this->out_buf_y) {
@@ -737,6 +840,13 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
 int fb_lcd_device_close(u8 id)
 {
     if (__this->lcd) {
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+        aquarium_finish_present(id);
+        if (id == 0) {
+            aquarium_pending = 0;
+            __this->next_disp = NULL;
+        }
+#endif
         dev_close(__this->lcd);
         __this->lcd = NULL;
         __this->lcd_kick_start = 0;

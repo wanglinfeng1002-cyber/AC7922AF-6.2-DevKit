@@ -288,7 +288,6 @@ typedef enum {
     USER_CTRL_PBAP_CONNECT,
     //获取当前号码name
     USER_CTRL_PBAP_READ_LIST,
-    USER_CTRL_PBAP_READ_ENTRIES,
     USER_CTRL_PBAP_CMD_END,
 
     //新增一个HSP的操作接口
@@ -320,8 +319,6 @@ typedef enum {
     USER_CTRL_MAP_STOP_READING,
 
     USER_CTRL_MAP_SET_NOTIFICATION,
-    //MAP关闭订阅
-    USER_CTRL_MAP_STOP_NOTIFCATION,
     USER_CTRL_MAP_CMD_END,
 
     //PAN功能发送命令
@@ -377,8 +374,6 @@ typedef enum {
     USER_CTRL_ATWS_AUDIO_SHARE_CMD_START					,
     USER_CTRL_ATWS_AUDIO_SHARE_CMD_SUSPEND					,
     USER_CTRL_ADT_SYNC_CONNECT_FLAG,
-    USER_CTRL_HELMSET_CASCADE_START_CONNECT,
-    USER_CTRL_HELMSET_CASCADE_START_CONNECT_VIA_ADDR,
 
     USER_CTRL_FTP_CMD_BEGIN = 0x200,
     USER_CTRL_FTP_CONNECTION,
@@ -853,7 +848,6 @@ enum {
     REMOTE_DEV_ANDROID		,
     REMOTE_DEV_IOS			,
     REMOTE_DEV_XIAOMI   	,
-    REMOTE_DEV_HELMSET_CASCADE = 0xf9	,
     REMOTE_DEV_DONGLE_SPEAK = 0xfa	,
     REMOTE_DEV_TWS_SHARE = 0xFB	,
 };
@@ -951,7 +945,5 @@ void bt_set_support_3M_size(u8 en);
 void delete_link_key(u8 *bd_addr, u8 id);
 //获取另一个设备的a2dp状态
 u8 bt_a2dp_get_status_for_other_addr(bd_addr_t addr);
-//有两个指针要rom代码使用，外部定义的结构地址要赋值到rom里面使用
-extern void btstack_config_ptr_init(void);
 
 #endif

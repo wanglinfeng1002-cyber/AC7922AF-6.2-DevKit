@@ -2,7 +2,6 @@
 
 
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "SC1345_mipi_iq.h"
 
 

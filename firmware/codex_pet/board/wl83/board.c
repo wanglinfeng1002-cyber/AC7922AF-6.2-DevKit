@@ -3,14 +3,11 @@
 #include "device/includes.h"
 #include "device/uart.h"
 #include "device/iic.h"
-#include "device/gpio.h"
 #include "asm/includes.h"
 #include "asm/pwm.h"
+#include "device/gpio.h"
 #include "otg.h"
 #include "sgm41542s.h"
-#include "devkit_backlight.h"
-#include "syscfg/syscfg_id.h"
-#include "user_cfg_id.h"
 
 #if TCFG_LCD_ENABLE
 #include "lcd_driver.h"
@@ -60,6 +57,9 @@ UART2_PLATFORM_DATA_END();
 
 
 #if TCFG_SD0_ENABLE
+#if defined(CONFIG_PVZ) && TCFG_SD0_DAT_WIDTH != 4
+#error "PVZ requires SD0 DAT0..DAT3"
+#endif
 SD0_PLATFORM_DATA_BEGIN(sd0_data)
     .port                   = TCFG_SD0_PORTS,
     .port_group             = TCFG_SD0_PORTS_GROUP,
@@ -179,7 +179,6 @@ static const struct gpcnt_platform_data gpcnt_data = {
 
 
 #if TCFG_IIC_ENABLE
-#if 0
 HW_IIC0_PLATFORM_DATA_BEGIN(hw_iic0_data) ///< 硬件IIC0为增强型IIC
 #if TCFG_HW_IIC0_ROLE == IIC_ROLE_MASTER
     .role                   = IIC_ROLE_MASTER,
@@ -208,7 +207,6 @@ HW_IIC1_PLATFORM_DATA_BEGIN(hw_iic1_data) ///< 硬件IIC1为普通型IIC
     .internal_pull_up_enable= 1,
     .timeout_cnt            = 40,
 HW_IIC1_PLATFORM_DATA_END()
-#endif
 
 SW_IIC_PLATFORM_DATA_BEGIN(sw_iic2_data)
     .clk_pin                = TCFG_SW_IIC2_SCL_IO,
@@ -474,6 +472,10 @@ const tp_platform_data_t *tp_get_platform_data(void)
 #endif
 
 
+#if defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE && TCFG_USB_SLAVE_MSD_ENABLE
+extern const struct device_operations codex_udisk_dev_ops;
+#endif
+
 REGISTER_DEVICES(device_table) = {
 
 #if TCFG_UART0_ENABLE
@@ -490,6 +492,11 @@ REGISTER_DEVICES(device_table) = {
 
 #if TCFG_SD1_ENABLE
     { "sd1", &sd_dev_ops, (void *)&sd1_data },
+#endif
+
+#if defined(CONFIG_USB_CODEX_PET_ENABLE) && CONFIG_USB_CODEX_PET_ENABLE && TCFG_USB_SLAVE_MSD_ENABLE
+    /* 🔌 Codex Pet 驱动 U 盘: 资源区只读 FAT 镜像的块设备 (codex_udisk_jieli.c) */
+    { "codex_udisk", &codex_udisk_dev_ops, NULL },
 #endif
 
 #if TCFG_CAN_ENABLE
@@ -579,12 +586,8 @@ static const p33_io_wakeup_config_t wakeup_port0 = {
 };
 #endif
 
-#if (defined CONFIG_DEBUG_ENABLE) && ((TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DPA) || (TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DMA))
 static u32 fusb_io_con = 0;
-#endif
-#if (defined CONFIG_DEBUG_ENABLE) && ((TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DPB) || (TCFG_DEBUG_UART_TX_PIN == IO_PORT_USB_DMB))
 static u32 husb_io_con = 0;
-#endif
 
 // 进入、退出低功耗函数回调状态，函数单核操作、关中断，请勿做耗时操作
 void sleep_enter_callback(u8 step)
@@ -786,6 +789,16 @@ static void devkit_prepare_display_power(void)
         }
         msleep(20);
     } while (++probes < 30);
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    /* Cover Desk 桌面屏无锂电池（BAT 脚仅 10uF 电容 C24）：关闭 CHG_CONFIG(bit4)，
+     * 避免 SGM41542S 对空电容反复充停振荡（VSYS 3.86V<->4.22V）及瞬态误入电池补电塌陷触发 POR。 */
+    if (!ret && prep.vbus_present && (prep.reg01_after & 0x10)) {
+        u8 reg01_no_chg = (u8)(prep.reg01_after & ~0x10u);
+        if (!charger_write(0x01, reg01_no_chg) && !charger_read(0x01, &prep.reg01_after)) {
+            prep.reg01_updated = 1;
+        }
+    }
+#endif
     printf("[POWER] SGM41542S id=%02x ret=%d VBUS=%d BC12=%d PG=%d IIN=%u->%u mA\n",
            prep.id, ret, prep.vbus_present, prep.bc12_pending, !!(prep.status & 0x04),
            prep.before_ma, prep.after_ma);
@@ -796,47 +809,117 @@ static void devkit_prepare_display_power(void)
     s_charger_iic = NULL;
 }
 
-#if CONFIG_HW_TEST_MODE
-#define BACKLIGHT_DEFAULT_PERCENT 80
-#else
-#define BACKLIGHT_DEFAULT_PERCENT 65
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+static void cover_supply_monitor(void *unused)
+{
+    (void)unused;
+    s_charger_iic = dev_open("iic3", NULL);
+    if (!s_charger_iic) {
+        printf("[POWER] runtime iic3 unavailable\n");
+        return;
+    }
+    u8 id;
+    if (charger_read(0x0b, &id) || (id & 0x7c) != 0x54) {
+        printf("[POWER] runtime SGM41542S unavailable\n");
+        dev_close(s_charger_iic);
+        s_charger_iic = NULL;
+        return;
+    }
+
+    uint32_t last_report = timer_get_ms() - 10000u;
+    uint32_t last_watchdog = timer_get_ms() - 10000u;
+    uint32_t adc_started = timer_get_ms();
+    bool adc_active = false, adc_owned = false;
+    for (;;) {
+        uint32_t now = timer_get_ms();
+        u8 status, status2, adc_ctl;
+        if (charger_read(0x08, &status) || charger_read(0x0a, &status2) ||
+            charger_read(0x11, &adc_ctl)) {
+            msleep(250);
+            continue;
+        }
+
+        const bool vbus = !!(status2 & 0x80) && (status >> 5) != 7;
+        if (vbus && !(adc_ctl & 0x10)) {
+            adc_owned = !charger_write(0x11, (adc_ctl & ~0x20u) | 0x10u);
+            adc_active = adc_owned;
+            if (adc_active) adc_started = now;
+        } else if (!vbus && adc_owned && (adc_ctl & 0x10)) {
+            if (!charger_write(0x11, adc_ctl & ~0x30u)) adc_owned = false;
+            adc_active = false;
+        } else if (vbus && !adc_active) {
+            adc_active = true;
+            adc_started = now;
+        } else if (!vbus) {
+            adc_active = false;
+        }
+
+        u8 sys_raw = 0, vbus_raw = 0, ibus_raw = 0;
+        bool sampled = adc_active && now - adc_started >= 1200u &&
+                       !charger_read(0x14, &sys_raw) && !charger_read(0x16, &vbus_raw) &&
+                       !charger_read(0x18, &ibus_raw) && sys_raw && vbus_raw &&
+                       sys_raw <= 232 && ibus_raw <= 132;
+        unsigned sys_mv = sampled ? 2304 + (sys_raw * 1098u + 50) / 100 : 0;
+        unsigned vbus_mv = sampled ? 2600 + vbus_raw * 50u : 0;
+        unsigned ibus_ma = sampled ? (ibus_raw * 251u + 5) / 10 : 0;
+        bool report = now - last_report >= 10000u;
+
+        if (vbus && now - last_watchdog >= 10000u) {
+            u8 reg01, reg05, fault;
+            last_watchdog = now;
+            if (!charger_read(0x09, &fault) && fault) {
+                printf("[POWER] SGM41542S fault=%02x\n", fault);
+            }
+            if (!charger_read(0x01, &reg01) && !charger_read(0x05, &reg05) &&
+                (reg05 & 0x30) && charger_write(0x01, (reg01 & ~0x10u) | 0x40u)) {
+                printf("[POWER] SGM41542S watchdog service failed\n");
+            }
+        }
+
+        if (report) {
+            u8 reg00 = 0;
+            int limit_ok = !charger_read(0x00, &reg00);
+            printf("[POWER] USB type=%u PG=%u DPM=%u/%u VBUS=%umV SYS=%umV IUSB=%umA IIN_CODE=%d\n",
+                   status >> 5, !!(status & 4), !!(status2 & 0x40), !!(status2 & 0x20),
+                   vbus_mv, sys_mv, ibus_ma, limit_ok ? reg00 & 0x3f : -1);
+            last_report = now;
+        }
+        msleep(250);
+    }
+}
+
+static void cover_supply_start(void)
+{
+    if (thread_fork("cover_power", 10, 2048, 0, NULL, cover_supply_monitor, NULL)) {
+        printf("[POWER] runtime monitor failed to start\n");
+    }
+}
 #endif
 
-static uint8_t s_bl_duty = BACKLIGHT_DEFAULT_PERCENT;
-static uint8_t s_bl_saved_duty = BACKLIGHT_DEFAULT_PERCENT;
-static bool s_bl_config_loaded;
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+enum { DEVKIT_BL_DEFAULT_DUTY = 100 };
+#else
+enum { DEVKIT_BL_DEFAULT_DUTY = 65 };
+#endif
+static u8 s_bl_duty = DEVKIT_BL_DEFAULT_DUTY;
 
-uint8_t devkit_backlight_get_percent(void)
-{
-    if (!s_bl_config_loaded) {
-        uint8_t stored;
-        if (syscfg_read(CFG_CODEX_BRIGHTNESS, &stored, sizeof(stored)) == (int)sizeof(stored) &&
-            stored >= DEVKIT_BACKLIGHT_MIN_PERCENT && stored <= 100) {
-            s_bl_saved_duty = s_bl_duty = stored;
-        }
-        s_bl_config_loaded = true;
-    }
-    return s_bl_duty;
-}
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+static u8 s_bl_applied;
+static u8 s_bl_frame_ready, s_bl_requested;
+extern int fb_lcd_boot_frame_scanned(void);
+void devkit_backlight_pwm_set(u8 on);
+#endif
 
-void devkit_backlight_save_percent(void)
-{
-    uint8_t percent = s_bl_duty;
-    if (percent == s_bl_saved_duty) return;
-    int ret = syscfg_write(CFG_CODEX_BRIGHTNESS, &percent, sizeof(percent));
-    if (ret == (int)sizeof(percent)) {
-        s_bl_saved_duty = percent;
-        printf("[亮度] 已保存 %u%%\n", (unsigned)percent);
-    } else {
-        printf("[亮度] 保存失败 (%d)\n", ret);
-    }
-}
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+u8 devkit_aquarium_applied_duty(void) { return s_bl_applied; }
+#endif
 
-void devkit_backlight_set_percent(u8 pct)
+
+static void devkit_backlight_apply(u8 pct)
 {
-    if (pct > 100) {
-        pct = 100;
-    }
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    s_bl_applied = pct;
+#endif
     if (pct == 0) {
         if (s_bl_pwm) {
             dev_close(s_bl_pwm);
@@ -846,7 +929,6 @@ void devkit_backlight_set_percent(u8 pct)
         gpio_direction_output(TCFG_LCD_BL_IO, 0);
         return;
     }
-    s_bl_duty = pct;
     if (!s_bl_pwm) {
         s_bl_pwm = dev_open("pwm1", NULL);
     }
@@ -867,8 +949,35 @@ void devkit_backlight_set_percent(u8 pct)
     s_bl_is_on = 1;
 }
 
+void devkit_backlight_set_percent(u8 pct)
+{
+    if (pct > 100) pct = 100;
+    if (pct) s_bl_duty = pct;
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    s_bl_requested = pct != 0;
+    if (pct && !s_bl_frame_ready) return;
+#endif
+    devkit_backlight_apply(pct);
+}
+
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+void devkit_display_power_apply(void)
+{
+    if (!s_bl_frame_ready) {
+        if (!fb_lcd_boot_frame_scanned()) return;
+        s_bl_frame_ready = 1;
+        printf("[DevKit LCD] boot image scanned\n");
+        if (s_bl_requested) devkit_backlight_pwm_set(1);
+    }
+}
+#endif
+
 void devkit_backlight_pwm_set(u8 on)
 {
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    s_bl_requested = on != 0;
+    if (on && !s_bl_frame_ready) return;
+#endif
     if (!on) {
         devkit_backlight_set_percent(0);
         return;
@@ -876,16 +985,20 @@ void devkit_backlight_pwm_set(u8 on)
     if (s_bl_is_on) {
         return;
     }
-    const u8 target = devkit_backlight_get_percent();
+    const u8 target = s_bl_duty ? s_bl_duty : DEVKIT_BL_DEFAULT_DUTY;
     const u8 steps[] = { 15, 40, target };
     for (unsigned i = 0; i < ARRAY_SIZE(steps); ++i) {
         u8 d = steps[i] > target ? target : steps[i];
-        devkit_backlight_set_percent(d);
+        devkit_backlight_apply(d);
         if (d < target) {
             msleep(50);
         }
     }
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    printf("[LCD] PB1 背光 PWM 1 kHz 软启完成 (%u%%)\n", s_bl_applied);
+#else
     printf("[LCD] PB1 背光 PWM 1 kHz 软启完成 (%u%%)\n", target);
+#endif
 }
 
 #if TCFG_SD0_ENABLE
@@ -927,6 +1040,10 @@ static void devkit_sd0_bus_recover(void)
     static const u8 k_cmd12[6] = { 0x4C, 0x00, 0x00, 0x00, 0x00, 0x61 };
     static const u8 k_cmd0[6]  = { 0x40, 0x00, 0x00, 0x00, 0x00, 0x95 };
 
+#ifdef CONFIG_PVZ
+    gpio_set_mode(IO_PORTA_08, GPIO_INPUT_PULL_UP_10K); /* SD_D1 */
+    gpio_set_mode(IO_PORTA_09, GPIO_INPUT_PULL_UP_10K); /* SD_D2 */
+#endif
     gpio_set_mode(IO_PORTA_10, GPIO_INPUT_PULL_UP_10K); /* SD_D3/CS 保持高电平 */
     gpio_set_mode(IO_PORTA_06, GPIO_INPUT_PULL_UP_10K); /* SD_CMD 保持高电平 */
     gpio_set_mode(IO_PORTA_05, GPIO_INPUT_PULL_UP_10K); /* SD_D0 保持高电平 */
@@ -963,6 +1080,9 @@ void board_early_init(void)
 void board_init(void)
 {
     devkit_prepare_display_power();
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+    cover_supply_start();
+#endif
 #if TCFG_ADKEY_ENABLE || TCFG_RTC_ENABLE
     adc_init();
 #endif

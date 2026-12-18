@@ -124,7 +124,6 @@ extern int user_isp_get_current_scene(int channel);
 
 //pipeline 事件回调函数
 #include "pipeline_core.h"
-#include "app_memory.h"
 void video_pipeline_extern_do(const char *name, int event, void *arg)
 {
     buffer_meta_t *buf_meta = (buffer_meta_t *)arg;
@@ -175,7 +174,6 @@ int y_offset = 0;
 char video_rec_osd_buf[64] ALIGNE(64);
 struct video_rec_hdl rec_handler;
 #define __this 	(&rec_handler)
-extern const int config_ext_memory_manager_enable;
 
 
 static const u16 rec_pix_w[] = {1920, 1280, 640};
@@ -1615,15 +1613,9 @@ static int video_rec_create_file(int id, u32 fsize, int format, const char *path
             log_e("fopen faild\n");
             break;
         }
-#ifdef CONFIG_JLFAT_ENABLE
         if (!fseek(file, fsize, SEEK_SET)) {
             goto __exit;
         }
-#else
-        if (fseek(file, fsize, SEEK_SET)) {
-            goto __exit;
-        }
-#endif
         log_e("fseek faild\n");
         fdelete(file);
 
@@ -2168,7 +2160,7 @@ static int video0_rec_stop(u8 close)
     }
 
     if (__this->thumb_buf) {
-        video_free(__this->thumb_buf);
+        free(__this->thumb_buf);
         __this->thumb_buf = NULL;
     }
 
@@ -2601,7 +2593,7 @@ static int video1_rec_stop(u8 close)
     }
 
     if (__this->thumb_buf) {
-        video_free(__this->thumb_buf);
+        free(__this->thumb_buf);
         __this->thumb_buf = NULL;
     }
 
@@ -3025,7 +3017,7 @@ static int video2_rec_stop(u8 close)
     }
 
     if (__this->thumb_buf) {
-        video_free(__this->thumb_buf);
+        free(__this->thumb_buf);
         __this->thumb_buf = NULL;
     }
 
@@ -3430,7 +3422,7 @@ static int video3_rec_stop(u8 close)
     }
 
     if (__this->thumb_buf) {
-        video_free(__this->thumb_buf);
+        free(__this->thumb_buf);
         __this->thumb_buf = NULL;
     }
 
@@ -3827,7 +3819,7 @@ static int video4_rec_stop(u8 close)
     }
 
     if (__this->thumb_buf) {
-        video_free(__this->thumb_buf);
+        free(__this->thumb_buf);
         __this->thumb_buf = NULL;
     }
 
@@ -4227,7 +4219,7 @@ static int video5_rec_stop(u8 close)
     }
 
     if (__this->thumb_buf) {
-        video_free(__this->thumb_buf);
+        free(__this->thumb_buf);
         __this->thumb_buf = NULL;
     }
 
@@ -4399,7 +4391,7 @@ static int video_rec_buf_alloc(void)
     for (int i = 0; i < ARRAY_SIZE(abuf_size); i++) {
         if (abuf_size[i]) {
             if (!__this->audio_buf[i]) {
-                __this->audio_buf[i] = video_malloc(abuf_size[i]);
+                __this->audio_buf[i] = malloc(abuf_size[i]);
                 if (__this->audio_buf[i] == NULL) {
                     log_i("err maloo\n");
                     while (1);
@@ -4415,7 +4407,7 @@ static int video_rec_buf_alloc(void)
     for (int i = 0; i < ARRAY_SIZE(buf_size); i++) {
         if (buf_size[i]) {
             if (!__this->video_buf[i]) {
-                __this->video_buf[i] = video_malloc(buf_size[i]);
+                __this->video_buf[i] = malloc(buf_size[i]);
                 if (!__this->video_buf[i]) {
                     log_d(">>>>>>>>>> videobuf alloc err>>>>>>\n");
                     return -ENOMEM;
@@ -4460,7 +4452,7 @@ static int video_rec_start()
     for (int i = 0; i < ARRAY_SIZE(abuf_size); i++) {
         if (abuf_size[i]) {
             if (!__this->audio_buf[i]) {
-                __this->audio_buf[i] = video_malloc(abuf_size[i]);
+                __this->audio_buf[i] = malloc(abuf_size[i]);
                 if (__this->audio_buf[i] == NULL) {
                     log_i("err maloo\n");
                     while (1);
@@ -4477,7 +4469,7 @@ static int video_rec_start()
     for (int i = 0; i < ARRAY_SIZE(buf_size); i++) {
         if (buf_size[i]) {
             if (!__this->video_buf[i]) {
-                __this->video_buf[i] = video_malloc(buf_size[i]);
+                __this->video_buf[i] = malloc(buf_size[i]);
                 if (!__this->video_buf[i]) {
                     log_d(">>>>>>>>>> videobuf alloc err>>>>>>\n");
                 }
@@ -4990,7 +4982,7 @@ static int video_rec_capture(int id)
     }
 
     if (__this->cap_buf == NULL) {
-        __this->cap_buf = video_malloc(cap_buf_size);
+        __this->cap_buf = malloc(cap_buf_size);
 
         if (!__this->cap_buf) {
             puts("\ntake photo no mem\n");
@@ -5042,7 +5034,7 @@ static int video_rec_capture(int id)
         return -EINVAL;
     }
     if (__this->cap_buf) {
-        video_free(__this->cap_buf);
+        free(__this->cap_buf);
         __this->cap_buf = NULL;
     }
     server_close(server);
@@ -5090,7 +5082,7 @@ static int video_rec_take_photo(void)
         //释放内存,录像时申请的内存
         for (int i = 0; i < CONFIG_VIDEO_REC_NUM; i++) {
             if (__this->video_buf[i]) {
-                video_free(__this->video_buf[i]);
+                free(__this->video_buf[i]);
                 __this->video_buf[i] = NULL;
             }
         }
@@ -5607,20 +5599,20 @@ static int video_rec_mode_sw()
 
     for (int i = 0; i < CONFIG_VIDEO_REC_NUM; i++) {
         if (__this->video_buf[i]) {
-            video_free(__this->video_buf[i]);
+            free(__this->video_buf[i]);
             __this->video_buf[i] = NULL;
         }
     }
 
     for (int i = 0; i < CONFIG_VIDEO_REC_NUM; i++) {
         if (__this->audio_buf[i]) {
-            video_free(__this->audio_buf[i]);
+            free(__this->audio_buf[i]);
             __this->audio_buf[i] = NULL;
         }
     }
 
     if (__this->cap_buf) {
-        video_free(__this->cap_buf);
+        free(__this->cap_buf);
         __this->cap_buf = NULL;
     }
 
@@ -6068,19 +6060,19 @@ static int video_rec_msg_handler(struct application *app, int *msg)
         if (it->data && !strcmp(it->data, "mic")) {
             video_rec_aud_mute();
         }
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_REC_CHANGE_STATUS:
         it = (struct intent *)msg[1];
         video_rec_change_status(it);
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_REC_PARKING_STATUS:
         it = (struct intent *)msg[1];
         video_rec_get_status(it);
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_REC_GET_REMAIN_TIME:
@@ -6124,7 +6116,7 @@ static int video_rec_msg_handler(struct application *app, int *msg)
         if (__this->state == VIDREC_STA_START) {
             __this->gsen_lock = it->exdata ? 0xff : 0;
         }
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_REC_SWITCH_WIN:

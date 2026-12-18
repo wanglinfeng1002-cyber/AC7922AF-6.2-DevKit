@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_general.data.bss")
+#pragma data_seg(".audio_general.data")
+#pragma const_seg(".audio_general.text.const")
+#pragma code_seg(".audio_general.text")
 #endif
 
 #include "system/init.h"
@@ -99,16 +99,16 @@ const int virtual_bass_eq_hard_select = 0;
 
 const int limiter_run_mode              = EFx_PRECISION_PRO
 #if defined(TCFG_AUDIO_EFX_4E5B_RUN_MODE)
-    | TCFG_AUDIO_EFX_4E5B_RUN_MODE
+        | TCFG_AUDIO_EFX_4E5B_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_F58A_RUN_MODE)
-    | ((TCFG_AUDIO_EFX_F58A_RUN_MODE & (EFx_BW_32t16 | EFx_BW_32t32)) ? EFx_BW_32t32 : 0)
-    | ((TCFG_AUDIO_EFX_F58A_RUN_MODE &EFx_BW_16t16) ? EFx_BW_16t16 : 0)
+        | ((TCFG_AUDIO_EFX_F58A_RUN_MODE & (EFx_BW_32t16 | EFx_BW_32t32)) ? EFx_BW_32t32 : 0)
+        | ((TCFG_AUDIO_EFX_F58A_RUN_MODE &EFx_BW_16t16) ? EFx_BW_16t16 : 0)
 #endif
 #if !defined(TCFG_AUDIO_EFX_4E5B_RUN_MODE) && !defined(TCFG_AUDIO_EFX_F58A_RUN_MODE)
-    | 0xFFFF
+        | 0xFFFF
 #endif
-    ;
+        ;
 
 #ifdef TCFG_AUDIO_EFX_6195_RUN_MODE
 const int frequency_shift_run_mode      = TCFG_AUDIO_EFX_6195_RUN_MODE;
@@ -130,15 +130,15 @@ const int echo_run_mode                 = EFx_BW_16t16 | EFx_BW_32t32;//只有 1
 
 const int voicechanger_run_mode         = 0
 #if defined(TCFG_AUDIO_EFX_7293_RUN_MODE)
-    | TCFG_AUDIO_EFX_7293_RUN_MODE
+        | TCFG_AUDIO_EFX_7293_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_AE43_RUN_MODE)//harmony
-    | TCFG_AUDIO_EFX_AE43_RUN_MODE
+        | TCFG_AUDIO_EFX_AE43_RUN_MODE
 #endif
 #if !defined(TCFG_AUDIO_EFX_7293_RUN_MODE) && !defined(TCFG_AUDIO_EFX_AE43_RUN_MODE)
-    | EFx_BW_16t16 | EFx_BW_32t32//变声位宽控制
+        | EFx_BW_16t16 | EFx_BW_32t32//变声位宽控制
 #endif
-    ;
+        ;
 
 #if TCFG_HARMONY_NODE_ENABLE
 const int pitchshift_have_modeHarmony   = 1;//1:harmony节点spectrum的模式支持度的配置，不过会增加它做为变声模式的一些运算, 0:反之
@@ -148,15 +148,15 @@ const int pitchshift_have_modeHarmony   = 0;
 
 const int autotune_run_mode             = 0
 #if defined(TCFG_AUDIO_EFX_C07A_RUN_MODE)
-    | TCFG_AUDIO_EFX_C07A_RUN_MODE
+        | TCFG_AUDIO_EFX_C07A_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_AE43_RUN_MODE)//harmony
-    | TCFG_AUDIO_EFX_AE43_RUN_MODE
+        | TCFG_AUDIO_EFX_AE43_RUN_MODE
 #endif
 #if !defined(TCFG_AUDIO_EFX_7293_RUN_MODE) && !defined(TCFG_AUDIO_EFX_AE43_RUN_MODE)
-    | EFx_BW_16t16 | EFx_BW_32t32//autoTune位宽控制
+        | EFx_BW_16t16 | EFx_BW_32t32//autoTune位宽控制
 #endif
-    ;
+        ;
 
 #ifdef TCFG_AUDIO_EFX_24AB_RUN_MODE
 const int reverb_run_mode               = TCFG_AUDIO_EFX_24AB_RUN_MODE;
@@ -195,31 +195,31 @@ const int virtual_bass_run_mode         = EFx_BW_16t16 | EFx_BW_16t32 | EFx_BW_3
 
 const int virtual_bass_classic_run_mode = 0
 #if defined(TCFG_AUDIO_EFX_55C9_RUN_MODE)
-    | TCFG_AUDIO_EFX_55C9_RUN_MODE
+        | TCFG_AUDIO_EFX_55C9_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_02E6_RUN_MODE)
-    | TCFG_AUDIO_EFX_02E6_RUN_MODE
+        | TCFG_AUDIO_EFX_02E6_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_55C9_RUN_MODE) || defined(TCFG_AUDIO_EFX_02E6_RUN_MODE)
-    | EFx_BW_16t16 | EFx_BW_32t32
+        | EFx_BW_16t16 | EFx_BW_32t32
 #endif
-    ;
+        ;
 
 const int drc_advance_run_mode          = EFx_PRECISION_NOR
 #if defined(TCFG_AUDIO_EFX_4250_RUN_MODE)
-    | TCFG_AUDIO_EFX_4250_RUN_MODE
+        | TCFG_AUDIO_EFX_4250_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_74CB_RUN_MODE)
-    | ((TCFG_AUDIO_EFX_74CB_RUN_MODE & (EFx_BW_32t16 | EFx_BW_32t32)) ? EFx_BW_32t32 : 0)
-    | ((TCFG_AUDIO_EFX_74CB_RUN_MODE &EFx_BW_16t16) ? EFx_BW_16t16 : 0)
+        | ((TCFG_AUDIO_EFX_74CB_RUN_MODE & (EFx_BW_32t16 | EFx_BW_32t32)) ? EFx_BW_32t32 : 0)
+        | ((TCFG_AUDIO_EFX_74CB_RUN_MODE &EFx_BW_16t16) ? EFx_BW_16t16 : 0)
 #endif
 #if defined(TCFG_AUDIO_EFX_02E6_RUN_MODE)
-    | TCFG_AUDIO_EFX_02E6_RUN_MODE
+        | TCFG_AUDIO_EFX_02E6_RUN_MODE
 #endif
 #if !defined(TCFG_AUDIO_EFX_4250_RUN_MODE) && !defined(TCFG_AUDIO_EFX_74CB_RUN_MODE) && !defined(TCFG_AUDIO_EFX_02E6_RUN_MODE)
-    | EFx_BW_16t16 | EFx_BW_32t16 | EFx_BW_32t32
+        | EFx_BW_16t16 | EFx_BW_32t16 | EFx_BW_32t32
 #endif
-    ;
+        ;
 
 #ifdef TCFG_AUDIO_EFX_9A58_RUN_MODE
 const int drc_detect_run_mode           = TCFG_AUDIO_EFX_9A58_RUN_MODE | EFx_PRECISION_NOR;
@@ -294,21 +294,21 @@ const int dynamic_eq_pro_run_mode       = EFx_BW_32t32;//只支持32进32出 不
 
 const int iir_filter_run_mode           = 0  //不支持32进16出
 #if defined(TCFG_AUDIO_EFX_3845_RUN_MODE)
-    | TCFG_AUDIO_EFX_3845_RUN_MODE
+        | TCFG_AUDIO_EFX_3845_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_6700_RUN_MODE)
-    | TCFG_AUDIO_EFX_6700_RUN_MODE
+        | TCFG_AUDIO_EFX_6700_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_02E6_RUN_MODE)
-    | TCFG_AUDIO_EFX_02E6_RUN_MODE
+        | TCFG_AUDIO_EFX_02E6_RUN_MODE
 #endif
 #if defined(TCFG_AUDIO_EFX_A64E_RUN_MODE)
-    | EFx_BW_16t32 | EFx_BW_32t32
+        | EFx_BW_16t32 | EFx_BW_32t32
 #endif
 #if !defined(TCFG_AUDIO_EFX_3845_RUN_MODE) && !defined(TCFG_AUDIO_EFX_6700_RUN_MODE) && !defined(TCFG_AUDIO_EFX_02E6_RUN_MODE) && !defined(TCFG_AUDIO_EFX_A64E_RUN_MODE)
-    | EFx_BW_16t16 | EFx_BW_16t32 | EFx_BW_32t32  //不支持32进16出
+        | EFx_BW_16t16 | EFx_BW_16t32 | EFx_BW_32t32  //不支持32进16出
 #endif
-    ;
+        ;
 
 #ifdef TCFG_AUDIO_EFX_BFE4_RUN_MODE
 const int frequency_compressor_run_mode = TCFG_AUDIO_EFX_BFE4_RUN_MODE; //只支持16进16出与32进32出
@@ -332,15 +332,15 @@ const int CONFIG_SPATIAL_EFFECT_VERSION = 0;
 
 /*变声模式使能*/
 const int config_voicechanger_effect_v_config   = (0
-    | BIT(EFFECT_VOICECHANGE_PITCHSHIFT)
-    | BIT(EFFECT_VOICECHANGE_CARTOON)
-    | BIT(EFFECT_VOICECHANGE_SPECTRUM)
-    | BIT(EFFECT_VOICECHANGE_ROBORT)
-    | BIT(EFFECT_VOICECHANGE_MELODY)
-    | BIT(EFFECT_VOICECHANGE_WHISPER)
-    | BIT(EFFECT_VOICECHANGE_F0_DOMAIN)
-    | BIT(EFFECT_VOICECHANGE_F0_TD)
-    | BIT(EFFECT_VOICECHANGE_FEEDBACK)
+        | BIT(EFFECT_VOICECHANGE_PITCHSHIFT)
+        | BIT(EFFECT_VOICECHANGE_CARTOON)
+        | BIT(EFFECT_VOICECHANGE_SPECTRUM)
+        | BIT(EFFECT_VOICECHANGE_ROBORT)
+        | BIT(EFFECT_VOICECHANGE_MELODY)
+        | BIT(EFFECT_VOICECHANGE_WHISPER)
+        | BIT(EFFECT_VOICECHANGE_F0_DOMAIN)
+        | BIT(EFFECT_VOICECHANGE_F0_TD)
+        | BIT(EFFECT_VOICECHANGE_FEEDBACK)
                                                   );
 
 /*mb drc/limiter 3带使能(1.2k) */

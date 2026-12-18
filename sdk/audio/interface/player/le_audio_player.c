@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "le_audio_player.h"
 #include "classic/tws_api.h"
 #include "media/audio_base.h"
@@ -337,7 +331,7 @@ int le_audio_player_open(u8 *conn, struct le_audio_stream_params *lea_param)
         return 0;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
@@ -353,7 +347,7 @@ int le_audio_player_open(u8 *conn, struct le_audio_stream_params *lea_param)
     player->stream = jlstream_pipeline_parse(uuid, NODE_UUID_LE_AUDIO_SINK);
     if (!player->stream) {
         log_error("create le_audio stream faild");
-        media_free(player);
+        free(player);
         return -1;
     }
 
@@ -396,7 +390,7 @@ int le_audio_player_open(u8 *conn, struct le_audio_stream_params *lea_param)
     } else {
 #if !TCFG_KBOX_1T3_MODE_EN
         jlstream_release(player->stream);
-        media_free(player);
+        free(player);
 #endif
         return err;
     }
@@ -458,7 +452,7 @@ void le_audio_player_close(u8 *conn)
     le_audio_player_handle_close(conn);
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"mic_effect");
 #else
-    media_free(player);
+    free(player);
     g_le_audio_player = NULL;
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"le_audio");
 #endif

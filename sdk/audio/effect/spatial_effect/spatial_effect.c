@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spatial_effect.data.bss")
+#pragma data_seg(".spatial_effect.data")
+#pragma const_seg(".spatial_effect.text.const")
+#pragma code_seg(".spatial_effect.text")
 #endif
 /*****************************************************************
 >file name : spatial_audio.c
@@ -328,22 +328,22 @@ static void *spatial_audio_effect_init(void)
         buf_size = ops->need_buf(&effect_cfg.si);//获取bufsize
         printf("effect buf size %d", buf_size);
 
-        algo = (struct sound360td_algo *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct sound360td_algo));
+        algo = (struct sound360td_algo *)zalloc(sizeof(struct sound360td_algo));
         if (!algo) {
             return NULL;
         }
-        algo->run_buf = media_malloc(AUD_MODULE_SPATIAL_ADV, buf_size);
+        algo->run_buf = zalloc(buf_size);
         if (!algo->run_buf) {
-            media_free(algo);
+            free(algo);
             return NULL;
         }
 
         /*tmpbuf的大小和输入处理的数据长度有关系*/
         int tmpbuf_len = ops->tmp_buf_size(&effect_cfg.si);
         printf("tmpbuf_len %d", tmpbuf_len);
-        algo->tmpbuf = media_malloc(AUD_MODULE_SPATIAL_ADV, tmpbuf_len);
+        algo->tmpbuf = zalloc(tmpbuf_len);
         if (!algo->tmpbuf) {
-            media_free(algo);
+            free(algo);
             return NULL;
         }
         int type = ops->init(algo->run_buf, &effect_cfg.si, algo->tmpbuf);
@@ -358,22 +358,22 @@ static void *spatial_audio_effect_init(void)
         buf_size = ops->need_buf(effect_cfg.cor.channel);//获取bufsize
         printf("effect buf size %d", buf_size);
 
-        algo = (struct sound360td_algo *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct sound360td_algo));
+        algo = (struct sound360td_algo *)zalloc(sizeof(struct sound360td_algo));
         if (!algo) {
             return NULL;
         }
-        algo->run_buf = media_malloc(AUD_MODULE_SPATIAL_ADV, buf_size);
+        algo->run_buf = zalloc(buf_size);
         if (!algo->run_buf) {
-            media_free(algo);
+            free(algo);
             return NULL;
         }
 
         /*tmpbuf的大小和输入处理的数据长度有关系*/
         int tmpbuf_len = ops->need_tmpbuf(EFFECT_FRAMES_SIZE, effect_cfg.pcm_info);
         printf("tmpbuf_len %d", tmpbuf_len);
-        algo->tmpbuf = media_malloc(AUD_MODULE_SPATIAL_ADV, tmpbuf_len);
+        algo->tmpbuf = zalloc(tmpbuf_len);
         if (!algo->tmpbuf) {
-            media_free(algo);
+            free(algo);
             return NULL;
         }
         int type = ops->init(algo->run_buf, &effect_cfg.cor, &effect_cfg.scfi, &effect_cfg.sag, &effect_cfg.pcm_info);
@@ -395,13 +395,13 @@ static void *spatial_audio_effect_init(void)
         buf_size = ops->need_buf(P360TD_REV_K1);
         printf("effect buf size %d", buf_size);
 
-        algo = (struct sound360td_algo *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct sound360td_algo));
+        algo = (struct sound360td_algo *)zalloc(sizeof(struct sound360td_algo));
         if (!algo) {
             return NULL;
         }
-        algo->run_buf = media_malloc(AUD_MODULE_SPATIAL_ADV, buf_size);
+        algo->run_buf = zalloc(buf_size);
         if (!algo->run_buf) {
-            media_free(algo);
+            free(algo);
             return NULL;
         }
 
@@ -508,17 +508,17 @@ static void spatial_audio_effect_close(void *effect)
 #if SPATIAL_AUDIO_EFFECT_ENABLE
     if (algo) {
         if (algo->tmpbuf) {
-            media_free(algo->tmpbuf);
+            free(algo->tmpbuf);
             algo->tmpbuf = NULL;
         }
         if (algo->run_buf) {
-            media_free(algo->run_buf);
+            free(algo->run_buf);
             algo->run_buf = NULL;
         }
         if (CONFIG_SPATIAL_EFFECT_VERSION == SPATIAL_EFFECT_V3) {
             os_mutex_del(&algo->mutex, OS_DEL_NO_PEND);
         }
-        media_free(algo);
+        free(algo);
         algo = NULL;
     }
 #endif /*SPATIAL_AUDIO_EFFECT_ENABLE*/
@@ -557,9 +557,9 @@ static void spatial_audio_effect_params_setup(void *effect, s16 angle_azimuth, s
             os_mutex_pend(&algo->mutex, 0);
             if (param_update_flag & SPATIAL_EFFECT_RUN_REINIT) {
                 if (algo->run_buf) {
-                    media_free(algo->run_buf);
+                    free(algo->run_buf);
                     int buf_size = ops->need_buf(&effect_cfg.si);//获取bufsize
-                    algo->run_buf = media_malloc(AUD_MODULE_SPATIAL_ADV, buf_size);
+                    algo->run_buf = zalloc(buf_size);
                     ASSERT(algo->run_buf);
                     ops->init(algo->run_buf, &effect_cfg.si, algo->tmpbuf);
                     ops->set_tmp_buf(algo->run_buf, algo->tmpbuf);
@@ -779,7 +779,7 @@ static void *space_motion_calculator_open(void)
 
     int buf_size = get_Spatial_buf(info_spa.len);
 
-    c = (struct spatial_calculator *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct spatial_calculator) + buf_size);
+    c = (struct spatial_calculator *)zalloc(sizeof(struct spatial_calculator) + buf_size);
     if (!c) {
         return NULL;
     }
@@ -794,7 +794,7 @@ static void space_motion_calculator_close(void *calculator)
 {
 #if SPACE_MOTION_CALCULATOR_ENABLE
     if (calculator) {
-        media_free(calculator);
+        free(calculator);
         calculator = NULL;
     }
 #endif /*SPACE_MOTION_CALCULATOR_ENABLE*/
@@ -1000,9 +1000,9 @@ void *spatial_audio_open(void)
     }
     mem_stats();
 #if SPATIAL_AUDIO_SENSOR_ENABLE
-    ctx = (struct spatial_audio_context *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct spatial_audio_context) + 1024);
+    ctx = (struct spatial_audio_context *)zalloc(sizeof(struct spatial_audio_context) + 1024);
 #else
-    ctx = (struct spatial_audio_context *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct spatial_audio_context));
+    ctx = (struct spatial_audio_context *)zalloc(sizeof(struct spatial_audio_context));
 #endif
     if (!ctx) {
         return NULL;
@@ -1048,7 +1048,7 @@ void spatial_audio_close(void *sa)
     }
 #endif /*SPATIAL_AUDIO_EFFECT_ENABLE*/
 
-    media_free(ctx);
+    free(ctx);
     ctx = NULL;
     spatial_hdl = NULL;
 }
@@ -1171,9 +1171,9 @@ static int spatial_audio_export_init(struct spatial_audio_context *ctx)
 {
     int audio_buf_size = 40 * 1024;
     int space_buf_size = 8 * 1024;
-    ctx->space_fifo_buf = (u8 *)media_malloc(AUD_MODULE_SPATIAL_ADV, 1024);
-    ctx->audio_buf = (u8 *)media_malloc(AUD_MODULE_SPATIAL_ADV, audio_buf_size);
-    /*ctx->space_buf = (u8 *)media_malloc(AUD_MODULE_SPATIAL_ADV, space_buf_size);*/
+    ctx->space_fifo_buf = (u8 *)malloc(1024);
+    ctx->audio_buf = (u8 *)malloc(audio_buf_size);
+    /*ctx->space_buf = (u8 *)malloc(space_buf_size);*/
     cbuf_init(&ctx->audio_cbuf, ctx->audio_buf, audio_buf_size);
     /*cbuf_init(&ctx->space_cbuf, ctx->space_buf, space_buf_size);*/
 
@@ -1192,17 +1192,17 @@ static void spatial_audio_export_release(struct spatial_audio_context *ctx)
     ctx->export = 0;
 
     if (ctx->audio_buf) {
-        media_free(ctx->audio_buf);
+        free(ctx->audio_buf);
         ctx->audio_buf = NULL;
     }
 
     if (ctx->space_buf) {
-        media_free(ctx->space_buf);
+        free(ctx->space_buf);
         ctx->space_buf = NULL;
     }
 
     if (ctx->space_fifo_buf) {
-        media_free(ctx->space_fifo_buf);
+        free(ctx->space_fifo_buf);
         ctx->space_fifo_buf = NULL;
     }
 

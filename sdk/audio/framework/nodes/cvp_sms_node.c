@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".cvp_sms_node.data.bss")
+#pragma data_seg(".cvp_sms_node.data")
+#pragma const_seg(".cvp_sms_node.text.const")
+#pragma code_seg(".cvp_sms_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -127,7 +127,7 @@ static void cvp_node_param_cfg_update(struct cvp_cfg_t *cfg, AEC_CONFIG *p)
         if (g_cvp_hdl->ref_mic.en && (g_cvp_hdl->buf_1 == NULL)) {
             /*计算回采mic个数*/
             g_cvp_hdl->ref_mic_num = audio_get_mic_num(g_cvp_hdl->ref_mic.ref_mic_ch);
-            g_cvp_hdl->buf_1 = media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE * sizeof(short) * g_cvp_hdl->ref_mic_num);
+            g_cvp_hdl->buf_1 = zalloc(CVP_INPUT_SIZE * sizeof(short) * g_cvp_hdl->ref_mic_num);
         }
         u8 mic_ch = audio_adc_file_get_mic_en_map();
         for (int i = 0; i < AUDIO_ADC_MIC_MAX_NUM; i ++) {
@@ -557,7 +557,7 @@ static int cvp_adapter_ioctl(struct stream_iport *iport, int cmd, int arg)
 static void cvp_adapter_release(struct stream_node *node)
 {
     if (g_cvp_hdl->buf_1) {
-        media_free(g_cvp_hdl->buf_1);
+        free(g_cvp_hdl->buf_1);
         g_cvp_hdl->buf_1 = NULL;
     }
     g_cvp_hdl = NULL;

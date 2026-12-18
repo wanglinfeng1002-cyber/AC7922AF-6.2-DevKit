@@ -1,7 +1,5 @@
 
 #include "strm_video_rec.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "vrec_osd.h"
 #include "vrec_icon_osd.h"
 
@@ -423,7 +421,7 @@ static int fv_video_rec_open(void)
     __this_strm->state = VIDREC_STA_STARTING;
     vd_buflen = NET_VREC0_FBUF_SIZE;
     if (!__this_strm->video_buf) {
-        __this_strm->video_buf = net_malloc(vd_buflen);
+        __this_strm->video_buf = malloc(vd_buflen);
         if (!__this_strm->video_buf) {
             puts("malloc fv_v0_buf err\n");
             goto exit;
@@ -431,10 +429,10 @@ static int fv_video_rec_open(void)
     }
 
     if (!__this_strm->audio_buf) {
-        __this_strm->audio_buf = net_malloc(NET_AUDIO_BUF_SIZE);
+        __this_strm->audio_buf = malloc(NET_AUDIO_BUF_SIZE);
         if (!__this_strm->audio_buf) {
             puts("malloc fv_audio_buf err\n");
-            net_free(__this_strm->video_buf);
+            free(__this_strm->video_buf);
             goto exit;
         }
     }
@@ -467,11 +465,11 @@ static int fv_video_rec_close(void)
 //修改为退出APP才释放内存
 #if 0
     if (__this_strm->video_buf) {
-        net_free(__this_strm->video_buf);
+        free(__this_strm->video_buf);
         __this_strm->video_buf = NULL;
     }
     if (__this_strm->audio_buf) {
-        net_free(__this_strm->audio_buf);
+        free(__this_strm->audio_buf);
         __this_strm->audio_buf = NULL;
 
     }
@@ -485,11 +483,11 @@ static int fv_video_rec_close(void)
 void strm_video_rec_free_buf(void)
 {
     if (__this_strm->video_buf) {
-        net_free(__this_strm->video_buf);
+        free(__this_strm->video_buf);
         __this_strm->video_buf = NULL;
     }
     if (__this_strm->audio_buf) {
-        net_free(__this_strm->audio_buf);
+        free(__this_strm->audio_buf);
         __this_strm->audio_buf = NULL;
 
     }

@@ -10,7 +10,6 @@
 #include "asm/includes.h"
 #include "syscfg/syscfg_id.h"
 #include "action.h"
-#include "lcd_config.h"
 
 struct action_dec_hdl {
     u8 is_menu_show;
@@ -24,7 +23,6 @@ static struct action_dec_hdl hdl = {0};
 static lv_group_t *top_level_group;
 
 extern void sys_prompt_show_ctl(int32_t show_time, void *tips);
-extern const int config_ext_memory_manager_enable;
 static void dec_play_pause(void);
 
 void gui_show_video_dec_options(void)
@@ -124,7 +122,7 @@ static void gui_video_dec_hide_menu(void)
 void gui_video_dec_confirm_btn(void)
 {
     struct intent *it = NULL;
-    it =  ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
 
     it->exdata = video_dec_get_file_fd();
@@ -213,7 +211,7 @@ static void video_dec_prev_next(u32 mode)
     }
 #endif
     struct intent *it = NULL;
-    it =  ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     printf("it:%p", it);
     init_intent(it);
     it->exdata = mode;

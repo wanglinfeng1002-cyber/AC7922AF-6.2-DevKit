@@ -1,5 +1,4 @@
 #include "app_config.h"
-#include "lcd_config.h"
 #ifdef CONFIG_UI_STYLE_LY_ENABLE
 /**
  * @file custom.c
@@ -125,9 +124,9 @@ static int jude_focused_obj_type(void)
     }
     return 0;
 }
+
 void lvgl_key_value_remap(uint8_t key_value, uint32_t *key_remap)
 {
-    bool page_turned = false;
     switch (key_value) {
     case KEY_MODE:
         *key_remap = LV_KEY_RIGHT;  //对应机器的模式（mode）键
@@ -136,38 +135,20 @@ void lvgl_key_value_remap(uint8_t key_value, uint32_t *key_remap)
         *key_remap = LV_KEY_HOME;  //对应机器的菜单（menu）键
         break;
     case KEY_UP:
-        //九宫格翻页的时候容易有按键冲突，需要增加判断
-        page_turned = file_list_up();
         key_scroll_to_view();
-
-        // 如果返回 true，表示要阻断 LVGL 处理（可能是翻页了，也可能是边界阻断）
-        if (page_turned) {
-            *key_remap = 0;
+        if (jude_focused_obj_type()) {
+            *key_remap = LV_KEY_UP;
         } else {
-            if (jude_focused_obj_type()) {
-                *key_remap = LV_KEY_UP;
-            } else {
-                *key_remap = LV_KEY_PREV;
-            }
+            *key_remap = LV_KEY_PREV;
         }
-
         break;
     case KEY_DOWN:
-        //九宫格翻页的时候容易有按键冲突，需要增加判断
-        page_turned = file_list_down();
         key_scroll_to_view();
-
-        // 如果返回 true，表示要阻断 LVGL 处理（可能是翻页了，也可能是边界阻断）
-        if (page_turned) {
-            *key_remap = 0;
+        if (jude_focused_obj_type()) {
+            *key_remap = LV_KEY_DOWN;
         } else {
-            if (jude_focused_obj_type()) {
-                *key_remap = LV_KEY_DOWN;
-            } else {
-                *key_remap = LV_KEY_NEXT;
-            }
+            *key_remap = LV_KEY_NEXT;
         }
-
         break;
     case KEY_OK:
         *key_remap = LV_KEY_ENTER;
@@ -176,7 +157,7 @@ void lvgl_key_value_remap(uint8_t key_value, uint32_t *key_remap)
         *key_remap = LV_KEY_ENTER;
         break;
     }
-    printf("--->key_value: %d, key_remap: %d, page_turned: %d\n", key_value, *key_remap, page_turned);
+    printf("--->key_value: %d, key_remap: %d\n", key_value, *key_remap);
 }
 
 int key_event_remap(struct key_event *e)
@@ -254,14 +235,6 @@ int get_menu_status(void)
 extern unsigned char rec_running;
 static int key_filter_event_handler(struct sys_event *e)
 {
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI已卸载, 录像/菜单过滤逻辑无意义, 直接放行按键给app_core
-    //(rec_lock_setting/guider_ui等UI数据在sdram, 此处不可访问)
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return 0;
-    }
-#endif
     struct key_event *key = (struct key_event *)e->payload;
     // printf(">>>%s()-----key action: %d, value: %d\n", __func__, key->action, key->value);
     /* 开录像状态下，过滤掉menu按键消息，但在菜单页面下已经是录像状态，则不过滤 */
@@ -335,14 +308,14 @@ void *lvgl_module_msg_get_ptr(unsigned int msg_id, unsigned int len)
 {
     mmsg_id = msg_id;
     mmsg_len = len;
-    ptr_p = ui_malloc(len);
+    ptr_p = malloc(len);
     return ptr_p;
 }
 
 int lvgl_module_msg_send_ptr(void *ptr, char refr_now)
 {
     gui_msg_send(mmsg_id, ptr, mmsg_len);
-    ui_free(ptr_p);
+    free(ptr_p);
 }
 
 int lvgl_module_msg_send_string(unsigned int msg_id, const void *value, char refr_now)

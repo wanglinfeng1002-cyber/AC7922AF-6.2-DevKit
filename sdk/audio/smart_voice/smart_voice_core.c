@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".smart_voice_core.data.bss")
+#pragma data_seg(".smart_voice_core.data")
+#pragma const_seg(".smart_voice_core.text.const")
+#pragma code_seg(".smart_voice_core.text")
 #endif
 
 #include "app_config.h"

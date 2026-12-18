@@ -4,7 +4,6 @@
 #include "device/device.h"
 #include "device/gpio.h"
 #include "asm/dcache.h"
-#include "asm/irq.h"
 #include "asm/sfc_norflash_api.h"
 #include "asm/dsi_api.h"
 #include "board.h"
@@ -150,22 +149,12 @@ static void test_screen(void *arg)
             DcuFlushRegion((u32 *)framebuffer[back], sizeof(framebuffer[back]));
             pending_frame = framebuffer[back];
             if (os_sem_pend(&frame_swapped, 12)) {
-                unsigned long flags;
-                local_irq_save(flags);
-                bool still_pending = (pending_frame != NULL);
-                pending_frame = NULL;
-                local_irq_restore(flags);
-                if (!still_pending) {
-                    os_sem_pend(&frame_swapped, 0);
-                    back ^= 1;
-                    previous = sample;
-                } else {
-                    printf("[LCD] 等待帧切换超时，撤回本次提交\n");
-                }
-            } else {
-                back ^= 1;
-                previous = sample;
+                /* 保留两块缓冲，避免在扫描归属不明时继续写像素。 */
+                printf("[LCD] 等待帧切换超时\n");
+                return;
             }
+            back ^= 1;
+            previous = sample;
         }
 
         const u32 now = timer_get_ms();

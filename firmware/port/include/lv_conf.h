@@ -18,9 +18,6 @@
 #define LV_CONF_H
 
 /* If you need to include anything here, do it inside the `__ASSEMBLY__` guard */
-#if  0 && defined(__ASSEMBLY__)
-#include "my_include.h"
-#endif
 
 #define BOOL_DEFINE_CONFLICT
 #include <stdint.h>
@@ -651,7 +648,11 @@
 #define LV_FONT_CUSTOM_DECLARE
 
 /** Always set a default font */
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+#define LV_FONT_DEFAULT &lv_font_montserrat_16
+#else
 #define LV_FONT_DEFAULT &lv_font_montserrat_14
+#endif
 
 /*使用 lv_set_scale_base_font(const lv_font_t *font_p)设置缩放基准字号字体;
  *基准字体需要生成完整信息;
@@ -700,7 +701,11 @@
 /** Support bidirectional text. Allows mixing Left-to-Right and Right-to-Left text.
  *  The direction will be processed according to the Unicode Bidirectional Algorithm:
  *  https://www.w3.org/International/articles/inline-bidi-markup/uba-basics */
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+#define LV_USE_BIDI 0
+#else
 #define LV_USE_BIDI 1
+#endif
 #if LV_USE_BIDI
 /*Set the default direction. Supported values:
 *`LV_BASE_DIR_LTR` Left-to-Right
@@ -711,7 +716,11 @@
 
 /** Enable Arabic/Persian processing
  *  In these languages characters should be replaced with another form based on their position in the text */
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+#define LV_USE_ARABIC_PERSIAN_CHARS 0
+#else
 #define LV_USE_ARABIC_PERSIAN_CHARS 1
+#endif
 
 /*The control character to use for signaling text recoloring*/
 #define LV_TXT_COLOR_CMD "#"
@@ -995,7 +1004,7 @@
 
 /** Cache count of glyphs in FreeType, i.e. number of glyphs that can be cached.
  *  The higher the value, the more memory will be used. */
-#if defined(CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT)
+#ifdef CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT
 #define LV_FREETYPE_CACHE_FT_GLYPH_CNT CONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT
 #else
 #define LV_FREETYPE_CACHE_FT_GLYPH_CNT 256
@@ -1006,7 +1015,12 @@
 #define LV_USE_TINY_TTF 1
 #if LV_USE_TINY_TTF
 /* Enable loading TTF data from files */
+#if   defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ)
+#define LV_TINY_TTF_FILE_SUPPORT 1
+#define STBTT_RASTERIZER_VERSION 1
+#else
 #define LV_TINY_TTF_FILE_SUPPORT 0
+#endif
 #define LV_TINY_TTF_CACHE_GLYPH_CNT 256
 #endif
 
@@ -1367,10 +1381,10 @@
 *======================*/
 
 /** Enable examples to be built with the library. */
-#define LV_BUILD_EXAMPLES 0
+#define LV_BUILD_EXAMPLES 1
 
 /** Build the demos */
-#define LV_BUILD_DEMOS 0
+#define LV_BUILD_DEMOS 1
 
 /*===================
  * DEMO USAGE

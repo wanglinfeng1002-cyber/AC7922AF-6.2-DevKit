@@ -1,113 +1,39 @@
-![AC7922AF 6.2 英寸触摸屏开发板，彩条与触点示意图](docs/devkit-banner.png)
+# AC7922AF 6.2 英寸 · 水果忍者
 
-**简体中文** | [English](README_EN.md) · [Mac 编译与烧录 · 图文教程](docs/macos-build-and-deploy.md) · [Windows 编译](docs/windows-build.md) · [硬件与引脚](docs/hardware.md)
+[官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers) · 按系统下载一次，切换玩法无需重新安装。烧录工具只负责固件与资源，不安装电脑端助手。
 
-# AC7922AF 开发板 BSP
+当前分支为 `game/fruit-ninja-widescreen-1280x452`，默认目标为 `fruit_ninja`。对应 1280×452 横屏，沿用 WL83 SDK 3.1.9。[全部分支与 SDK](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) · [变更记录](CHANGELOG.md)
 
-这套板级支持包适用于 **6.2 英寸 AXS15260D 触摸屏开发板**。检查整板外设选默认固件，只调试显示和触摸选彩条示例。
+## Windows 构建
 
-| 目标与源码 | 烧录后能看到什么 |
-| --- | --- |
-| **[硬件测试](firmware/codex_pet/components/codex_pet/src/codex_hw_test.c)** `hw_test` | LVGL 横屏界面，可调亮度和音量、扫描 Wi-Fi、查看频谱和倾角 |
-| **[彩条示例](firmware/app_main.c)** `test` | 八色彩条、白色边框和跟随触点的十字，效果见页首示意图 |
-
-## 快速开始
-
-仓库包含杰理 **WL83 SDK V3.2.0 Beta**（`39b494862`）和 Windows PI32 工具链。准备好 Git、Python 3 和一根支持数据传输的 USB-C 线。只编译时无需接板。
-
-### 1. 获取源码
-
-```sh
-# GitHub
-git -c core.autocrlf=false clone https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit.git
-cd AC7922AF-6.2-DevKit
-
-# Gitee 镜像
-# git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
-```
-
-这条克隆命令保留原始换行，避免 Windows 改变 SDK 校验清单。下面的命令都在仓库根目录运行。
-
-### 2. 选择编译环境
-
-**Mac 用户**　启动本机 Docker Desktop 或 OrbStack，直接在终端运行以下命令。首次运行会自动下载并校验杰理 Linux 工具链，后续复用本机镜像，无需 Windows 虚拟机。详见 [Mac 从零开始 · 图文教程](docs/macos-build-and-deploy.md)。
-
-```sh
-python3 build.py --target test
-```
-
-这条命令编译彩条示例。要体验 LVGL 硬件测试页，运行 `python3 build.py`。**不加 `--flash` 只编译，无需接板。**
-
-![Mac 编译彩条触摸示例，生成完整固件](docs/images/mac-test.png)
-
-**Windows 用户**　直接使用仓库内的 PI32 工具链。详见 [Windows 构建与排错](docs/windows-build.md)。
+使用 Git、Python 3.10 或更高版本及随仓库提供的 PI32 工具链。需要原版 MiSans Medium 字体，可设置 `COVERDESK_MISANS_TTF` 指向本机 TTF 文件。在本分支根目录执行以下命令。
 
 ```powershell
-python build.py --check-sdk
-python build.py
+python -X utf8 build.py --check-sdk
+python -X utf8 build.py --target fruit_ninja
+python -X utf8 -m unittest discover -s tests -p "test*.py"
 ```
 
-两种环境使用相同的 SDK 和输出文件名。校验通过时会显示 `SDK 39b494862: 10622 files verified`。
+省略 `--target` 也会构建 `fruit_ninja`。完整镜像为 `output/AC7922AF_DevKit_FruitNinja_full.bin`，烧录地址 `0x000000`。默认只编译。最小彩条与触摸测试另用 `--target test`。 旧参数 `--target pvz` 仍有效，中间目录沿用 `.build/pvz/`。 需要生成网页升级包时，在构建命令后追加 `--web-package`，生成同名 `.fxu`。
 
-| 目标 | 生成的完整镜像 |
-| --- | --- |
-| 默认 `hw_test` | `output/AC7922AF_DevKit_HWTest_full.bin` |
-| `--target test` | `output/AC7922AF_DevKit_AXS15260D_v0.2_full.bin` |
+写入前备份，核对配对身份、同一 USB Hub 和唯一下载口。重启后按本次版本、首帧和至少 30 秒的运行日志验收。
 
-### 3. 烧录并检查启动
+## 使用与验证
 
-> **写入将覆盖板上原有内容。** 只连接目标板，确认固件与板型、屏幕匹配，先备份重要数据。
+[主界面](firmware/codex_pet/pvz/pvz_ui.c) 使用 1280×452 横屏。构建时将本分支素材准备到 `output/pvz_sd/pvz/`。核对 fn_bg.bin、fn_spr.bin、fn_bgm.bin 和字体，再将 `pvz/` 目录复制到 TF 卡根目录。保留已有存档。各分支沿用同一目录和 USB 协议，换分支后须核对素材名称。
 
-- **macOS**　首次先按 [图文教程第 4～5 步](docs/macos-build-and-deploy.md) 安装 USB 服务、核对设备身份。之后用 `python3 build.py --target test --flash` 编译并写入彩条示例，或用 `python3 build.py --flash` 写入硬件测试页。Mac 原生工具负责备份、写入、回读、复位和串口采集。
-- **Windows**　使用适配 WL83 的原厂下载工具。详见 [镜像选择与下载说明](docs/windows-build.md)。
+USB 同步使用 `python tools/arcade/sync_arcade_sd.py --port <设备串口>`。请用当前设备的端口替换占位符。 Windows 端需要 pyserial。 本地先用 `python tests/pvz_preview/test_sync.py` 检查素材和传输逻辑。
 
-## 第一次上电看什么
+## 主机预览
 
-**硬件测试**启动后应看到横屏测试页。串口使用 `PB6 · 115200 8N1`，可查找 `[HW_TEST] AC7922AF 硬件产测与 Wi-Fi 热点扫描界面初始化`。
+在 Windows 的 PowerShell 中准备好 CMake、Ninja 和 MinGW GCC，先构建固件，再运行以下命令。
 
-| 操作 | 预期现象 |
-| --- | --- |
-| 拖动亮度滑条，点「全屏纯色/坏点测试」 | 背光随滑条变化，点击屏幕可切换纯色 |
-| 调整音量，点「提示音 1」或「提示音 2」 | 能听到提示音，改变音量后再次播放可听出差别 |
-| 对着板载麦克风说话，轻轻倾斜开发板 | 频谱随声音变化，三轴读数和气泡随姿态变化 |
-| 按下用户键，插卡后点「重测 TF 卡」 | 按键计数增加，能读出卡容量 |
-| 点「立即重新扫描 Wi-Fi」 | 显示附近的 2.4 GHz 热点与信号强度。此项只验证扫描 |
-
-**彩条示例**启动后应看到白框和彩条，串口输出 `[LCD] 首帧已扫描`。触摸屏幕时检查十字位置和 `[TP]` 坐标。若只看到 `FLASH_VERIFY_OK`，还需要复位并检查画面和串口。
-
-## 二次开发
-
-- [硬件与引脚](docs/hardware.md) · [360° 外观动图](docs/devkit-360.gif)　查找屏幕时序、I²C 地址、两套示例的总线编号和驱动入口。
-- [构建脚本](build.py) · [SDK 校验脚本](tools/sdk_integrity.py)　板级修改放在 `firmware/`，保留 `sdk/` 原始文件。构建前后都会校验 SDK。
-- [macOS 命令速查](tools/macos/README.md)　查看设备、复位、采集日志和查找备份。
-
-离线回归测试无需接板。在 Windows 使用下列命令，macOS 将 `python` 换成 `python3`。
-
-```sh
-python -X utf8 -m unittest discover -s tests -v
+```powershell
+cmake -S tests/pvz_preview -B .build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cc
+cmake --build .build/host --parallel 8
+ctest --test-dir .build/host --output-on-failure
 ```
 
-查看 [更新记录](CHANGELOG.md) 了解 SDK 版本和产测功能的变化。
+## 容器编译
 
-## 其他玩法与分支
-
-每个分支对应一种独立玩法，已剥离无关模块，按需检出对应分支即可构建：
-
-| 玩法 | 分支 | 简介 | 浏览 |
-| --- | --- | --- | --- |
-| Mac 双模副屏 | `mac-display` | USB 2.0 HS + 2.4 GHz Wi-Fi 原生 macOS 扩展副屏、四向旋转与触摸回传 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/mac-display) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/mac-display) |
-| 黑猫工位桌宠 | `angry-cat-desk` | 五角色互动桌宠副屏 + 极简 Windows Raw Input 键鼠同步弹窗上位机 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/angry-cat-desk) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/angry-cat-desk) |
-| Codex 宠物终端 | `codex-pet` | USB CDC+MSC 复合设备，实时展示电脑端 AI 会话消息、额度与动态宠物 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/codex-pet) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/codex-pet) |
-| 3D 赛博鱼缸 | `cyber-aquarium` | 宽屏 2.5D/3D 水族景观、多物种与角色动画、双屏联机与 TF 素材同步 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/cyber-aquarium) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/cyber-aquarium) |
-| 植物大战僵尸 | `pvz` | 《植物大战僵尸》1280×452 宽屏 58 FPS 双缓冲原生触控移植固件 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/pvz) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/pvz) |
-| 極彩夜行·重击 | `chroma-impact` | 《極彩夜行·重击》1.4.1 宽屏原生移植与多点触控动作固件 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/chroma-impact) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/chroma-impact) |
-
-## 许可
-
-Copyright © 2026 Sila。原创板级配置、硬件测试代码、构建与测试脚本及文档采用 [木兰宽松许可证，第 2 版（MulanPSL-2.0）](LICENSE)。
-
-杰理 SDK 及其中的 LVGL、FreeType、lwIP、mbedTLS 等组件沿用各自的许可。PI32 编译工具链遵循原厂条款。随板提供的 macOS 预编译烧录与探针程序按原样分发，用于开发板烧录和调试。上述第三方组件与预编译程序均不在本仓库木兰许可的覆盖范围内。
-
-## 联系作者
-
-交流主板适配和使用问题，可通过邮箱联系 **SILA**：[wanglinfeng1002@gmail.com](mailto:wanglinfeng1002@gmail.com)。
+调用 `tools/pvz/build_wl83_docker.sh` 前配置 `AC792_TOOLCHAIN_DIR`（含 pi32v2）和 `AC792_JLTOOLS_DIR`（含 isd_download、fw_add、ufw_maker）。默认使用本地 jieli-ac792:latest 镜像。Python 需为 3.10 或更高版本。

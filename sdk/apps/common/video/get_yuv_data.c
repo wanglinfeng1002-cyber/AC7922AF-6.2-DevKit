@@ -1,5 +1,4 @@
 #include "os/os_api.h"
-#include "video_config.h"
 #include "device/device.h"
 #include "video/video.h"
 #include "app_config.h"

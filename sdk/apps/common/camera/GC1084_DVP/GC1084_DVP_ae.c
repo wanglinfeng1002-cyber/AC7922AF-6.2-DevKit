@@ -1,7 +1,6 @@
 
 
 #include "GC1084_DVP_ae.h"
-#include "video_config.h"
 #include "GC1084_DVP.h"
 
 #include "asm/isp_alg.h"

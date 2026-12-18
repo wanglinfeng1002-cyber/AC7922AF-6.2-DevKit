@@ -9,6 +9,7 @@
  *      INCLUDES
  *********************/
 #include "event/key_event.h"
+#include "system/sys_time.h"
 #include "src/indev/lv_indev_private.h"
 #include "src/misc/lv_timer_private.h"
 #include "lv_port_indev.h"
@@ -60,6 +61,7 @@ lv_indev_t *indev_mouse;
 lv_indev_t *indev_keypad;
 lv_indev_t *indev_encoder;
 lv_indev_t *indev_button;
+
 
 static int32_t encoder_diff;
 static lv_indev_state_t encoder_state;
@@ -288,6 +290,16 @@ static void touchpad_init(void)
     /*Your code comes here*/
 }
 
+static void poll_touch_point(void (*read)(uint16_t *, uint16_t *, uint8_t *),
+                             lv_point_t *point, uint8_t *status)
+{
+    uint16_t x = 0, y = 0;
+    *status = 0;
+    read(&x, &y, status);
+    point->x = x;
+    point->y = y;
+}
+
 /*Will be called by the library to read the touchpad*/
 static void touchpad_read(lv_indev_t *indev_drv, lv_indev_data_t *data)
 {
@@ -295,14 +307,18 @@ static void touchpad_read(lv_indev_t *indev_drv, lv_indev_data_t *data)
     static u32 touch_time = 0; //记录滑动抬起后的时刻
 
 #if LV_USE_SIM_INERTIAL_SLIDE
-    lv_indev_data_t touch_data;
+    lv_indev_data_t touch_data = {0};
 #endif
 
     /*Save the pressed coordinates and the state*/
     if (indev_drv->read_timer == NULL) {
         /* putchar('I'); */
         extern void lv_port_get_touch_x_y_status(void *user_data, uint16_t *x, uint16_t *y, uint8_t *status);
-        lv_port_get_touch_x_y_status(indev_drv->user_data, &data->point.x, &data->point.y, &status);
+        uint16_t x = 0, y = 0;
+        status = 0;
+        lv_port_get_touch_x_y_status(indev_drv->user_data, &x, &y, &status);
+        data->point.x = x;
+        data->point.y = y;
 #if LV_USE_SIM_INERTIAL_SLIDE
         if (lv_indev_sim_enable) {
             touch_data.point.x = data->point.x;
@@ -316,7 +332,7 @@ static void touchpad_read(lv_indev_t *indev_drv, lv_indev_data_t *data)
 #if LV_USE_SIM_INERTIAL_SLIDE
 
         if (!lv_indev_sim_enable) {
-            get_touch_x_y_status((uint16_t *)&data->point.x, (uint16_t *)&data->point.y, &status);
+            poll_touch_point(get_touch_x_y_status, &data->point, &status);
             if (status) {
                 data->state = LV_INDEV_STATE_PR;
                 touch_time = timer_get_ms();
@@ -330,7 +346,7 @@ static void touchpad_read(lv_indev_t *indev_drv, lv_indev_data_t *data)
             return;
         }
 
-        get_touch_x_y_status((uint16_t *)&touch_data.point.x, (uint16_t *)&touch_data.point.y, &status);
+        poll_touch_point(get_touch_x_y_status, &touch_data.point, &status);
 
         //处于模拟惯性滑动且没有再按下:模拟坐标启用
         if (lv_indev_sim_status && !status) {
@@ -416,7 +432,7 @@ _GET_DATA_DONE:
 
 #else
 
-        get_touch_x_y_status((uint16_t *)&data->point.x, (uint16_t *)&data->point.y, &status);
+        poll_touch_point(get_touch_x_y_status, &data->point, &status);
     }
     if (status)
     {
@@ -510,7 +526,7 @@ static bool jl_ui_key_remap_event(uint32_t key)
 
     lv_group_t *g = indev_keypad->group;
     if (g == NULL) {
-        lv_event_send(lv_scr_act(), LV_EVENT_KEY, &key);
+        lv_obj_send_event(lv_screen_active(), LV_EVENT_KEY, &key);
         return true;
     }
     return false;
@@ -521,8 +537,10 @@ static bool jl_ui_key_remap_event(uint32_t key)
 // 用户可以在custom.c中实现该函数把LVGL的按键重新映射
 // key_value为映射前的键值，key_remap为映射后的键值
 //=======================================================//
-_WEAK_ lvgl_key_value_remap(u8 key_value, uint32_t *key_remap)
+_WEAK_ void lvgl_key_value_remap(u8 key_value, uint32_t *key_remap)
 {
+    (void)key_value;
+    (void)key_remap;
 }
 
 _WEAK_ int ui_scr_key_event_handler_ext(struct key_event *event)

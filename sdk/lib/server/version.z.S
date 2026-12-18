@@ -3,4 +3,4 @@
 .global lib_server_version
 
 lib_server_version:
-.asciz "SERVER-$4a9d3fd"
+.asciz "SERVER-$13e2c5f"

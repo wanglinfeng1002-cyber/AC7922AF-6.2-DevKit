@@ -10,7 +10,7 @@
 
 #include "asm/dma2d_driver.h"
 #include "app_config.h"
-#include "lcd_config.h"
+
 
 #include "asm/hwApi.h"
 #include "asm/jlgpu_driver.h"
@@ -745,7 +745,7 @@ static void rotate_test_task(void *p)
         return;
     }
     size = flen(_file);
-    uint8_t *image_src = ui_zalloc(size);
+    uint8_t *image_src = zalloc(size);
     printf("size0=%d\n", size);
     fread(image_src, size, 1, _file);
     fclose(_file);
@@ -753,7 +753,7 @@ static void rotate_test_task(void *p)
 
     int w = 800;
     int h = 480;
-    uint8_t *image_dst = ui_malloc(w * h * 2);
+    uint8_t *image_dst = malloc(w * h * 2);
 
 
     float degree = 270.0f;
@@ -768,10 +768,10 @@ static void rotate_test_task(void *p)
     fclose(_file);
 
     if (image_src) {
-        ui_free(image_src);
+        free(image_src);
     }
     if (image_dst) {
-        ui_free(image_dst);
+        free(image_dst);
     }
 
     while (1) {

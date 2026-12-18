@@ -2,28 +2,12 @@
 #define __LCD_CONFIG_H__
 
 #include "app_config.h"
-#include <stddef.h>
 
 //*****************************************//
 //                定义屏配置               //
 //*****************************************//
 //屏幕宏定义规则TCFG_LCD_屏幕类型_屏幕驱动_屏幕尺寸 只能开一个屏幕宏
 #if TCFG_LCD_ENABLE
-
-#ifdef UI_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".ui.data.bss")
-#pragma data_seg(".ui.data")
-#pragma const_seg(".ui.text.const")
-#pragma code_seg(".ui.text")
-#endif
-
-void *ui_malloc(size_t size);
-void *ui_zalloc(size_t size);
-void *ui_calloc(size_t nmemb, size_t size);
-void *ui_realloc(void *ptr, size_t size);
-void ui_free(void *ptr);
-int ui_asprintf(char **ret, const char *format, ...);
-char *ui_strdup(const char *s);
 
 //*****************************************//
 //                定义屏尺寸               //

@@ -526,11 +526,9 @@ jpeg_dec1
 jpeg_dec2
 jpeg_dec3
 file0
-#if TCFG_HOST_UVC_ENABLE
 uvc0
 uvc1
 uvc_dev_ops
-#endif
 rep0
 rep1
 disp0
@@ -602,10 +600,14 @@ devfs_vfs_ops
 #endif
 
 #ifdef CONFIG_VIDEO_ENABLE
+
 video_server_info
 video_engine_server_info
 vpkg_server_info
+vpkg_fsys_ops
+avi_pkg_ops
 camera_subdev
+djpeg_subdev
 video_dev_ops
 
 #ifdef CONFIG_VIDEO_DEC_ENABLE
@@ -616,6 +618,7 @@ vunpkg_server_info
 #ifdef CONFIG_CTP_ENABLE
 ctp_server_info
 #endif
+
 #endif
 
 
@@ -762,9 +765,6 @@ subdev_dns_enc
 
 #ifdef CONFIG_AEC_ENC_ENABLE
 subdev_aec_enc
-#ifdef CONFIG_AEC_USE_SMS_TDE
-subdev_aec_enc_tde
-#endif
 #endif
 
 #ifdef CONFIG_VIRTUAL_BASS_ENABLE

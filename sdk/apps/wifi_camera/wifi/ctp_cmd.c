@@ -1,7 +1,5 @@
 
 #include "net_video_rec.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "video_rec.h"
 #include "server/ctp_server.h"
 #include "server/net_server.h"
@@ -107,7 +105,7 @@ static inline int _CTP_CMD_COMBINED(int cmd_type, void *priv, u32 err, const cha
     int id = 0;
     char tmp[64];
     char *tmp1 = NULL;
-    buf = (char *)net_malloc(512);
+    buf = (char *)malloc(512);
 
     if (buf == NULL) {
         printf("%s %d mem is fail \n", __func__, __LINE__);
@@ -155,7 +153,7 @@ static inline int _CTP_CMD_COMBINED(int cmd_type, void *priv, u32 err, const cha
 
 
     if (send_ctp_string(cmd_type, buf, _req, cli) < 0) {
-        net_free(buf);
+        free(buf);
         return -1;
     }
     return 0;
@@ -3196,7 +3194,7 @@ static int cmd_put_multi_cover_figure(void *priv, char *content)
     u32 ret = 0;
     new_obj = json_tokener_parse(content);
     parm =  json_object_object_get(new_obj, "param");
-    char (*file_name_array)[64] = net_calloc(1, 51 * 64);
+    char (*file_name_array)[64] = calloc(1, 51 * 64);
     if (file_name_array == NULL) {
         CTP_CMD_COMBINED(priv, CTP_REQUEST, "MULTI_COVER_FIGURE", "NOTIFY", CTP_REQUEST_MSG);
         return 0;
@@ -3223,7 +3221,7 @@ static int cmd_put_multi_cover_figure(void *priv, char *content)
     }
 
     if (!i) {
-        net_free(file_name_array);
+        free(file_name_array);
         file_name_array = NULL;
         CTP_CMD_COMBINED(priv, CTP_REQUEST, "MULTI_COVER_FIGURE", "NOTIFY", CTP_REQUEST_MSG);
         json_object_put(new_obj);
@@ -3238,7 +3236,7 @@ static int cmd_put_multi_cover_figure(void *priv, char *content)
     if (video_preview_post_msg(&req)) {
         CTP_CMD_COMBINED(priv, CTP_REQUEST, "MULTI_COVER_FIGURE", "NOTIFY", CTP_REQUEST_MSG);
         json_object_put(new_obj);
-        net_free(file_name_array);
+        free(file_name_array);
         file_name_array = NULL;
         return 0;
     }

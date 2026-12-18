@@ -58,25 +58,15 @@ enum {
     FILE_TRANS_TWS_SYNC_SEEK_RSP,
     FILE_TRANS_TWS_SYNC_PARM_EXTRA,
     FILE_TRANS_TWS_SYNC_PARM_EXTRA_RSP,
-    FILE_TRANS_TWS_SYNC_RENAME,
-    FILE_TRANS_TWS_SYNC_RENAME_RSP,
 };
-
-typedef struct tws_opt_data_node_t {
-    u8 *data;
-    u8 opcode;
-    u32 data_len;
-    struct list_head node;
-} opt_data_node;
 
 typedef struct file_trans_tws_opt_t {
     union {
         struct { // 主机
             OS_SEM ft_tws_sem;
-            struct list_head data_list;
             int result;
-            /* u8 *data; */
-            /* u32 data_len; */
+            u8 *data;
+            u32 data_len;
             void *priv;
             u8 *spp_remote_addr;
             u16 ble_con_handle;
@@ -91,7 +81,6 @@ typedef struct file_trans_tws_opt_t {
     };
 } ft_tws_opt;
 
-static int g_ft_tws_task_pid = 0;
 static u8 g_rcsp_tws_task_kill = 0;
 static ft_tws_opt *g_ft_tws_opt;
 const static u8 rcsp_file_opt_tws_sync_en = RCSP_FILE_OPT_TWS_SYNC;
@@ -100,65 +89,6 @@ const static u8 rcsp_file_opt_tws_sync_en = RCSP_FILE_OPT_TWS_SYNC;
 extern int rcsp_file_tws_info_fill(file_trans_tws_op *ft_tws_op);
 extern void rcsp_file_transfer_special_flag_set(u8 flag);
 extern void tws_sniff_controle_check_disable(void);
-
-static void tws_file_trans_add_data_to_list(struct list_head *head, u8 *data, u32 len, u8 opcode)
-{
-    if (!len) {
-        log_error("%s: len is 0!", __func__);
-        return;
-    }
-    opt_data_node *new_node = (opt_data_node *)malloc(sizeof(opt_data_node));
-    if (!new_node) {
-        log_error("%s: malloc fail! - %d", __func__, __LINE__);
-        return;
-    }
-    new_node->data = (u8 *)malloc(len);
-    if (!new_node->data) {
-        log_error("%s: malloc fail! - %d", __func__, __LINE__);
-        free(new_node);
-        return;
-    }
-    memcpy(new_node->data, data, len);
-    new_node->data_len = len;
-    new_node->opcode = opcode;
-    list_add_tail(&new_node->node, head);
-    ASSERT(!list_empty(head));
-}
-
-static opt_data_node *tws_file_trans_list_pop_data_by_opcode(struct list_head *head, u8 target_opcode)
-{
-    if (list_empty(head)) {
-        return NULL;
-    }
-
-    struct list_head *curr;
-    opt_data_node *node = NULL;
-    list_for_each(curr, head) {
-        node = list_entry(curr, opt_data_node, node);
-        if (node && node->opcode == target_opcode) {
-            list_del(curr);       // 标准删除
-            return node;
-        }
-    }
-    return NULL;
-}
-
-void tws_file_trans_list_free_all_data(struct list_head *head)
-{
-    while (!list_empty(head)) {
-        struct list_head *removed = head->next;
-        list_del(removed);
-        opt_data_node *node = list_entry(removed, opt_data_node, node);
-        if (node && node->data) {
-            free(node->data);
-            node->data = NULL;
-        }
-        if (node) {
-            free(node);
-            node = NULL;
-        }
-    }
-}
 
 static int tws_file_trans_to_sibling(u8 *data, u16 len)
 {
@@ -179,7 +109,6 @@ static void deal_sibling_tws_file_trans(void *data, u16 len)
     u8 *recv_data = (u8 *)data;
     u8 file_trans_op = recv_data[offset++];
     u8 reserved = recv_data[offset++];
-    log_info("%s: op = %d", __func__, file_trans_op);
     switch (file_trans_op) {
     case FILE_TRANS_TWS_SYNC_OPEN:
         char *path = (char *)&recv_data[offset];
@@ -190,10 +119,6 @@ static void deal_sibling_tws_file_trans(void *data, u16 len)
         if (__this) {
             if (__this->ft_tws_op.start_timerout) {
                 sys_timer_modify(__this->ft_tws_op.start_timerout, FTP_FILE_DATA_RECIEVE_TIMEOUT * 2);
-            }
-            if (__this->file_p) {
-                fclose(__this->file_p);
-                __this->file_p = NULL;
             }
             __this->file_p = __this->ft_tws_op.ft_open(path, mode);
 
@@ -340,19 +265,6 @@ static void deal_sibling_tws_file_trans(void *data, u16 len)
         rsp_data[1] = 0;
         tws_file_trans_to_sibling(rsp_data, 2);
         break;
-    case FILE_TRANS_TWS_SYNC_RENAME:
-        if (__this && __this->file_p) {
-            char *new_name = (char *)&recv_data[offset];
-            ret = frename(__this->file_p, new_name);
-            log_info("slave file rename(%s) %s", new_name, ret ? "fail" : "ok");
-            rsp_data[1] = ret ? -1 : 0;
-        } else {
-            log_error("slave file trans state is illegal, __this is NULL-%d", __LINE__);
-            rsp_data[1] = -1;
-        }
-        rsp_data[0] = FILE_TRANS_TWS_SYNC_RENAME_RSP;
-        tws_file_trans_to_sibling(rsp_data, 2);
-        break;
     case FILE_TRANS_TWS_SYNC_OPEN_RSP:
     case FILE_TRANS_TWS_SYNC_CLOSE_RSP:
     case FILE_TRANS_TWS_SYNC_ERASE_RSP:
@@ -362,7 +274,6 @@ static void deal_sibling_tws_file_trans(void *data, u16 len)
     case FILE_TRANS_TWS_SYNC_SPECIAL_FLAG_RSP:
     case FILE_TRANS_TWS_SYNC_SEEK_RSP:
     case FILE_TRANS_TWS_SYNC_PARM_EXTRA_RSP:
-    case FILE_TRANS_TWS_SYNC_RENAME_RSP:
         if (__this) {
             __this->result = recv_data[1];
             log_info("%s: result = %d; op = %d", __func__, __this->result, file_trans_op);
@@ -378,7 +289,6 @@ static void deal_sibling_tws_file_trans(void *data, u16 len)
 
 static void deal_sibling_tws_file_trans_in_irq(void *data, u16 len, bool rx)
 {
-    int ret = 0;
     if (rx)	 {
         void *buf = malloc(len);
         if (NULL == buf) {
@@ -387,11 +297,7 @@ static void deal_sibling_tws_file_trans_in_irq(void *data, u16 len, bool rx)
         }
         memcpy(buf, data, len);
         int msg[] = {(int)deal_sibling_tws_file_trans, 2, (int)buf, len};
-        ret = os_taskq_post_type("app_core", Q_CALLBACK, ARRAY_SIZE(msg), msg);
-        if (ret) {
-            log_error("%s: taskq post fail! ret = %d", __func__, ret);
-            free(buf);
-        }
+        os_taskq_post_type("app_core", Q_CALLBACK, ARRAY_SIZE(msg), msg);
     }
 }
 
@@ -421,7 +327,6 @@ u8 file_trans_request_sem(u8 cmd)
     case FILE_TRANS_TWS_SYNC_SPECIAL_FLAG:
     case FILE_TRANS_TWS_SYNC_SEEK:
     case FILE_TRANS_TWS_SYNC_PARM_EXTRA:
-    case FILE_TRANS_TWS_SYNC_RENAME:
         if (__this && OS_TIMEOUT == os_sem_pend(&__this->ft_tws_sem, timeout)) {
             log_error("err:%s, %x timeout", __func__, cmd);
             return -1;
@@ -433,39 +338,6 @@ u8 file_trans_request_sem(u8 cmd)
         break;
     }
     return 0;
-}
-
-void file_trans_rename_tws_sync_to_slave(const char *new_path, u16 len)
-{
-    if (!rcsp_file_opt_tws_sync_en || 0 == (tws_api_get_tws_state() & TWS_STA_SIBLING_CONNECTED)) {
-        return;
-    }
-    if (TWS_ROLE_SLAVE == tws_api_get_role()) {
-        return;
-    }
-    u32 data_len = 2 + len + 1;
-    u8 *data = zalloc(data_len);
-    data[0] = FILE_TRANS_TWS_SYNC_RENAME;
-    data[1] = 0;
-    memcpy(&data[2], new_path, len + 1);
-    int ret = 0;
-    u8 retry = 5;
-    while (retry--) {
-        ret = tws_file_trans_to_sibling(data, data_len);
-        if (ret < 0 && ret != -1) {
-            os_time_dly(5);
-        } else {
-            break;
-        }
-    }
-    if (data) {
-        free(data);
-    }
-}
-
-u8 file_trans_rename_tws_sync_pend(void)
-{
-    return file_trans_request_sem(FILE_TRANS_TWS_SYNC_RENAME);
 }
 
 void file_trans_open_tws_sync_to_slave(const char *path, const char *mode)
@@ -853,18 +725,21 @@ static int file_trans_tws_task_start(void)
 
 static u32 file_trans_tws_exit_handle(void *priv)
 {
-    int ret = 0;
+    u32 ret = 0;
+
     if (__this) {
-        if (!g_rcsp_tws_task_kill) {
-            g_rcsp_tws_task_kill = 1;
-            thread_kill(&g_ft_tws_task_pid, KILL_WAIT);
-            tws_file_trans_list_free_all_data(&__this->data_list);
+        g_rcsp_tws_task_kill = 1;
+        /* ret = task_kill(THIS_TASK_NAME); */
+        log_info("kill file_trans task : %s", THIS_TASK_NAME);
+        if (0 == ret) {
+            if (__this->data) {
+                free(__this->data);
+                __this->data = NULL;
+            }
             if (__this) {
                 free(__this);
                 __this = NULL;
             }
-            ret = 0;
-            log_info("kill file_trans task : %s; curr task %s", THIS_TASK_NAME, os_current_task());
         }
     } else {
         log_info("TASK:%s not running", THIS_TASK_NAME);
@@ -887,6 +762,19 @@ static int active_task_exit(void *priv)
     argv[2] = 0;
     int result = os_taskq_post_type("app_core", Q_CALLBACK, 3, argv);
 
+    while (1) {
+        if (result) {
+            log_info("file trans exit");
+        }
+        os_time_dly(100);
+        if (result && retry_cnt) {
+            result = os_taskq_post_type("app_core", Q_CALLBACK, 3, argv);
+            retry_cnt--;
+        }
+        if (0 != memcmp(os_current_task(), THIS_TASK_NAME, sizeof(THIS_TASK_NAME)) && (!result || !retry_cnt)) {
+            break;
+        }
+    };
     return result;
 }
 
@@ -908,7 +796,6 @@ static void file_trans_tws_loop(void *priv)
     int msg[32];
     int ret = 0;
     int app_res = 0;
-    opt_data_node *node = NULL;
     if (file_trans_tws_task_start()) {
         goto _ERR_RET;
     }
@@ -923,50 +810,39 @@ static void file_trans_tws_loop(void *priv)
             continue;
         }
 
-        node = tws_file_trans_list_pop_data_by_opcode(&__this->data_list, msg[0]);
-        if (!node) {
-            log_error("%s: data_list is not found opcode-0x%x", __func__, msg[0]);
-            goto _ERR_RET;
-        }
-
-        log_info("%s: opcode - 0x%x", __func__, msg[0]);
+        log_info("%s: opcode - %d", __func__, msg[0]);
         switch (msg[0]) {
         case JL_OPCODE_FILE_TRANSFER_START:
-            rcsp_file_transfer_download_start(__this->priv, __this->OpCode_SN, node->data, node->data_len, __this->ble_con_handle, __this->spp_remote_addr);
+            rcsp_file_transfer_download_start(__this->priv, __this->OpCode_SN, __this->data, __this->data_len, __this->ble_con_handle, __this->spp_remote_addr);
             break;
         case JL_OPCODE_FILE_TRANSFER_END:
-            rcsp_file_transfer_download_end(__this->status, node->data, node->data_len, __this->ble_con_handle, __this->spp_remote_addr);
+            rcsp_file_transfer_download_end(__this->status, __this->data, __this->data_len, __this->ble_con_handle, __this->spp_remote_addr);
             break;
         case JL_OPCODE_FILE_TRANSFER:
-            rcsp_file_transfer_download_doing(node->data, node->data_len, __this->ble_con_handle, __this->spp_remote_addr);
+            rcsp_file_transfer_download_doing(__this->data, __this->data_len, __this->ble_con_handle, __this->spp_remote_addr);
             break;
         /* case JL_OPCODE_FILE_TRANSFER_CANCEL: */
         /* 	goto _ERR_RET; */
         /* case JL_OPCODE_FILE_DELETE: */
         /* 	break; */
         case JL_OPCODE_FILE_RENAME:
-            rcsp_file_transfer_file_rename(__this->status, node->data, node->data_len, __this->ble_con_handle, __this->spp_remote_addr);
+            rcsp_file_transfer_file_rename(__this->status, __this->data, __this->data_len, __this->ble_con_handle, __this->spp_remote_addr);
             break;
         case JL_OPCODE_DEVICE_PARM_EXTRA:
-            rcsp_file_transfer_download_parm_extra(__this->OpCode_SN, node->data, node->data_len, __this->ble_con_handle, __this->spp_remote_addr);
+            rcsp_file_transfer_download_parm_extra(__this->OpCode_SN, __this->data, __this->data_len, __this->ble_con_handle, __this->spp_remote_addr);
             break;
         default:
             goto _ERR_RET;
         }
 
-        if (node && node->data) {
-            free(node->data);
-            node->data = NULL;
-        }
-        if (node) {
-            free(node);
-            node = NULL;
+        if (__this->data) {
+            free(__this->data);
+            __this->data = NULL;
         }
     }
 _ERR_RET:
     log_error("file trans process %x err:%d; task(%s) kill...", msg[0], ret, THIS_TASK_NAME);
     file_trans_tws_exit(NULL);
-    return;
 }
 
 u32 file_trans_start(void *priv, u8 OpCode_SN, u8 *data, u16 len, u16 ble_con_handle, u8 *spp_remote_addr)
@@ -981,10 +857,23 @@ u32 file_trans_start(void *priv, u8 OpCode_SN, u8 *data, u16 len, u16 ble_con_ha
         __this->status = 0;
         __this->priv = priv;
         __this->OpCode_SN = OpCode_SN;
+        if (__this->data) {
+            free(__this->data);
+            __this->data = NULL;
+        }
+        if (len) {
+            __this->data = zalloc(len);
+            if (NULL == __this->data) {
+                ret = -1;
+                goto _ERR_RET;
+            }
+        } else {
+            __this->data = NULL;
+        }
+        __this->data_len = len;
         __this->ble_con_handle = ble_con_handle;
         __this->spp_remote_addr = spp_remote_addr;
-        tws_file_trans_add_data_to_list(&__this->data_list, data, len, JL_OPCODE_FILE_TRANSFER_START);
-        os_time_dly(1);
+        memcpy(__this->data, data, len);
         os_taskq_post_type(THIS_TASK_NAME, JL_OPCODE_FILE_TRANSFER_START, sizeof(msg) / sizeof(msg[0]), msg);
     } else {
         ret = (u32) - 1;
@@ -1010,9 +899,23 @@ u32 file_trans_end(u8 status, u8 *data, u16 len, u16 ble_con_handle, u8 *spp_rem
         __this->priv = NULL;
         __this->OpCode_SN = 0;
         __this->status = status;
+        if (__this->data) {
+            free(__this->data);
+            __this->data = NULL;
+        }
+        if (len) {
+            __this->data = zalloc(len);
+            if (NULL == __this->data) {
+                ret = -1;
+                goto _ERR_RET;
+            }
+        } else {
+            __this->data = NULL;
+        }
+        __this->data_len = len;
         __this->ble_con_handle = ble_con_handle;
         __this->spp_remote_addr = spp_remote_addr;
-        tws_file_trans_add_data_to_list(&__this->data_list, data, len, JL_OPCODE_FILE_TRANSFER_END);
+        memcpy(__this->data, data, len);
         os_taskq_post_type(THIS_TASK_NAME, JL_OPCODE_FILE_TRANSFER_END, sizeof(msg) / sizeof(msg[0]), msg);
     } else {
         ret = (u32) - 1;
@@ -1038,9 +941,23 @@ u32 file_trans_handle(u8 *data, u16 len, u16 ble_con_handle, u8 *spp_remote_addr
         __this->priv = NULL;
         __this->OpCode_SN = 0;
         __this->status = 0;
+        if (__this->data) {
+            free(__this->data);
+            __this->data = NULL;
+        }
+        if (len) {
+            __this->data = zalloc(len);
+            if (NULL == __this->data) {
+                ret = -1;
+                goto _ERR_RET;
+            }
+        } else {
+            __this->data = NULL;
+        }
+        __this->data_len = len;
         __this->ble_con_handle = ble_con_handle;
         __this->spp_remote_addr = spp_remote_addr;
-        tws_file_trans_add_data_to_list(&__this->data_list, data, len, JL_OPCODE_FILE_TRANSFER);
+        memcpy(__this->data, data, len);
         os_taskq_post_type(THIS_TASK_NAME, JL_OPCODE_FILE_TRANSFER, sizeof(msg) / sizeof(msg[0]), msg);
     } else {
         ret = (u32) - 1;
@@ -1066,10 +983,23 @@ u32 file_trans_rename(u8 status, u8 *data, u16 len, u16 ble_con_handle, u8 *spp_
         __this->priv = NULL;
         __this->OpCode_SN = 0;
         __this->status = status;
-        log_info("%s: status = %d", __func__, status);
+        if (__this->data) {
+            free(__this->data);
+            __this->data = NULL;
+        }
+        if (len) {
+            __this->data = zalloc(len);
+            if (NULL == __this->data) {
+                ret = -1;
+                goto _ERR_RET;
+            }
+        } else {
+            __this->data = NULL;
+        }
+        __this->data_len = len;
         __this->ble_con_handle = ble_con_handle;
         __this->spp_remote_addr = spp_remote_addr;
-        tws_file_trans_add_data_to_list(&__this->data_list, data, len, JL_OPCODE_FILE_RENAME);
+        memcpy(__this->data, data, len);
         os_taskq_post_type(THIS_TASK_NAME, JL_OPCODE_FILE_RENAME, sizeof(msg) / sizeof(msg[0]), msg);
     } else {
         ret = (u32) - 1;
@@ -1095,9 +1025,23 @@ u32 file_trans_parm_extra(u8 OpCode_SN, u8 *data, u16 len, u16 ble_con_handle, u
         __this->priv = NULL;
         __this->status = 0;
         __this->OpCode_SN = OpCode_SN;
+        if (__this->data) {
+            free(__this->data);
+            __this->data = NULL;
+        }
+        if (len) {
+            __this->data = zalloc(len);
+            if (NULL == __this->data) {
+                ret = -1;
+                goto _ERR_RET;
+            }
+        } else {
+            __this->data = NULL;
+        }
+        __this->data_len = len;
         __this->ble_con_handle = ble_con_handle;
         __this->spp_remote_addr = spp_remote_addr;
-        tws_file_trans_add_data_to_list(&__this->data_list, data, len, JL_OPCODE_DEVICE_PARM_EXTRA);
+        memcpy(__this->data, data, len);
         os_taskq_post_type(THIS_TASK_NAME, JL_OPCODE_DEVICE_PARM_EXTRA, sizeof(msg) / sizeof(msg[0]), msg);
     } else {
         ret = (u32) - 1;
@@ -1124,14 +1068,14 @@ u32 file_trans_init(u8 type, u16 ble_con_handle, u8 *spp_remote_addr)
             log_error("%s, alloc fail", __func__);
             return -1;
         }
-        INIT_LIST_HEAD(&__this->data_list);
         __this->spp_remote_addr = spp_remote_addr;
         __this->ble_con_handle = ble_con_handle;
         __this->type = type;
         g_rcsp_tws_task_kill = 0;
         log_info("%s: %d---init ok", __func__, __LINE__);
         os_sem_create(&__this->ft_tws_sem, 0);
-        thread_fork(THIS_TASK_NAME, 17, 512, 128, &g_ft_tws_task_pid, file_trans_tws_loop, NULL);
+        thread_fork(THIS_TASK_NAME, 10, 512, 128, NULL, file_trans_tws_loop, NULL);
+        /* task_create(file_trans_tws_loop, NULL, THIS_TASK_NAME); */
     } else {
         log_info("TASK %s is already start", THIS_TASK_NAME);
         ret = -1;

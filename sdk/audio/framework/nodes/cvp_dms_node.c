@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".cvp_dms_node.data.bss")
+#pragma data_seg(".cvp_dms_node.data")
+#pragma const_seg(".cvp_dms_node.text.const")
+#pragma code_seg(".cvp_dms_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -289,7 +289,7 @@ static void cvp_node_dms_beamfroming_cfg_update(struct cvp_dms_beamfroming_cfg_t
         g_cvp_hdl->ref_mic.en = cfg->ref_mic.en;
         g_cvp_hdl->ref_mic.ref_mic_ch = cfg->ref_mic.ref_mic_ch;
         if (g_cvp_hdl->ref_mic.en && (g_cvp_hdl->buf_2 == NULL)) {
-            g_cvp_hdl->buf_2 = media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE * sizeof(short));
+            g_cvp_hdl->buf_2 = zalloc(CVP_INPUT_SIZE * sizeof(short));
         }
         log_info("talk_mic %d, talk_ref_mic %d, ref mic en %d, ref_mic_ch %d", g_cvp_hdl->mic_sel.talk_mic, g_cvp_hdl->mic_sel.talk_ref_mic, g_cvp_hdl->ref_mic.en, g_cvp_hdl->ref_mic.ref_mic_ch);
     }
@@ -360,7 +360,7 @@ static void cvp_node_dms_flexible_cfg_update(struct cvp_dms_flexible_cfg_t *cfg,
         g_cvp_hdl->ref_mic.en = cfg->ref_mic.en;
         g_cvp_hdl->ref_mic.ref_mic_ch = cfg->ref_mic.ref_mic_ch;
         if (g_cvp_hdl->ref_mic.en && (g_cvp_hdl->buf_2 == NULL)) {
-            g_cvp_hdl->buf_2 = media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE * sizeof(short));
+            g_cvp_hdl->buf_2 = zalloc(CVP_INPUT_SIZE * sizeof(short));
         }
         log_info("talk_mic %d, talk_ref_mic %d, ref mic en %d, ref_mic_ch %d", g_cvp_hdl->mic_sel.talk_mic, g_cvp_hdl->mic_sel.talk_ref_mic, g_cvp_hdl->ref_mic.en, g_cvp_hdl->ref_mic.ref_mic_ch);
     }
@@ -419,7 +419,7 @@ static void cvp_node_dms_awn_cfg_update(struct cvp_dms_awn_cfg_t *cfg, void *pri
         g_cvp_hdl->ref_mic.en = cfg->ref_mic.en;
         g_cvp_hdl->ref_mic.ref_mic_ch = cfg->ref_mic.ref_mic_ch;
         if (g_cvp_hdl->ref_mic.en && (g_cvp_hdl->buf_2 == NULL)) {
-            g_cvp_hdl->buf_2 = media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE * sizeof(short));
+            g_cvp_hdl->buf_2 = zalloc(CVP_INPUT_SIZE * sizeof(short));
         }
         log_info("talk_mic %d, talk_ref_mic %d, ref mic en %d, ref_mic_ch %d", g_cvp_hdl->mic_sel.talk_mic, g_cvp_hdl->mic_sel.talk_ref_mic, g_cvp_hdl->ref_mic.en, g_cvp_hdl->ref_mic.ref_mic_ch);
     }
@@ -485,7 +485,7 @@ static void cvp_node_dms_hybrid_cfg_update(struct cvp_dms_hybrid_cfg_t *cfg, voi
         g_cvp_hdl->ref_mic.en = cfg->ref_mic.en;
         g_cvp_hdl->ref_mic.ref_mic_ch = cfg->ref_mic.ref_mic_ch;
         if (g_cvp_hdl->ref_mic.en && (g_cvp_hdl->buf_2 == NULL)) {
-            g_cvp_hdl->buf_2 = media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE * sizeof(short));
+            g_cvp_hdl->buf_2 = zalloc(CVP_INPUT_SIZE * sizeof(short));
         }
         log_info("talk_mic %d, talk_ref_mic %d, ref mic en %d, ref_mic_ch %d", g_cvp_hdl->mic_sel.talk_mic, g_cvp_hdl->mic_sel.talk_ref_mic, g_cvp_hdl->ref_mic.en, g_cvp_hdl->ref_mic.ref_mic_ch);
     }
@@ -981,7 +981,7 @@ static int cvp_adapter_ioctl(struct stream_iport *iport, int cmd, int arg)
 static void cvp_adapter_release(struct stream_node *node)
 {
     if (g_cvp_hdl->buf_2) {
-        media_free(g_cvp_hdl->buf_2);
+        free(g_cvp_hdl->buf_2);
         g_cvp_hdl->buf_2 = NULL;
     }
     g_cvp_hdl = NULL;

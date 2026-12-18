@@ -14,7 +14,6 @@ struct device;
 struct device_operations {
     bool (*online)(const struct dev_node *node);
     int (*init)(const struct dev_node *node, void *);
-    int (*uninit)(const struct dev_node *node, void *);
     int (*open)(const char *name, struct device **device, void *arg);
     int (*read)(struct device *device, void *buf, u32 len, u32);
     int (*write)(struct device *device, void *buf, u32 len, u32);
@@ -44,11 +43,7 @@ struct device {
     const struct dev_node node[] SEC_USED(.device)
 
 
-int devices_init(void);
-
-int devices_uninit(void);
-
-int devices_reinit(void);
+int devices_init();
 
 bool dev_online(const char *name);
 /// \endcond

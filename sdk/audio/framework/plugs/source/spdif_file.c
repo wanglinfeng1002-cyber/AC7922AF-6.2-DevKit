@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spdif_file.data.bss")
+#pragma data_seg(".spdif_file.data")
+#pragma const_seg(".spdif_file.text.const")
+#pragma code_seg(".spdif_file.text")
 #endif
 #include "source_node.h"
 #include "media/audio_splicing.h"
@@ -1095,7 +1095,7 @@ void *spdif_init(void)
 
     printf(" --- spdif_init ---\n");
 
-    struct spdif_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct spdif_file_hdl *hdl = zalloc(sizeof(*hdl));
     if (hdl) {
         spdif_file_t = hdl;
         /* 初始化 spdif 驱动配置 */
@@ -1136,7 +1136,7 @@ void spdif_release(void *_hdl)
     spdif_close_online_det_timer();
     spdif_slave_uninit(&hdl->spdif_slave_parm);
     hdl->state = AUDIO_SPDIF_STATE_CLOSE;
-    media_free(hdl);
+    free(hdl);
     hdl = NULL;
     spdif_file_t = NULL;	//全局变量
 
@@ -1156,7 +1156,7 @@ static void *spdif_file_init(void *source_node, struct stream_node *node)
     if (spdif_file_t != NULL) {
         hdl = spdif_file_t;
     } else {
-        hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+        hdl = zalloc(sizeof(*hdl));
     }
 
     printf("--- spdif_file_init ---\n");

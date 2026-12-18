@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".harmonic_exciter_demo.data.bss")
+#pragma data_seg(".harmonic_exciter_demo.data")
+#pragma const_seg(".harmonic_exciter_demo.text.const")
+#pragma code_seg(".harmonic_exciter_demo.text")
 #endif
 
 #include "effects/effects_adj.h"

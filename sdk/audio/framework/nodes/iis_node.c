@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".iis_node.data.bss")
+#pragma data_seg(".iis_node.data")
+#pragma const_seg(".iis_node.text.const")
+#pragma code_seg(".iis_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -207,7 +207,7 @@ void iis_node_write_callback_add(const char *name, u8 is_after_write_over, u8 sc
         iis_gloabl_hdl.init = 1;
         INIT_LIST_HEAD(&iis_gloabl_hdl.head);
     }
-    struct iis_write_cb_t *bulk = media_zalloc(AUD_MODULE_ALNK, sizeof(struct iis_write_cb_t));
+    struct iis_write_cb_t *bulk = zalloc(sizeof(struct iis_write_cb_t));
     bulk->name = name;
     bulk->write_callback = cb;
     bulk->scene = scene;
@@ -222,7 +222,7 @@ void iis_node_write_callback_del(const char *name)
     list_for_each_entry_safe(bulk, temp, &iis_gloabl_hdl.head, entry) {
         if (!strcmp(bulk->name, name)) {
             list_del(&bulk->entry);
-            media_free(bulk);
+            free(bulk);
         }
     }
 }
