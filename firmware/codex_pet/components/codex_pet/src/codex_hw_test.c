@@ -758,6 +758,16 @@ static bool hw_imu_sample(void *bus, const hw_imu_candidate_t *sensor, hw_imu_sn
         else if (sensor->chip == HW_IMU_MSA321) mg[axis] = (raw >> 4) * 1000 / 256;
         else mg[axis] = raw >> 4;
     }
+    /* Do not publish a blank frame or stale axes from a sleeping MSA321. */
+    if (!(mg[0] || mg[1] || mg[2])) return false;
+    if (sensor->chip == HW_IMU_MSA321 && sample->samples % 20u == 0) {
+        u8 pwr;
+        if (hw_imu_read(bus, sensor->addr, 0x11, &pwr, 1)) return false;
+        if (pwr & 0xC0) {
+            hw_imu_configure(bus, sensor);
+            return false;
+        }
+    }
     sample->has_gyro = gyro;
     sample->ax_mg = mg[0];
     sample->ay_mg = mg[1];
@@ -805,13 +815,8 @@ static void hw_imu_task(void *arg)
                 printf("🧭 [HW_TEST] 传感器持续采样中: %s #%u X=%d Y=%d Z=%d mg\n",
                        sample.chip_name, (unsigned)sample.samples, sample.ax_mg, sample.ay_mg, sample.az_mg);
             }
-            if (sensor->chip == HW_IMU_MSA321 && (sample.samples % 20u) == 0u) {
-                u8 pwr = 0;
-                if (!hw_imu_read(bus, sensor->addr, 0x11, &pwr, 1) && (pwr & 0xC0) != 0x00) {
-                    hw_imu_configure(bus, sensor);
-                }
-            }
         } else if (sensor) {
+            sample.present = false;
             sample.err_count++;
             if (++failures >= 3) sensor = NULL;
         }

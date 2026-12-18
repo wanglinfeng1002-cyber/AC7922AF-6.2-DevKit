@@ -495,7 +495,6 @@ void lvgl_main_task(void *priv)
     int msg[8] = {0};
     int ret;
     lvgl_touch_timer_status = 0;
-    char lvgl_task_pend_timeout_refr_flag = 0;
     u32 time_till_next;
 
 
@@ -509,7 +508,11 @@ void lvgl_main_task(void *priv)
 
     while (1) {
 
-        ret = os_taskq_pend_timeout(msg, ARRAY_SIZE(msg), portMAX_DELAY);
+        /* A full queue can drop a timer event. Check the next deadline
+         * with a three-tick grace period, and never poll while suspended. */
+        u32 wait_ticks = (lvgl_suspend_flag || time_till_next == 0xFFFFFFFF)
+                         ? portMAX_DELAY : time_till_next / portTICK_PERIOD_MS + 3;
+        ret = os_taskq_pend_timeout(msg, ARRAY_SIZE(msg), wait_ticks);
         if (ret != OS_TASKQ && ret != OS_TIMEOUT) {
             printf("lvgl_main_task os_taskq_pend err=%d %d\n", ret, msg[0]);
             continue;
@@ -522,13 +525,8 @@ void lvgl_main_task(void *priv)
         /* } */
 
         if (ret == OS_TIMEOUT) {
-            if (lvgl_task_pend_timeout_refr_flag == 0) {
-                /*puts("ui task pend timeout, nothing happend\r\n");*/
-                continue; //如果没有模型改变消息，不需要刷新屏幕
-            } else {
-                puts("ui task pend timeout, module change happend\r\n");
-            }
-            lvgl_task_pend_timeout_refr_flag = 0;
+            if (lvgl_suspend_flag) continue;
+            if (!lvgl_timeout_id) lvgl_timerout_msg_remain_flag = 2;
         } else if (msg[1] == UI_MSG_TOUCH) {
             lv_lock();
             lv_set_timer_read_touch_mode((u16)msg[2], (u16)msg[3], (u8)msg[4]);

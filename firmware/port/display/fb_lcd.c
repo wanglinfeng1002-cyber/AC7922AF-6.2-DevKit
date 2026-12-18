@@ -6,6 +6,7 @@
 * Description:      1.fb lcd 输出端口功能,实现驱屏相关功能
 *****************************************************************************/
 #include "system/init.h"
+#include "system/spinlock.h"
 #include "lcd_driver.h"
 #include "video/video.h"
 #include "video/fb.h"
@@ -39,7 +40,7 @@
 
 struct fb_lcd_t {
     void *lcd;
-    void *next_disp;/* 下一帧待显示的next_fb地址 */
+    void *volatile next_disp;/* 下一帧待显示的next_fb地址 */
     volatile u8 lcd_kick_start;
     u8 lcd_type;
     u8 interpolation_en;
@@ -88,7 +89,7 @@ u8 *fb_combine_get_outbuf(u8 id);
 static void __fb_buf_clear(u8 *frame_buffer, u32 frame_size, u32 format)
 {
     if (format == FB_COLOR_FORMAT_YUV422) {
-        for (int i = 0; i < frame_size; i += 4) {
+        for (u32 i = 0; i < frame_size; i += 4) {
             frame_buffer[i] = 0x00;
             frame_buffer[i + 1] = 0x80;
             frame_buffer[i + 2] = 0x00;
@@ -102,9 +103,22 @@ static void __fb_lcd_set_buf_num(u8 num)
     lcd_buf_num = num;
 }
 
+/* WL83 has one DMM. The SDK line/swap ioctls pend forever; use the
+ * registered callbacks to bound both single- and double-buffer waits. */
+#define LCD_WAIT_TICKS 6
+static OS_SEM line_ready, swap_taken;
+static volatile u8 line_waiting;
+static DEFINE_SPINLOCK(swap_lock);
+static u8 swap_busy;
+
 static int __fb_lcd_line_done_hook_func(int line)
 {
-    return 0;
+    (void)line;
+    if (line_waiting) {
+        line_waiting = 0;
+        os_sem_post(&line_ready);
+    }
+    return 1; /* handled here, keep the programmed scan line */
 }
 
 static u16 __fb_abs(int x, int y, u8 *flag)
@@ -121,28 +135,13 @@ static u16 __fb_abs(int x, int y, u8 *flag)
     return ((y) - (x));
 }
 
-static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
+static int __fb_lcd_line_done_wait(void)
 {
-    u32 cur_line = 0;
-    if (!wait_line) {
-#if 0
-        // TODO : cur_line 计算受中断影响，不同场景会出现计算有误差,导致cur_line不准影响判断
-        //只要当前dmm读的行数大于最小被追上的行,则不用等line pend
-        if (g_dmm_line_period) {
-            cur_line = (get_system_us() - g_vsync_start_time) / g_dmm_line_period ;
-        }
-        /* printf("cur line=%d\n",cur_line ); */
-        if (comp == 0) {
-            if (cur_line > g_dmm_line) {
-                return 0;
-            }
-        }
-#endif
-    }
-    if (__this->lcd) {
-        dev_ioctl(__this->lcd, IOCTL_LCD_RGB_WAIT_LINE_FINISH, (u32)0);
-    }
-    return 0;
+    os_sem_set(&line_ready, 0);
+    line_waiting = 1;
+    int err = os_sem_pend(&line_ready, LCD_WAIT_TICKS);
+    line_waiting = 0;
+    return err;
 }
 
 /* 🖥️ 对外导出DMM帧结束(vsync)事件: 每个刷新周期计数+1并post用户信号量,
@@ -171,12 +170,11 @@ static void *__fb_lcd_frame_end_hook_func(void)
     if (g_fb_lcd_vsync_sem) {
         os_sem_post(g_fb_lcd_vsync_sem);
     }
-    if (!__this->next_disp) {
-        return NULL; //软件还未渲染完整一帧，继续显示上一帧显存
-    }
+    spin_lock(&swap_lock);
     void *cur_fb = __this->next_disp;
     __this->next_disp = NULL;
-
+    spin_unlock(&swap_lock);
+    if (cur_fb) os_sem_post(&swap_taken);
     return cur_fb;
 }
 
@@ -191,9 +189,44 @@ static int __fb_lcd_frame_swap_flush(u8 id, u8 *frame_buffer)
         return 0;
     }
 
+    if (__this->lcd_type != LCD_MIPI && __this->lcd_type != LCD_RGB) {
+        return dev_ioctl(__this->lcd, IOCTL_LCD_RGB_WAIT_FB_SWAP_FINISH, (u32)frame_buffer);
+    }
+    /* Only the ISR may claim this buffer. Serialize cancellation with that
+     * claim, then check the actual scan address, even after an early wake. */
+    spin_lock(&swap_lock);
+    if (swap_busy || !frame_buffer) {
+        spin_unlock(&swap_lock);
+        return -1;
+    }
+    swap_busy = 1;
+    spin_unlock(&swap_lock);
+    os_sem_set(&swap_taken, 0);
+    spin_lock(&swap_lock);
     __this->next_disp = frame_buffer;
-    dev_ioctl(__this->lcd, IOCTL_LCD_RGB_WAIT_FB_SWAP_FINISH, (u32)frame_buffer);
-    return 0;
+    spin_unlock(&swap_lock);
+    os_sem_pend(&swap_taken, LCD_WAIT_TICKS);
+    spin_lock(&swap_lock);
+    if (__this->next_disp == frame_buffer) {
+        __this->next_disp = NULL;
+        swap_busy = 0;
+        spin_unlock(&swap_lock);
+        return -1;
+    }
+    spin_unlock(&swap_lock);
+    /* The hook returns just before the ISR writes the DMM register. */
+    u32 start = get_system_us();
+    int ret = 0;
+    while (CPU_ADDR(dmm_addr_base) != (u32)frame_buffer) {
+        if ((u32)(get_system_us() - start) >= 200u) {
+            ret = -1;
+            break;
+        }
+    }
+    spin_lock(&swap_lock);
+    swap_busy = 0;
+    spin_unlock(&swap_lock);
+    return ret;
 }
 
 #ifdef CONFIG_WORKSPACE_SYNC_ROTATION
@@ -269,9 +302,7 @@ static int __fb_lcd_frame_copy_flush(u8 id, u8 wait_line, u8 *frame_buffer, u16 
 
     u32 dma2d_copy_start_time;
     //1.等lcd line pending
-    if (wait_line) {
-        __fb_lcd_line_done_wait(id, 0, statistics_cnt);
-    }
+    if (wait_line && __fb_lcd_line_done_wait()) return -1;
     dma2d_copy_start_time = get_system_us();
     //2.dma2d copy 推屏
     if (__this->interpolation_en == 0) {
@@ -364,9 +395,7 @@ static int __fb_lcd_frame_rotate_copy_flush(u8 id, u8 wait_line, u8 *frame_buffe
     static u32 *rotate_times = NULL;
 
     //1.等lcd line pending
-    if (wait_line) {
-        __fb_lcd_line_done_wait(id, rotate_slow, statistics_cnt);
-    }
+    if (wait_line && __fb_lcd_line_done_wait()) return -1;
 
 
     //2.旋转并推屏
@@ -544,6 +573,8 @@ static void *__fb_lcd_open_device(u8 id)
         FB_COLOR_FORMAT_ARGB8888
     };
     if (__this->lcd == NULL) {
+        if (!os_sem_valid(&line_ready) && os_sem_create(&line_ready, 0)) return NULL;
+        if (!os_sem_valid(&swap_taken) && os_sem_create(&swap_taken, 0)) return NULL;
         __this->lcd = dev_open("lcd", (void *)&id);
         if (__this->lcd) {
             dev_ioctl(__this->lcd, IOCTL_LCD_RGB_GET_LCD_HANDLE, (u32)&lcd);
@@ -667,6 +698,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
     if (__this->lcd == NULL) {
         // 打开lcd 设备
         fd = __fb_lcd_open_device(id);
+        if (!fd) return NULL;
 
         lcd_out_addr = __this->out_buf[0];
         if (__this->rotate) {
@@ -697,7 +729,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
             __this->out_buf_num =  lcd_buf_num;
         }
         if (__this->out_buf_num == 1) {
-            /* dev_ioctl(__this->lcd, IOCTL_LCD_RGB_SET_LINE_ISR_CB, (u32)__fb_lcd_line_done_hook_func); */
+            dev_ioctl(__this->lcd, IOCTL_LCD_RGB_SET_LINE_ISR_CB, (u32)__fb_lcd_line_done_hook_func);
             if (g_dmm_line == 0) {
                 g_dmm_line = __this->out_h - 16;
             }
@@ -738,6 +770,8 @@ int fb_lcd_device_close(u8 id)
 {
     if (__this->lcd) {
         dev_close(__this->lcd);
+        __this->next_disp = NULL;
+        line_waiting = 0;
         __this->lcd = NULL;
         __this->lcd_kick_start = 0;
     }

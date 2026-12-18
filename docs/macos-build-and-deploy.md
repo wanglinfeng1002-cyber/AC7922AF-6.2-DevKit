@@ -29,7 +29,7 @@ docker version --format 'Docker Engine {{.Server.Version}}'
 在准备放工程的目录打开终端，逐行执行。已有工程时只需进入根目录。使用 Git 克隆可以保留工具的执行权限和 SDK 原始行尾。
 
 ```sh
-git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
+git -c core.autocrlf=false clone --branch main https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
 cd AC7922AF-6.2-DevKit
 python3 build.py --check-sdk
 ```

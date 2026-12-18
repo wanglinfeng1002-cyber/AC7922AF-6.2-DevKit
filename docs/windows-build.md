@@ -20,7 +20,7 @@ python --version
 已有源码可直接在项目根目录执行最后一条命令。首次克隆时使用单次 Git 参数保留原始换行，不改变其他仓库的设置。
 
 ```powershell
-git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
+git -c core.autocrlf=false clone --branch main https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
 cd AC7922AF-6.2-DevKit
 python build.py --check-sdk
 ```

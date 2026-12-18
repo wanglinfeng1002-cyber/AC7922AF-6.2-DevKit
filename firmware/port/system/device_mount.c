@@ -49,6 +49,8 @@ enum {
 };
 
 static u8 sd_mount[2];
+/* Protected by sd_mutex. A delayed failed probe must not eject a new card. */
+static u32 sd_generation[2];
 static u32 sd_mount_retry_ms[2];
 static u8 sd_mount_fail_cnt[2];
 static OS_MUTEX sd_mutex;
@@ -135,23 +137,14 @@ static void sd_select_active_partition(struct imount *mt, const char *mount_path
     for (u8 idx = 0; idx < pnum && part; ++idx, part = part->next) {
         char letter = (part->dir[0] >= 'A' && part->dir[0] <= 'Z') ? part->dir[0] : (char)('C' + idx);
         char cand[24];
-        char chipmoe_dir[40];
         snprintf(cand, sizeof(cand), "%s/%c/", mount_path, letter);
-        snprintf(chipmoe_dir, sizeof(chipmoe_dir), "%schipmoe", cand);
 
         int has_font = sd_asset_readable(cand, "chipmoe/font.otf");
-        int has_gpt = sd_asset_readable(cand, "chipmoe/gpt/idle_calm.mjpg") ||
-                      sd_asset_readable(cand, "chipmoe/gpt/wake.mjpg");
-        int has_gem = sd_asset_readable(cand, "chipmoe/gemini/idle_calm.mjpg") ||
-                      sd_asset_readable(cand, "chipmoe/gemini/wake.mjpg");
-        /* 本板 FAT 上即使目录查询失败，读到子文件也能确认父目录存在。 */
-        int has_dir = has_font || has_gpt || has_gem || fdir_exist(chipmoe_dir);
-        int score = has_dir + has_font * 4 + has_gpt * 4 + has_gem * 2;
-
-        printf("[SD_MOUNT] 分区[%u] %s fs=%u size=%u MB chipmoe=%d font=%d gpt=%d gemini=%d\n",
+        /* Prefer the optional BSP font, then any readable FAT root. */
+        int score = has_font ? 2 : !!fdir_exist(cand);
+        printf("[SD_MOUNT] 分区[%u] %s fs=%u size=%u MB font=%d\n",
                (unsigned)idx, cand, (unsigned)part->fs_type,
-               (unsigned)(part->total_size / 1024u),
-               has_dir, has_font, has_gpt, has_gem);
+               (unsigned)(part->total_size / 1024u), has_font);
 
         if (score > best_score) {
             best_score = score;
@@ -233,9 +226,14 @@ static int mount_sd_to_fs(const char *sd_name)
             ++i;
             mt = mount(sub_dev_name, mount_path_name, FAT_FILE_SYSTEM_NAME, FAT_CACHE_NUM, NULL);
             if (!mt) {
-                log_error("%s mount %s %s fail, format...", sub_dev_name, mount_path_name, FAT_FILE_SYSTEM_NAME);
-                f_format(sub_dev_name, FAT_FILE_SYSTEM_NAME, 32 * 1024);
-                mt = mount(sub_dev_name, mount_path, FAT_FILE_SYSTEM_NAME, FAT_CACHE_NUM, NULL);
+                /* A failed probe is not permission to format the card. */
+                log_error("%s mount %s failed, preserving card", sub_dev_name, mount_path_name);
+                while (--i) {
+                    mount_path_name[12] = '0' + i - 1;
+                    unmount(mount_path_name);
+                }
+                err = -EFAULT;
+                goto __err;
             } else {
                 log_info("%s mount %s %s suss", sub_dev_name, mount_path_name, FAT_FILE_SYSTEM_NAME);
             }
@@ -290,6 +288,7 @@ __err:
         u8 prev_fails = sd_mount_fail_cnt[id];
         u32 class_num = (class == SD_CLASS_10) ? 10u : (class * 2u);
         sd_mount[id] = SD_MOUNT_SUSS;
+        ++sd_generation[id];
         sd_mount_fail_cnt[id] = 0;
         sd_mount_retry_ms[id] = 0;
         if (id == (SDX_DEV[2] - '0')) {
@@ -306,13 +305,17 @@ __exit:
     return err;
 }
 
-static void unmount_sd_to_fs(const char *sd_name)
+static void sd_unmount_if_current(const char *sd_name, const u32 *expected)
 {
     int id = sd_name[2] - '0';
     if (id < 0 || id >= 2) {
         return;
     }
-    os_mutex_pend(&sd_mutex, 0);
+    if (os_mutex_pend(&sd_mutex, 0)) return;
+    if (expected && *expected != sd_generation[id]) {
+        os_mutex_post(&sd_mutex);
+        return;
+    }
 #ifdef CONFIG_DMSDX_ENABLE
     u8 i = 0;
     char mount_path_name[16] = {0};
@@ -335,6 +338,7 @@ static void unmount_sd_to_fs(const char *sd_name)
     {
         unmount(id ? "storage/sd1" : "storage/sd0");
     }
+    if (sd_mount[id] == SD_MOUNT_SUSS) ++sd_generation[id];
     sd_mount[id] = SD_UNMOUNT;
     sd_mount_fail_cnt[id] = 0;
     sd_mount_retry_ms[id] = 0;
@@ -344,6 +348,11 @@ static void unmount_sd_to_fs(const char *sd_name)
     log_info("unmount %s", sd_name);
     os_mutex_post(&sd_mutex);
 }
+
+static void unmount_sd_to_fs(const char *sd_name)
+{
+    sd_unmount_if_current(sd_name, NULL);
+}
 #endif
 
 int storage_device_ready(void)
@@ -352,11 +361,8 @@ int storage_device_ready(void)
     if (!dev_online(SDX_DEV)) {
         return false;
     }
-    if (SDX_DEV[2] - '0' < 2 && sd_mount[SDX_DEV[2] - '0'] != SD_MOUNT_SUSS) {
-        mount_sd_to_fs(SDX_DEV);
-    }
-
-    return fmount_exist(CONFIG_STORAGE_PATH);
+    /* mount_sd_to_fs checks the state under sd_mutex, including retry cooldown. */
+    return mount_sd_to_fs(SDX_DEV) == 0 && fmount_exist(CONFIG_STORAGE_PATH);
 #else
     return false;
 #endif
@@ -370,6 +376,13 @@ int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
     if (cap_mb_out) *cap_mb_out = 0;
     if (force_remount) unmount_sd_to_fs(SDX_DEV);
     if (!storage_device_ready()) return 0;
+    if (os_mutex_pend(&sd_mutex, 5)) return 0;
+    const unsigned id = SDX_DEV[2] - '0';
+    if (id >= 2 || sd_mount[id] != SD_MOUNT_SUSS) {
+        os_mutex_post(&sd_mutex);
+        return 0;
+    }
+    const u32 generation = sd_generation[id];
 
     u32 capacity = 0, block_size = 0;
     void *fd = dev_open(SDX_DEV, 0);
@@ -380,11 +393,13 @@ int codex_sd0_recheck(bool force_remount, u32 *cap_mb_out)
         if (!block_size) block_size = 512;
 
         /* Capacity can be cached. Read a real sector to detect a removed SD card. */
-        readable = block_size != sizeof(sd_recheck_sector) || dev_bulk_read(fd, sd_recheck_sector, 0, 1) == 1;
+        readable = block_size == sizeof(sd_recheck_sector) &&
+                   dev_bulk_read(fd, sd_recheck_sector, 0, 1) == 1;
         dev_close(fd);
     }
+    os_mutex_post(&sd_mutex);
     if (!readable) {
-        unmount_sd_to_fs(SDX_DEV);
+        sd_unmount_if_current(SDX_DEV, &generation);
         return 0;
     }
     if (cap_mb_out) *cap_mb_out = (u32)(((u64)capacity * (u64)block_size) / (1024u * 1024u));
@@ -407,11 +422,7 @@ int sdcard_storage_device_ready(const char *sd_name)
     if (!dev_online(sd_name)) {
         return false;
     }
-    if (id >= 0 && id < 2 && sd_mount[id] != SD_MOUNT_SUSS) {
-        mount_sd_to_fs(sd_name);
-    }
-
-    return fmount_exist(id ? "storage/sd1" : "storage/sd0");
+    return mount_sd_to_fs(sd_name) == 0 && fmount_exist(id ? "storage/sd1" : "storage/sd0");
 #else
     return false;
 #endif

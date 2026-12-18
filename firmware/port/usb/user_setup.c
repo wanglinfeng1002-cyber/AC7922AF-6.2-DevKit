@@ -86,30 +86,26 @@ u32 usb_root2_testing()
 }
 u32 check_ep_vaild(u32 ep)
 {
-    u32 en = 0;
-    switch (ep) {
-    case 0:
-        en = 1;
-        break;
+    /* EP2 is CDC bulk on this board, even when HID is disabled. */
+    const u32 classes = USB_DEVICE_CLASS_CONFIG | USB_DEVICE_CLASS_CONFIG_2_0;
+    if (ep == 0) return 1;
+#if TCFG_USB_SLAVE_CDC_ENABLE
+    if ((classes & CDC_CLASS) && (ep == CDC_DATA_EP_IN || ep == CDC_DATA_EP_OUT)) return 1;
+#if CDC_INTR_EP_ENABLE
+    if ((classes & CDC_CLASS) && (ep == CDC_INTR_FUSB_EP_IN || ep == CDC_INTR_HUSB_EP_IN)) return 1;
+#endif
+#endif
 #if TCFG_USB_SLAVE_MSD_ENABLE
-    case 1:
-        en = 1;
-        break;
+    if ((classes & MASSSTORAGE_CLASS) && (ep == MSD_BULK_EP_IN || ep == MSD_BULK_EP_OUT)) return 1;
 #endif
 #if TCFG_USB_SLAVE_HID_ENABLE
-    case 2:
-        en = 1;
-        break;
+    if ((classes & HID_CLASS) && (ep == HID_EP_IN || ep == HID_EP_OUT)) return 1;
 #endif
 #if TCFG_USB_SLAVE_AUDIO_ENABLE
-    case 3:
-        en = 1;
-        break;
+    if ((classes & MIC_CLASS) && ep == MIC_ISO_EP_IN) return 1;
+    if ((classes & SPEAKER_CLASS) && ep == SPK_ISO_EP_OUT) return 1;
 #endif
-    case 4:
-        break;
-    }
-    return en;
+    return 0;
 }
 static u32 setup_endpoint(struct usb_device_t *usb_device, struct usb_ctrlrequest *req)
 {

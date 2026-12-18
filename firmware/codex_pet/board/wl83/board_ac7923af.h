@@ -94,8 +94,8 @@
 
 //*********************************************************************************//
 //                                  SD 卡配置                                        //
-//   AC7922AF_DevKit 原理图 (PA5..PA10): Micro-SD 接在 SD0 固定组 B，1-bit 24MHz。   //
-//   用于播放 TF 卡根目录 chipmoe/gpt/*.mjpg 角色动画 (360x360 @ 12fps)。           //
+//   AC7922AF_DevKit 原理图 (PA5..PA10): Micro-SD 接在 SD0 固定组 B，4-bit 24MHz。   //
+//   CLK / CMD = PA7 / PA6，DAT0..3 = PA5 / PA8 / PA9 / PA10。           //
 //*********************************************************************************//
 #undef TCFG_SD0_ENABLE
 #undef TCFG_SD_ALWAY_ONLINE_ENABLE
@@ -112,7 +112,7 @@
 #define TCFG_SD0_ENABLE                     1
 #define TCFG_SD_ALWAY_ONLINE_ENABLE         1
 #define TCFG_KEEP_CARD_AT_ACTIVE_STATUS     1
-#define TCFG_SD0_DAT_WIDTH                  1
+#define TCFG_SD0_DAT_WIDTH                  4
 #define TCFG_SD0_DET_MODE                   SD_CMD_DECT
 #define TCFG_SD0_CLK                        24000000
 #define TCFG_SD0_DET_IO                     -1
@@ -392,9 +392,7 @@
 #define TCFG_EXTFLASH_UDISK_ENABLE          0
 #define TCFG_VIR_UDISK_ENABLE               0
 
-/* 同时编译 CDC 和 PRINTER (printer.c 提供 SDK 库引用的 printer_write_data,
- * usb_subscreen.c 也用到), 但 USB_DEVICE_CLASS_CONFIG 只选 CDC,
- * 所以 PRINTER class 实际不会被 register, Windows 只看到 CDC ACM. */
+/* SDK 库需要 printer_write_data。实际仅注册 CDC 串口和 UAC 麦克风。 */
 #define TCFG_USB_SLAVE_CDC_ENABLE           1
 #define TCFG_USB_SLAVE_PRINTER_ENABLE       1
 #define TCFG_USB_SLAVE_MSD_ENABLE           0

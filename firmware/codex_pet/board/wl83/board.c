@@ -60,6 +60,9 @@ UART2_PLATFORM_DATA_END();
 
 
 #if TCFG_SD0_ENABLE
+#if TCFG_SD0_DAT_WIDTH != 4
+#error "DevKit SD0 requires all four data lines (DAT0..DAT3)"
+#endif
 SD0_PLATFORM_DATA_BEGIN(sd0_data)
     .port                   = TCFG_SD0_PORTS,
     .port_group             = TCFG_SD0_PORTS_GROUP,
@@ -832,7 +835,7 @@ void devkit_backlight_save_percent(void)
     }
 }
 
-void devkit_backlight_set_percent(u8 pct)
+static void devkit_backlight_apply(u8 pct)
 {
     if (pct > 100) {
         pct = 100;
@@ -846,7 +849,6 @@ void devkit_backlight_set_percent(u8 pct)
         gpio_direction_output(TCFG_LCD_BL_IO, 0);
         return;
     }
-    s_bl_duty = pct;
     if (!s_bl_pwm) {
         s_bl_pwm = dev_open("pwm1", NULL);
     }
@@ -867,6 +869,13 @@ void devkit_backlight_set_percent(u8 pct)
     s_bl_is_on = 1;
 }
 
+/* Keep the requested brightness separate from transient soft-start steps. */
+void devkit_backlight_set_percent(u8 pct)
+{
+    if (pct) s_bl_duty = pct > 100 ? 100 : pct;
+    devkit_backlight_apply(pct);
+}
+
 void devkit_backlight_pwm_set(u8 on)
 {
     if (!on) {
@@ -880,7 +889,7 @@ void devkit_backlight_pwm_set(u8 on)
     const u8 steps[] = { 15, 40, target };
     for (unsigned i = 0; i < ARRAY_SIZE(steps); ++i) {
         u8 d = steps[i] > target ? target : steps[i];
-        devkit_backlight_set_percent(d);
+        devkit_backlight_apply(d);
         if (d < target) {
             msleep(50);
         }
@@ -927,6 +936,8 @@ static void devkit_sd0_bus_recover(void)
     static const u8 k_cmd12[6] = { 0x4C, 0x00, 0x00, 0x00, 0x00, 0x61 };
     static const u8 k_cmd0[6]  = { 0x40, 0x00, 0x00, 0x00, 0x00, 0x95 };
 
+    gpio_set_mode(IO_PORTA_08, GPIO_INPUT_PULL_UP_10K); /* SD_D1 */
+    gpio_set_mode(IO_PORTA_09, GPIO_INPUT_PULL_UP_10K); /* SD_D2 */
     gpio_set_mode(IO_PORTA_10, GPIO_INPUT_PULL_UP_10K); /* SD_D3/CS 保持高电平 */
     gpio_set_mode(IO_PORTA_06, GPIO_INPUT_PULL_UP_10K); /* SD_CMD 保持高电平 */
     gpio_set_mode(IO_PORTA_05, GPIO_INPUT_PULL_UP_10K); /* SD_D0 保持高电平 */
@@ -962,6 +973,10 @@ void board_early_init(void)
 
 void board_init(void)
 {
+#if TCFG_SD0_ENABLE
+    printf("[SD0] configured %u-bit, %u Hz, group %c\n", (unsigned)TCFG_SD0_DAT_WIDTH,
+           (unsigned)TCFG_SD0_CLK, TCFG_SD0_PORTS_GROUP);
+#endif
     devkit_prepare_display_power();
 #if TCFG_ADKEY_ENABLE || TCFG_RTC_ENABLE
     adc_init();

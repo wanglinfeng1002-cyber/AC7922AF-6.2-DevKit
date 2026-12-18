@@ -6,6 +6,7 @@
 
 #if LV_USE_DRAW_JLVG
 #if (LV_USE_DRAW_JLVG_FILL_ENABLE == 1)
+#include "src/misc/lv_area_private.h"
 
 //#define LOG_TAG_CONST       UI
 #define LOG_TAG             "[lv_gpu]"
@@ -294,41 +295,16 @@ void lv_draw_jlvg_fill(lv_draw_unit_t *draw_unit, const lv_draw_fill_dsc_t *dsc,
     //jlvg_path_transform_boundbox(&bbox_out, &rect_path.bbox, &user2surface);
     //jlvg_bbox2rect(&draw_area, &bbox_out);
 
-    //3、配置颜色填充
-    //渐变属性填充颜色
-    jlvg_paint_linear_t paint_linear;   // 渐变渲染的颜色
-    jlvg_point2_t g0;
-    jlvg_point2_t g1;
-    /* 注意 stops_count 和 LV_GRADIENT_MAX_STOPS 的取值 */
-    uint32_t cnt = LV_MIN(dsc->grad.stops_count, LV_GRADIENT_MAX_STOPS);    //渐变阶梯是 2 的次幂关系：2 4 8 16 等
-    jlvg_color_t rampstops[LV_GRADIENT_MAX_STOPS];
-
-    //正常填充颜色
-    jlvg_paint_color_t paint_color;     // 正常渲染的颜色
+    /* _jlvg_evaluate routes gradients to software. Only a solid paint is live. */
+    jlvg_paint_color_t paint_color;
     jlvg_color_t fill_color;
-    jlvg_color_t draw_color;
-    if (dsc->grad.dir != (lv_grad_dir_t)LV_GRAD_DIR_NONE) { /* 有渐变属性 */
-        printf("has grad");
-        ASSERT(0, "There are still exceptions unresolved");
-    } else {
-        //填充颜色准备
-        //printf("no grad");
-        fill_color.a = dsc->opa;
-        fill_color.r = dsc->color.red;
-        fill_color.g = dsc->color.green;
-        fill_color.b = dsc->color.blue;
-        jlvg_color_premultiply(&fill_color);    // 填充像素预乘
-        draw_color = fill_color;
-        jlvg_paint_color_init(&paint_color, draw_color); //初始化填充的颜色内容
-    }
-
-    // 配置 paint
-    jlvg_paint_t *draw_paint;
-    if (dsc->grad.dir == (lv_grad_dir_t)LV_GRAD_DIR_NONE) {
-        draw_paint = &paint_color;
-    } else {
-        draw_paint = &paint_linear;
-    }
+    fill_color.a = dsc->opa;
+    fill_color.r = dsc->color.red;
+    fill_color.g = dsc->color.green;
+    fill_color.b = dsc->color.blue;
+    jlvg_color_premultiply(&fill_color);
+    jlvg_paint_color_init(&paint_color, fill_color);
+    jlvg_paint_t *draw_paint = (jlvg_paint_t *)&paint_color;
 
     // 配置 blend mode
     jlvg_hw_blendmode_t blend_mode;
@@ -353,8 +329,7 @@ void lv_draw_jlvg_fill(lv_draw_unit_t *draw_unit, const lv_draw_fill_dsc_t *dsc,
 
     //4、清理现场
     jlvg_path_deinit(&rect_path);
-    jlvg_paint_deinit((jlvg_paint_t *)&paint_color);
-    jlvg_paint_deinit((jlvg_paint_t *)&paint_linear);
+    jlvg_paint_deinit(draw_paint);
     jlvg_surface_deinit(&surface);
 }
 

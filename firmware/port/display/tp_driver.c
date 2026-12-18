@@ -1,6 +1,8 @@
 #include "app_config.h"
 #include "lcd_config.h"
 #include "tp_driver.h"
+#include "system/sys_time.h"
+#include "perf_counter/perf_counter.h"
 #include "stdlib.h"
 
 #define LOG_TAG_CONST       TP
@@ -13,6 +15,8 @@
 #include "debug.h"
 
 #if TCFG_TP_DRIVER_ENABLE
+
+extern int touch_event_is_disable(void);
 
 #define TP_USE_TASK     1                      ///< TP是否使用任务
 

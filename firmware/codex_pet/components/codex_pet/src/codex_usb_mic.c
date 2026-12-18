@@ -7,6 +7,11 @@
 #include "app_config.h"
 #include "codex_link.h"
 
+#if ((USB_DEVICE_CLASS_CONFIG | USB_DEVICE_CLASS_CONFIG_2_0) & MIC_CLASS) && \
+    !(TCFG_USB_SLAVE_AUDIO_ENABLE && TCFG_USB_SLAVE_AUDIO_MIC_ENABLE && TCFG_AUDIO_ADC_ENABLE && TCFG_ADC1_ENABLE)
+#error "DevKit USB microphone requires ADC1 capture"
+#endif
+
 #if TCFG_USB_SLAVE_AUDIO_ENABLE && TCFG_USB_SLAVE_AUDIO_MIC_ENABLE && TCFG_AUDIO_ADC_ENABLE
 
 #include "system/includes.h"

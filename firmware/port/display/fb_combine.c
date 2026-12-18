@@ -1518,7 +1518,9 @@ void fb_combine_list_del(struct fb_out_t *ep)
         list_del(&ep->entry);
     }
     memset(&__this->map_modify[ep->fb_name[2] - '0'], 0, sizeof(struct fb_map_user));
+    int empty = list_empty(&head[id]);
     spin_unlock(&fb_lock[id]);
+    if (empty) return;
     _ep.ready_combine = 0xff;
     fb_combine_updata(&_ep, NULL); //当前fb图层删除了应该触发一次合成
 }
@@ -1549,7 +1551,7 @@ int fb_combine_updata(struct fb_out_t *ep, struct fb_map_user *map)
     spin_lock(&fb_lock[id]);
     list_for_each_entry(p, &head[id], entry) {
         if (p == ep) {
-            if (__fb_buf_is_lock(p, map->baddr)) {
+            if (map && __fb_buf_is_lock(p, map->baddr)) {
                 spin_unlock(&fb_lock[id]);
                 putchar('D');
                 return -1;

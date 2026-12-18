@@ -36,8 +36,8 @@ class DockerBuildTests(unittest.TestCase):
         self.assertNotIn("--device", args)
         self.assertEqual(args[-2:], ["4", "test"])
         volumes = [args[i + 1] for i, arg in enumerate(args) if arg == "-v"]
-        self.assertIn(f"{root}/sdk:/work/sdk:ro", volumes)
-        self.assertIn(f"{root}/firmware:/work/firmware:ro", volumes)
+        self.assertIn(f"{root / 'sdk'}:/work/sdk:ro", volumes)
+        self.assertIn(f"{root / 'firmware'}:/work/firmware:ro", volumes)
         self.assertEqual([v for v in volumes if not v.endswith(":ro")], [f"{work}:/work/.build/test:rw"])
 
     def test_image_built_only_on_cache_miss(self):

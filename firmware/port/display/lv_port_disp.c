@@ -16,6 +16,7 @@
 #include "lv_port_disp.h"
 #include "os/os_api.h"
 #include "asm/dcache.h"
+#include "src/draw/lv_draw_buf_private.h"
 #include <string.h>
 #include "src/core/lv_refr_private.h"
 #include "src/display/lv_display_private.h"
@@ -302,8 +303,32 @@ int fb_combine_output_handler(void *out, u32 in0_addr, u32 in1_addr)
     return 0;
 }
 
+static void _lv_port_buf_flush_cache_cb(const lv_draw_buf_t *buf, const lv_area_t *area)
+{
+    if (!buf || !buf->data || !area) return;
+    const uint32_t stride = buf->header.stride;
+    const int32_t lines = lv_area_get_height(area);
+    const uint32_t bpp = lv_color_format_get_bpp(buf->header.cf);
+    if (!stride || !bpp || lines <= 0 || area->x1 < 0 || area->y1 < 0 ||
+        area->x2 < area->x1 || area->x2 >= buf->header.w || area->y2 >= buf->header.h) return;
+    /* Full flush includes palette and auxiliary planes, if any. */
+    if ((area->x1 == 0 && area->y1 == 0 && area->x2 + 1 == buf->header.w && lines == buf->header.h) ||
+        LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf) || buf->header.cf == LV_COLOR_FORMAT_RGB565A8) {
+        if (buf->data_size) DcuFlushRegion((u32 *)buf->data, buf->data_size);
+        return;
+    }
+    const uint32_t start = (uint32_t)area->x1 * bpp / 8u;
+    const uint32_t end = ((uint32_t)(area->x2 + 1) * bpp + 7u) / 8u;
+    if (end > stride || (size_t)area->y2 * stride + end > buf->data_size) return;
+    uint8_t *row = buf->data + (size_t)area->y1 * stride + start;
+    for (int32_t y = 0; y < lines; ++y, row += stride) DcuFlushRegion((u32 *)row, end - start);
+}
+
 void lv_port_disp_init(void)
 {
+    lv_draw_buf_get_handlers()->flush_cache_cb = _lv_port_buf_flush_cache_cb;
+    lv_draw_buf_get_font_handlers()->flush_cache_cb = _lv_port_buf_flush_cache_cb;
+    lv_draw_buf_get_image_handlers()->flush_cache_cb = _lv_port_buf_flush_cache_cb;
     _lv_port_disp_prepare(0, LCD_W, LCD_H);
 #if TCFG_LCD_SUPPORT_MULTI_DRIVER_EN
     _lv_port_disp_prepare(1, LCD1_W, LCD1_H);
@@ -541,7 +566,7 @@ static void _lv_port_disp_prepare(u8 id, u16 disp_w, u16 disp_h)
     fb_draw_getmap(disp_fh->fb, &disp_fh->map[0]);
     buf1 = disp_fh->map[0].baddr;
 
-    if (buf1 == NULL) {
+    if (buf1 == NULL || buf1 == buf2) {
         buf1 = buf2;
         buf2 = NULL;
         memcpy(&disp_fh->map[0], &disp_fh->map[1], sizeof(struct fb_map_user));
@@ -629,7 +654,6 @@ static void _lv_lcd_swap_fb(lv_display_t *disp, uint8_t *px_map)
 {
     struct lv_disp_user_data_t *disp_fh;
     lv_draw_buf_t *draw_buf;
-    const lv_draw_buf_t *other_buf = NULL;
     struct fb_map_user *map = NULL;
     struct fb_map_user next_map = {0};
 
@@ -654,29 +678,39 @@ static void _lv_lcd_swap_fb(lv_display_t *disp, uint8_t *px_map)
     return;
 #endif
 
+    struct fb_map_user *next_slot = NULL;
+    lv_draw_buf_t *next_buf = NULL;
+
     if (disp->buf_1 && disp->buf_1->data == px_map) {
         map = &disp_fh->map[0];
         draw_buf = disp->buf_1;
-        other_buf = disp->buf_2;
+        next_slot = disp->buf_2 ? &disp_fh->map[1] : &disp_fh->map[0];
+        next_buf = disp->buf_2 ? disp->buf_2 : disp->buf_1;
     } else if (disp->buf_2 && disp->buf_2->data == px_map) {
         map = &disp_fh->map[1];
         draw_buf = disp->buf_2;
-        other_buf = disp->buf_1;
+        next_slot = &disp_fh->map[0];
+        next_buf = disp->buf_1;
     }
 
     if (map == NULL || draw_buf == NULL || map->baddr == NULL) {
         return;
     }
 
-    /* Return the frame just flushed, then fetch the matching fb0 buffer back for the next draw pass. */
+    /* Return the frame just flushed, then claim the next fb0 FIFO buffer into next_buf
+     * (which LVGL switches disp->buf_act to right after flush_cb returns).
+     * Never overwrite draw_buf with next_map.baddr when double-buffered, or buf_1 and
+     * buf_2 will alias the same buffer and break DIRECT mode dirty-region sync. */
     fb_draw_putmap(disp_fh->fb, map);
-    /* The SDK usually returns LVGL's other slot. Do not alias the draw buffers. */
-    if (fb_draw_getmap(disp_fh->fb, &next_map) == 0 && next_map.baddr &&
-        (!other_buf || other_buf->data != next_map.baddr)) {
-        if (draw_buf->data != next_map.baddr) {
-            _lv_port_draw_buf_update(draw_buf, disp, next_map.baddr);
+    if (fb_draw_getmap(disp_fh->fb, &next_map) == 0 && next_map.baddr) {
+        if (!disp->buf_2 || next_map.baddr != draw_buf->data) {
+            if (next_buf->data != next_map.baddr) {
+                _lv_port_draw_buf_update(next_buf, disp, next_map.baddr);
+            }
+            memcpy(next_slot, &next_map, sizeof(next_map));
+        } else {
+            memcpy(map, &next_map, sizeof(next_map));
         }
-        memcpy(map, &next_map, sizeof(next_map));
     }
 }
 

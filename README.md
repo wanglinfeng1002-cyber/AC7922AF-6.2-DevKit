@@ -1,29 +1,91 @@
 ![AC7922AF 6.2 英寸触摸屏开发板，彩条与触点示意图](docs/devkit-banner.png)
 
-**简体中文** | [English](README_EN.md) · [Mac 编译与烧录 · 图文教程](docs/macos-build-and-deploy.md) · [Windows 编译](docs/windows-build.md) · [硬件与引脚](docs/hardware.md)
+[官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers) · 按系统下载一次，切换玩法无需重新安装。烧录工具只负责固件与资源，不安装电脑端助手。
 
-# AC7922AF 开发板 BSP
+**[全部分支与玩法导航](#全部分支与玩法导航) · [Mac 编译与烧录 · 图文教程](docs/macos-build-and-deploy.md) · [Windows 编译](docs/windows-build.md) · [硬件与引脚](docs/hardware.md)**
 
-这套板级支持包适用于 **6.2 英寸 AXS15260D 触摸屏开发板**。检查整板外设选默认固件，只调试显示和触摸选彩条示例。
+# AC7922AF 6.2 英寸开发板 BSP
 
-| 目标与源码 | 烧录后能看到什么 |
+适用于 AXS15260D。默认 hw_test 验证硬件，test 用于彩条和触摸。通过 [开放 SDK](driver-sdk/README.md) 接入 AI 工作台。
+
+## 全部分支与玩法导航
+
+各独立玩法分支按官网玩法中心（https://frenix.cn/products/chipmoe-62/plays/）的五大分类组织；点击分支名即可直接跳转查看对应源码：
+
+### 1. 主干（BSP 与开放 SDK）
+
+| 分支 | 定位与说明 |
 | --- | --- |
-| **[硬件测试](firmware/codex_pet/components/codex_pet/src/codex_hw_test.c)** `hw_test` | LVGL 横屏界面，可调亮度和音量、扫描 Wi-Fi、查看频谱和倾角 |
-| **[彩条示例](firmware/app_main.c)** `test` | 八色彩条、白色边框和跟随触点的十字，效果见页首示意图 |
+| [`main`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) | **统一 BSP 底座与开放 SDK**（本分支）。包含四线 SD0/外设驱动修复、Windows PI32 与 macOS Docker 全套编译烧录工具链。 |
 
-## 快速开始
+### 2. AI 助手（`ai/` · 官网 3 款独立代码分支）
+
+| 分支 | 对应玩法与说明 |
+| --- | --- |
+| [`ai/codex-assistant`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/ai/codex-assistant) | **Codex 助手（`ai-codex`）**：已剥离 CoverDesk 代码并锁定 `CODEX_PROVIDER_CODEX`，开机直入 Codex 会话监控、配额状态与桌宠互动工作台。 |
+| [`ai/antigravity-assistant`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/ai/antigravity-assistant) | **Antigravity 助手（`ai-antigravity`）**：已剥离 CoverDesk 代码并锁定 `CODEX_PROVIDER_GEMINI`，开机直入 Antigravity 任务/对话进度与角色动画工作台。 |
+| [`ai/codebuddy-assistant`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/ai/codebuddy-assistant) | **CodeBuddy 助手（`ai-codebuddy`）**：已剥离 CoverDesk 代码并锁定 `CODEX_PROVIDER_CODEBUDDY`，开机直入 CodeBuddy / WorkBuddy 会话与听写反馈工作台。 |
+
+### 3. 桌面显示（`display/` · 官网 2 款）
+
+| 分支 | 对应玩法与说明 |
+| --- | --- |
+| [`display/scenic-weather-clock-everest`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/display/scenic-weather-clock-everest) | **全景天气时钟（`scenic` / 赛博珠峰）**：3D 景深光影盒子、动态云层与实时天气时钟固件。 |
+
+### 4. 效率工具（`productivity/` · 官网 2 款）
+
+| 分支 | 对应玩法与说明 |
+| --- | --- |
+| [`productivity/pixel-deck-music-and-monitor`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/productivity/pixel-deck-music-and-monitor) | **像素音乐与监控**，公开像素专属源码，完整固件请从官网下载。 |
+| [`productivity/mac-wireless-extended-display`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/productivity/mac-wireless-extended-display) | **Mac 无线扩展副屏（`macdisplay`）**：USB 2.0 HS 与 Wi-Fi 无线扩展屏固件、触摸配置弹窗及传输协议。 |
+
+### 5. 桌面互动（`interactive/` · 官网 2 款）
+
+| 分支 | 对应玩法与说明 |
+| --- | --- |
+| [`interactive/cyber-aquarium-3d-dual-tank`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/interactive/cyber-aquarium-3d-dual-tank) | **3D 鱼缸（`aquarium`）**：支持单屏/双屏联动的 3D 水族缸、潜水员与美人鱼互动动画，支持网页在线烧录与 30 项 TF 素材同步。 |
+| [`interactive/angry-cat-desk-companion`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/interactive/angry-cat-desk-companion) | **暴躁猫猫（`angry-cat`）**：基于轻量 BSP 的五角色黑猫工位副屏与 USB 联动协议。 |
+
+### 6. 游戏（`game/` · 官网 3 款独立代码分支 + 新移植音游）
+
+| 分支 | 对应玩法与说明 |
+| --- | --- |
+| [`game/pvz-widescreen-1280x452`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/game/pvz-widescreen-1280x452) | **植物大战僵尸（`pvz`）**：独立 `1280×452` 宽屏原生固件、双缓冲显示与高速 USB CDC 素材同步。 |
+| [`game/fruit-ninja-widescreen-1280x452`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/game/fruit-ninja-widescreen-1280x452) | **水果忍者（`fruit-ninja`）**：已移除其他游戏源码与素材，独立 `1280×452` 宽屏触控切水果固件（`fn_bg/fn_spr/fn_bgm` 与双向 OTA）。 |
+| [`game/angry-birds-widescreen-1280x452`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/game/angry-birds-widescreen-1280x452) | **愤怒的小鸟（`angry-birds`）**：已移除其他游戏源码与素材，独立 `1280×452` 宽屏物理弹弓固件（`ab_bg/ab_spr/ab_bgm` 与双向 OTA）。 |
+| [`game/chroma-impact-rhythm-1280x452-port`](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/game/chroma-impact-rhythm-1280x452-port) | **《極彩夜行·重击》（`chroma-impact`）**：1.4.1 音游 `1280×452` 宽屏原生移植，含 5 点多点触控、IMA-ADPCM BGM/WAV 混音与宿主 SDL2 预览测试。 |
+
+---
+
+## 各分支默认构建目标
+
+切换分支前先保存当前改动。切换后在根目录运行 `python -X utf8 build.py --check-sdk`，再用 `python -X utf8 build.py` 构建表中默认目标。完整镜像位于 `output/`，起始地址 `0x000000`。同一工作目录跨分支使用时，先核对产物文件名与本次构建时间。
+
+| 分支 | 默认目标 | WL83 SDK | 完整镜像 |
+| --- | --- | --- | --- |
+| `main` | `hw_test` | 3.2.0 Beta | `AC7922AF_DevKit_HWTest_full.bin` |
+| `ai/antigravity-assistant` | `workspace` | 3.1.9 | `AC7922AF_DevKit_AntigravityAssistant_full.bin` |
+| `ai/codebuddy-assistant` | `workspace` | 3.1.9 | `AC7922AF_DevKit_CodeBuddyAssistant_full.bin` |
+| `ai/codex-assistant` | `workspace` | 3.1.9 | `AC7922AF_DevKit_CodexAssistant_full.bin` |
+| `display/scenic-weather-clock-everest` | `everest` | 3.1.9 | `AC7922AF_DevKit_Everest_full.bin` |
+| `game/angry-birds-widescreen-1280x452` | `angry_birds` | 3.1.9 | `AC7922AF_DevKit_AngryBirds_full.bin` |
+| `game/chroma-impact-rhythm-1280x452-port` | `chroma_impact` | 3.1.9 | `AC7922AF_DevKit_ChromaImpact_full.bin` |
+| `game/fruit-ninja-widescreen-1280x452` | `fruit_ninja` | 3.1.9 | `AC7922AF_DevKit_FruitNinja_full.bin` |
+| `game/pvz-widescreen-1280x452` | `pvz` | 3.1.9 | `AC7922AF_DevKit_PvZ_full.bin` |
+| `interactive/angry-cat-desk-companion` | `angry_cat` | 3.2.0 Beta | `AC7922AF_DevKit_AngryCat_full.bin` |
+| `interactive/cyber-aquarium-3d-dual-tank` | `aquarium` | 3.1.9 | `AC7922AF_DevKit_Aquarium_full.bin` |
+| `productivity/mac-wireless-extended-display` | `mac_display` | 3.2.0 Beta | `AC7922AF_DevKit_MacDisplay_full.bin` |
+| `productivity/pixel-deck-music-and-monitor` | `pixel_deck` | 3.1.9 | `AC7922AF_DevKit_PixelDeck_full.bin` |
+
+## BSP 快速开始
 
 仓库包含杰理 **WL83 SDK V3.2.0 Beta**（`39b494862`）和 Windows PI32 工具链。准备好 Git、Python 3 和一根支持数据传输的 USB-C 线。只编译时无需接板。
 
 ### 1. 获取源码
 
 ```sh
-# GitHub
-git -c core.autocrlf=false clone https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit.git
+git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
 cd AC7922AF-6.2-DevKit
-
-# Gitee 镜像
-# git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
 ```
 
 这条克隆命令保留原始换行，避免 Windows 改变 SDK 校验清单。下面的命令都在仓库根目录运行。
@@ -75,39 +137,26 @@ python build.py
 
 **彩条示例**启动后应看到白框和彩条，串口输出 `[LCD] 首帧已扫描`。触摸屏幕时检查十字位置和 `[TP]` 坐标。若只看到 `FLASH_VERIFY_OK`，还需要复位并检查画面和串口。
 
-## 二次开发
+## 二次开发与离线测试
 
 - [硬件与引脚](docs/hardware.md) · [360° 外观动图](docs/devkit-360.gif)　查找屏幕时序、I²C 地址、两套示例的总线编号和驱动入口。
 - [构建脚本](build.py) · [SDK 校验脚本](tools/sdk_integrity.py)　板级修改放在 `firmware/`，保留 `sdk/` 原始文件。构建前后都会校验 SDK。
 - [macOS 命令速查](tools/macos/README.md)　查看设备、复位、采集日志和查找备份。
 
-离线回归测试无需接板。在 Windows 使用下列命令，macOS 将 `python` 换成 `python3`。
+离线回归测试无需接板。在 Windows 使用下列命令，macOS 将 `python` 换成 `python3`：
 
 ```sh
+# BSP 与工具链测试
 python -X utf8 -m unittest discover -s tests -v
+
+# 开放 SDK 测试
+python -X utf8 -m unittest discover -s driver-sdk -p 'test*.py' -v
 ```
 
-查看 [更新记录](CHANGELOG.md) 了解 SDK 版本和产测功能的变化。
-
-## 其他玩法与分支
-
-每个分支对应一种独立玩法，已剥离无关模块，按需检出对应分支即可构建：
-
-| 玩法 | 分支 | 简介 | 浏览 |
-| --- | --- | --- | --- |
-| Mac 双模副屏 | `mac-display` | USB 2.0 HS + 2.4 GHz Wi-Fi 原生 macOS 扩展副屏、四向旋转与触摸回传 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/mac-display) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/mac-display) |
-| 黑猫工位桌宠 | `angry-cat-desk` | 五角色互动桌宠副屏 + 极简 Windows Raw Input 键鼠同步弹窗上位机 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/angry-cat-desk) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/angry-cat-desk) |
-| Codex 宠物终端 | `codex-pet` | USB CDC+MSC 复合设备，实时展示电脑端 AI 会话消息、额度与动态宠物 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/codex-pet) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/codex-pet) |
-| 3D 赛博鱼缸 | `cyber-aquarium` | 宽屏 2.5D/3D 水族景观、多物种与角色动画、双屏联机与 TF 素材同步 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/cyber-aquarium) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/cyber-aquarium) |
-| 植物大战僵尸 | `pvz` | 《植物大战僵尸》1280×452 宽屏 58 FPS 双缓冲原生触控移植固件 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/pvz) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/pvz) |
-| 極彩夜行·重击 | `chroma-impact` | 《極彩夜行·重击》1.4.1 宽屏原生移植与多点触控动作固件 | [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/chroma-impact) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/chroma-impact) |
+查看 [更新记录](CHANGELOG.md) 了解 SDK 版本、产测与主干整合变化。
 
 ## 许可
 
-Copyright © 2026 Sila。原创板级配置、硬件测试代码、构建与测试脚本及文档采用 [木兰宽松许可证，第 2 版（MulanPSL-2.0）](LICENSE)。
+Copyright © 2026 Sila。原创板级配置、硬件测试代码、开放 SDK、构建与测试脚本及文档采用 [木兰宽松许可证，第 2 版（MulanPSL-2.0）](LICENSE)。
 
 杰理 SDK 及其中的 LVGL、FreeType、lwIP、mbedTLS 等组件沿用各自的许可。PI32 编译工具链遵循原厂条款。随板提供的 macOS 预编译烧录与探针程序按原样分发，用于开发板烧录和调试。上述第三方组件与预编译程序均不在本仓库木兰许可的覆盖范围内。
-
-## 联系作者
-
-交流主板适配和使用问题，可通过邮箱联系 **SILA**：[wanglinfeng1002@gmail.com](mailto:wanglinfeng1002@gmail.com)。
