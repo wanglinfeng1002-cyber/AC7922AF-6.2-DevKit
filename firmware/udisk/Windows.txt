@@ -1,0 +1,3 @@
+Windows 10/11 安装说明
+
+双击 Windows/CoverDesk.exe 或根目录的“安装消息同步.cmd”。整合助手按 USB 序列号连接工作台和桌面屏，登录启动由安装向导管理。
