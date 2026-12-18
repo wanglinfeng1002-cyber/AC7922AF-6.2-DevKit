@@ -1,6 +1,4 @@
 #include "sys_common.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "server/rt_stream_pkg.h"
 #include "lwip.h"
 #include "stream_core.h"
@@ -44,7 +42,7 @@ static void *video_rt_usr_init(const char *path, const char *mode)
     int ret = 0;
     puts("video_rt_usr_init\n");
 
-    struct rt_stream_info *r_info = net_calloc(1, sizeof(struct rt_stream_info));
+    struct rt_stream_info *r_info = calloc(1, sizeof(struct rt_stream_info));
     if (r_info == NULL) {
         printf("%s malloc fail\n", __FILE__);
         return NULL;
@@ -74,7 +72,7 @@ void video_rt_usr_uninit(void *hdr)
 {
     puts("video_rt_usr_uninit\n\n\n\n\n\n");
     struct rt_stream_info *r_info = (struct rt_stream_info *)hdr;
-    net_free(r_info);
+    free(r_info);
 
 }
 

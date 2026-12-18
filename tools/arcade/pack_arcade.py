@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""仅处理本分支 愤怒的小鸟 的素材。"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+import random
+import struct
+from PIL import Image, ImageDraw, ImageFilter
+
+W, H = 1280, 452
+REPO = Path(__file__).resolve().parents[2]
+ART_DIR = Path(__file__).resolve().parent / "art"
+OUT_DIR = REPO / "firmware/codex_pet/pvz/assets"
+HDR_DIR = REPO / "firmware/codex_pet/pvz"
+
+_IMA_IDX = (-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8)
+_IMA_STEP = (
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
+    34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143,
+    157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
+    724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024,
+    3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
+    15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
+)
+
+
+def encode_ima_adpcm(samples: list[int]) -> bytes:
+    pred = 0
+    step_idx = 0
+    out = bytearray((len(samples) + 1) // 2)
+    for i, s in enumerate(samples):
+        step = _IMA_STEP[step_idx]
+        diff = s - pred
+        nib = 0
+        if diff < 0:
+            nib = 8
+            diff = -diff
+        vpdiff = step >> 3
+        if diff >= step:
+            nib |= 4; diff -= step; vpdiff += step
+        step >>= 1
+        if diff >= step:
+            nib |= 2; diff -= step; vpdiff += step
+        step >>= 1
+        if diff >= step:
+            nib |= 1; vpdiff += step
+        pred = max(-32768, min(32767, pred - vpdiff if (nib & 8) else pred + vpdiff))
+        step_idx = max(0, min(88, step_idx + _IMA_IDX[nib]))
+        if i & 1:
+            out[i >> 1] |= nib << 4
+        else:
+            out[i >> 1] = nib
+    return bytes(out)
+
+
+def to_rgb565(im: Image.Image) -> bytes:
+    rgb = im.convert("RGB").tobytes()
+    out = bytearray((len(rgb) // 3) * 2)
+    j = 0
+    for i in range(0, len(rgb), 3):
+        v = ((rgb[i] & 0xF8) << 8) | ((rgb[i + 1] & 0xFC) << 3) | (rgb[i + 2] >> 3)
+        out[j] = v & 0xFF
+        out[j + 1] = v >> 8
+        j += 2
+    return bytes(out)
+
+
+def crop_cover_aspect(im: Image.Image, tw: int, th: int) -> Image.Image:
+    im = im.convert("RGB")
+    sw, sh = im.size
+    target = tw / th
+    cur = sw / sh
+    if cur > target:
+        nw = round(sh * target)
+        x0 = (sw - nw) // 2
+        im = im.crop((x0, 0, x0 + nw, sh))
+    else:
+        nh = round(sw / target)
+        y0 = (sh - nh) // 2
+        im = im.crop((0, y0, sw, y0 + nh))
+    return im.resize((tw, th), Image.Resampling.LANCZOS)
+
+
+def pack_pvzs(out_path: Path, header_path: Path, guard: str, enum_type: str,
+              count_name: str, anims: list[tuple[str, int, list[Image.Image], str]]) -> None:
+    anim_entries: list[tuple[int, int, int, int]] = []
+    frame_entries: list[tuple[int, int, int, int, int]] = []
+    payload = bytearray()
+    names: list[str] = []
+
+    for name, fps_x10, imgs, anchor in anims:
+        first = len(frame_entries)
+        for im in imgs:
+            rgba = im.convert("RGBA")
+            sw, sh = rgba.size
+            bbox = rgba.getchannel("A").point(lambda a: 255 if a >= 10 else 0).getbbox()
+            if bbox is None:
+                bbox = (0, 0, min(sw, 4), min(sh, 4))
+            x0, y0, x1, y1 = bbox
+            cropped = rgba.crop(bbox)
+            cw, ch = cropped.size
+            if anchor == "bottom_center":
+                ax, ay = sw // 2, sh - 2
+            elif anchor == "top_left":
+                ax, ay = 0, 0
+            else:
+                ax, ay = sw // 2, sh // 2
+            ox, oy = x0 - ax, y0 - ay
+            raw = cropped.tobytes()
+            buf = bytearray(cw * ch * 3)
+            j = 0
+            for i in range(0, len(raw), 4):
+                r, g, b, a = raw[i], raw[i + 1], raw[i + 2], raw[i + 3]
+                if a < 8:
+                    a = r = g = b = 0
+                c = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+                buf[j] = c & 0xFF
+                buf[j + 1] = c >> 8
+                buf[j + 2] = a
+                j += 3
+            off = len(payload)
+            payload.extend(buf)
+            frame_entries.append((off, cw, ch, ox, oy))
+        anim_entries.append((first, len(imgs), fps_x10, 0))
+        names.append(name)
+
+    with out_path.open("wb") as f:
+        f.write(struct.pack("<4sIII", b"PVZS", 1, len(anim_entries), len(frame_entries)))
+        for first, cnt, fps_x10, flags in anim_entries:
+            f.write(struct.pack("<HHHH", first, cnt, fps_x10, flags))
+        for off, cw, ch, ox, oy in frame_entries:
+            f.write(struct.pack("<IHHhh", off, cw, ch, ox, oy))
+        f.write(payload)
+    print(f"Wrote {out_path.name} ({out_path.stat().st_size:,} B, {len(anim_entries)} anims, {len(frame_entries)} frames)")
+
+    lines = [
+        f"#ifndef {guard}",
+        f"#define {guard}",
+        "",
+        "/* Auto-generated by tools/arcade/pack_arcade.py */",
+        "typedef enum {",
+    ]
+    for i, nm in enumerate(names):
+        lines.append(f"    {nm} = {i},")
+    lines.extend([
+        f"    {count_name} = {len(names)}",
+        f"}} {enum_type};",
+        "",
+        "#endif",
+        "",
+    ])
+    header_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+# ============================================================================
+# High-Craft 4x Supersampled Cartoon Fruit Ninja & Angry Birds Sprite Painters
+# ============================================================================
+
+def _ss(size: int, fn) -> Image.Image:
+    """Draw at 4x supersampling then LANCZOS-downsample for razor-sharp anti-aliased sprites."""
+    big = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    fn(d, size * 4)
+    return big.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def _draw_ab_bird(kind: str, sz: int, flying: bool) -> Image.Image:
+    def paint(d: ImageDraw.ImageDraw, s: int):
+        cx, cy = s // 2, int(s * 0.54)
+        r = int(s * 0.37)
+        out = max(4, s // 22)
+        if kind == "red":
+            # Tail feathers
+            d.polygon([(cx - r, cy), (cx - int(r * 1.38), cy - r // 4), (cx - int(r * 1.25), cy + r // 6)], fill=(26, 24, 28, 255))
+            # Head crest
+            d.ellipse((cx - r // 4, cy - int(r * 1.28), cx + r // 4, cy - int(r * 0.75)), fill=(224, 34, 38, 255), outline=(56, 12, 14, 255), width=out)
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(228, 34, 42, 255), outline=(64, 12, 16, 255), width=out)
+            d.pieslice((cx - int(r * 0.82), cy + int(r * 0.08), cx + int(r * 0.82), cy + int(r * 1.10)), 180, 360, fill=(242, 224, 188, 255))
+        elif kind == "yellow":
+            pts = [(cx, cy - int(r * 1.15)), (cx - int(r * 1.05), cy + int(r * 0.86)), (cx + int(r * 1.05), cy + int(r * 0.86))]
+            d.polygon(pts, fill=(252, 214, 34, 255), outline=(92, 62, 8, 255))
+            d.line(pts + [pts[0]], fill=(92, 62, 8, 255), width=out, joint="curve")
+            d.polygon([(cx - int(r * 0.65), cy + int(r * 0.82)), (cx, cy + int(r * 0.32)), (cx + int(r * 0.65), cy + int(r * 0.82))], fill=(255, 246, 206, 255))
+        elif kind == "blue":
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(62, 174, 242, 255), outline=(18, 66, 112, 255), width=out)
+            d.ellipse((cx - int(r * 0.72), cy + int(r * 0.16), cx + int(r * 0.72), cy + int(r * 0.92)), fill=(198, 236, 255, 255))
+        elif kind == "black":
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(42, 46, 54, 255), outline=(12, 14, 18, 255), width=out)
+            d.ellipse((cx - int(r * 0.68), cy + int(r * 0.10), cx + int(r * 0.68), cy + int(r * 0.88)), fill=(96, 102, 112, 255))
+            # Bomb fuse crest
+            d.line([(cx, cy - r), (cx + r // 5, cy - int(r * 1.38))], fill=(28, 28, 32, 255), width=max(6, s // 18))
+            d.ellipse((cx + r // 10, cy - int(r * 1.50), cx + r // 2, cy - int(r * 1.18)), fill=(255, 138, 28, 255))
+        else:  # white egg-drop bird
+            d.ellipse((cx - int(r * 0.92), cy - int(r * 1.08), cx + int(r * 0.92), cy + int(r * 0.95)),
+                      fill=(248, 248, 242, 255), outline=(88, 84, 76, 255), width=out)
+            d.ellipse((cx - int(r * 0.65), cy + int(r * 0.15), cx + int(r * 0.65), cy + int(r * 0.82)), fill=(232, 224, 206, 255))
+
+        # Eyes + bold angry eyebrows + golden beak
+        er = int(r * 0.24)
+        for ex in (cx + int(r * 0.04), cx + int(r * 0.44)):
+            ey = cy - int(r * 0.08)
+            d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=(255, 255, 255, 255), outline=(22, 22, 22, 255), width=max(3, out // 2))
+            d.ellipse((ex - er // 3 + 2, ey - er // 3, ex + er // 2 + 2, ey + er // 2), fill=(18, 18, 20, 255))
+        brow_c = (168, 42, 24, 255) if kind == "yellow" else (24, 20, 22, 255)
+        bw = max(6, s // 16)
+        d.line([(cx - int(r * 0.18), cy - int(r * 0.44)), (cx + int(r * 0.28), cy - int(r * 0.22))], fill=brow_c, width=bw)
+        d.line([(cx + int(r * 0.66), cy - int(r * 0.44)), (cx + int(r * 0.28), cy - int(r * 0.22))], fill=brow_c, width=bw)
+        # Beak (open slightly when flying!)
+        bx, by = cx + int(r * 0.34), cy + int(r * 0.18)
+        d.polygon([(bx - r // 6, by), (bx + int(r * 0.56), by - r // 8), (bx - r // 10, by - r // 4)],
+                  fill=(255, 192, 24, 255), outline=(92, 48, 8, 255))
+        dy_open = r // 6 if flying else 0
+        d.polygon([(bx - r // 8, by + dy_open), (bx + int(r * 0.44), by + r // 12 + dy_open), (bx - r // 10, by + r // 4 + dy_open)],
+                  fill=(238, 146, 16, 255), outline=(92, 48, 8, 255))
+    return _ss(sz, paint)
+
+
+def _draw_ab_pig(kind: str, sz: int, bruised: bool) -> Image.Image:
+    def paint(d: ImageDraw.ImageDraw, s: int):
+        cx, cy = s // 2, int(s * 0.56)
+        r = int(s * 0.37)
+        out = max(4, s // 22)
+        body = (128, 212, 62, 255) if not bruised else (142, 192, 82, 255)
+        # Ears
+        for dx in (-int(r * 0.72), int(r * 0.72)):
+            d.ellipse((cx + dx - r // 4, cy - int(r * 0.95), cx + dx + r // 4, cy - int(r * 0.45)),
+                      fill=body, outline=(32, 92, 18, 255), width=out)
+        # Body
+        d.ellipse((cx - r, cy - int(r * 0.92), cx + r, cy + int(r * 0.92)), fill=body, outline=(32, 92, 18, 255), width=out)
+        # Eyes
+        er = int(r * 0.22)
+        for ex in (cx - int(r * 0.44), cx + int(r * 0.44)):
+            ey = cy - int(r * 0.10)
+            d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=(255, 255, 255, 255), outline=(28, 74, 16, 255), width=max(3, out // 2))
+            d.ellipse((ex - er // 3, ey - er // 3, ex + er // 3, ey + er // 3), fill=(18, 22, 18, 255))
+        if bruised:
+            d.ellipse((cx - int(r * 0.68), cy - int(r * 0.36), cx - int(r * 0.22), cy + int(r * 0.12)), outline=(126, 72, 146, 220), width=max(5, s // 24))
+        # Snout
+        d.ellipse((cx - int(r * 0.34), cy - int(r * 0.12), cx + int(r * 0.34), cy + int(r * 0.38)),
+                  fill=(172, 236, 94, 255), outline=(36, 102, 20, 255), width=max(3, out // 2))
+        d.ellipse((cx - int(r * 0.19), cy + int(r * 0.04), cx - int(r * 0.05), cy + int(r * 0.24)), fill=(28, 72, 16, 255))
+        d.ellipse((cx + int(r * 0.05), cy + int(r * 0.04), cx + int(r * 0.19), cy + int(r * 0.24)), fill=(28, 72, 16, 255))
+        # Hat / Crown
+        if kind == "helmet":
+            d.pieslice((cx - int(r * 1.04), cy - int(r * 1.18), cx + int(r * 1.04), cy + int(r * 0.18)),
+                       180, 360, fill=(138, 152, 168, 255), outline=(44, 52, 62, 255), width=out)
+            d.line([(cx - int(r * 0.96), cy - int(r * 0.45)), (cx + int(r * 0.96), cy - int(r * 0.45))], fill=(192, 204, 218, 255), width=max(4, s // 26))
+        elif kind == "king":
+            pts = [(cx - int(r * 0.56), cy - int(r * 0.78)), (cx - int(r * 0.66), cy - int(r * 1.38)),
+                   (cx - int(r * 0.22), cy - int(r * 1.06)), (cx, cy - int(r * 1.48)),
+                   (cx + int(r * 0.22), cy - int(r * 1.06)), (cx + int(r * 0.66), cy - int(r * 1.38)),
+                   (cx + int(r * 0.56), cy - int(r * 0.78))]
+            d.polygon(pts, fill=(255, 208, 36, 255), outline=(124, 78, 8, 255))
+            d.line(pts + [pts[0]], fill=(124, 78, 8, 255), width=max(4, out // 2))
+            d.ellipse((cx - r // 8, cy - int(r * 1.04), cx + r // 8, cy - int(r * 0.84)), fill=(228, 36, 48, 255))
+    return _ss(sz, paint)
+
+
+def _draw_slingshot(front_only: bool) -> Image.Image:
+    w, h = 68, 126
+    big = Image.new("RGBA", (w * 4, h * 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    s = 4
+    wood = (142, 84, 38, 255)
+    hi = (182, 118, 62, 255)
+    dark = (68, 36, 14, 255)
+    if not front_only:
+        # Stem + Right (back) prong
+        d.polygon([(26*s, 124*s), (42*s, 124*s), (40*s, 58*s), (28*s, 58*s)], fill=wood, outline=dark)
+        d.polygon([(34*s, 66*s), (44*s, 62*s), (60*s, 10*s), (48*s, 8*s)], fill=wood, outline=dark)
+        d.line([(32*s, 120*s), (32*s, 60*s)], fill=hi, width=3*s)
+        d.rectangle((24*s, 54*s, 44*s, 66*s), fill=(98, 52, 22, 255), outline=dark, width=2*s)
+    else:
+        # Left (front) prong drawn ON TOP of the bird & elastic band
+        d.polygon([(34*s, 66*s), (24*s, 62*s), (8*s, 14*s), (20*s, 10*s)], fill=wood, outline=dark)
+        d.line([(26*s, 58*s), (15*s, 16*s)], fill=hi, width=3*s)
+    return big.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def _draw_egg() -> Image.Image:
+    def paint(d: ImageDraw.ImageDraw, s: int):
+        cx, cy = s // 2, s // 2
+        d.ellipse((cx - int(s * 0.28), cy - int(s * 0.38), cx + int(s * 0.28), cy + int(s * 0.38)),
+                  fill=(255, 252, 236, 255), outline=(124, 112, 88, 255), width=max(4, s // 18))
+    return _ss(32, paint)
+
+
+def _draw_poof(sz: int, warm: bool) -> Image.Image:
+    def paint(d: ImageDraw.ImageDraw, s: int):
+        cx = cy = s // 2
+        c1 = (255, 162, 36, 230) if warm else (246, 250, 255, 230)
+        c2 = (255, 244, 148, 245) if warm else (255, 255, 255, 245)
+        for ang in range(0, 360, 45):
+            rad = math.radians(ang)
+            px = cx + int(math.cos(rad) * s * 0.22)
+            py = cy + int(math.sin(rad) * s * 0.22)
+            rr = int(s * 0.22)
+            d.ellipse((px - rr, py - rr, px + rr, py + rr), fill=c1)
+        rr = int(s * 0.24)
+        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=c2)
+    return _ss(sz, paint)
+
+
+# ============================================================================
+# Procedural High-Quality BGM + SFX Synthesizer -> PVZM v2 (16 kHz IMA-ADPCM)
+# ============================================================================
+
+def _norm(buf: list[float], peak_target: int) -> list[int]:
+    pk = max((abs(v) for v in buf), default=0.0)
+    g = (peak_target / pk) if pk > 1e-6 else 1.0
+    out = [max(-32768, min(32767, int(round(v * g)))) for v in buf]
+    n = len(out)
+    fi = min(64, n // 6)
+    fo = min(192, n // 4)
+    for k in range(fi):
+        out[k] = int(out[k] * (k / float(fi)))
+    for k in range(fo):
+        out[n - 1 - k] = int(out[n - 1 - k] * (k / float(fo)))
+    return out
+
+
+def _sfx_layers(dur_ms: int, layers: list[tuple[int, int, float, float, float, float, float, float]], peak: int) -> list[int]:
+    rate = 16000
+    n = max(64, dur_ms * (rate // 1000))
+    buf = [0.0] * n
+    rng = random.Random(dur_ms * 131 + peak)
+    tau = math.tau
+    for start_ms, ldur_ms, f0, f1, amp, decay, harm, n_mix in layers:
+        s0 = start_ms * (rate // 1000)
+        d = max(1, ldur_ms * (rate // 1000))
+        ph = 0.0
+        for i in range(d):
+            idx = s0 + i
+            if idx >= n:
+                break
+            u = i / float(d)
+            env = math.exp(-decay * u)
+            if i < 24:
+                env *= i / 24.0
+            hz = f0 + (f1 - f0) * u
+            ph = (ph + tau * hz / rate) % tau
+            sig = math.sin(ph)
+            if harm > 0.0:
+                sig += harm * math.sin(2.0 * ph) + (harm * 0.45) * math.sin(3.0 * ph)
+            if n_mix > 0.0:
+                sig = sig * (1.0 - n_mix) + (rng.random() * 2.0 - 1.0) * n_mix
+            buf[idx] += amp * env * sig
+    return _norm(buf, peak)
+
+
+def _synth_melody_bgm(dur_s: float, bpm: float, notes_hz: list[float], bass_hz: list[float],
+                      taiko: bool) -> list[int]:
+    rate = 16000
+    n = int(round(dur_s * rate))
+    buf = [0.0] * n
+    step_s = 60.0 / bpm / 2.0  # 8th note
+    step_n = int(round(step_s * rate))
+    rng = random.Random(42 if taiko else 99)
+    tau = math.tau
+    total_steps = n // step_n
+    for st in range(total_steps):
+        s0 = st * step_n
+        hz = notes_hz[st % len(notes_hz)]
+        if hz > 0:
+            dur = int(step_n * (1.6 if taiko else 1.25))
+            ph = 0.0
+            for i in range(dur):
+                idx = s0 + i
+                if idx >= n:
+                    break
+                u = i / float(dur)
+                env = math.exp(-(3.2 if taiko else 2.6) * u)
+                if i < 36:
+                    env *= i / 36.0
+                ph = (ph + tau * hz / rate) % tau
+                sig = math.sin(ph) + 0.35 * math.sin(2.0 * ph) + 0.14 * math.sin(3.0 * ph)
+                buf[idx] += 7800.0 * env * sig
+        if st % 2 == 0:
+            bhz = bass_hz[(st // 2) % len(bass_hz)]
+            if bhz > 0:
+                dur = int(step_n * 1.9)
+                ph = 0.0
+                for i in range(dur):
+                    idx = s0 + i
+                    if idx >= n:
+                        break
+                    u = i / float(dur)
+                    env = math.exp(-2.4 * u)
+                    if i < 40:
+                        env *= i / 40.0
+                    ph = (ph + tau * bhz / rate) % tau
+                    buf[idx] += 5400.0 * env * (math.sin(ph) + 0.25 * math.sin(2.0 * ph))
+        # Percussion
+        if (taiko and st % 4 in (0, 3)) or (not taiko and st % 2 == 1):
+            dur = int(0.11 * rate)
+            ph = 0.0
+            for i in range(dur):
+                idx = s0 + i
+                if idx >= n:
+                    break
+                u = i / float(dur)
+                env = math.exp(-7.5 * u)
+                if taiko:
+                    hz_d = 135.0 - 65.0 * u
+                    ph = (ph + tau * hz_d / rate) % tau
+                    buf[idx] += 6200.0 * env * (0.75 * math.sin(ph) + 0.25 * (rng.random() * 2.0 - 1.0))
+                else:
+                    buf[idx] += 2600.0 * env * (rng.random() * 2.0 - 1.0)
+    return _norm(buf, 22000)
+
+
+def write_pvzm_v2(out_path: Path, bgm_tracks: list[list[int]], sfx_tracks: list[list[int]]) -> None:
+    entries: list[tuple[int, int, int]] = []
+    payload = bytearray()
+    for trk in bgm_tracks + sfx_tracks:
+        adpcm = encode_ima_adpcm(trk)
+        off = len(payload)
+        payload.extend(adpcm)
+        entries.append((off, len(adpcm), len(trk)))
+    with out_path.open("wb") as f:
+        f.write(struct.pack("<4sIIII", b"PVZM", 2, 16000, len(bgm_tracks), len(sfx_tracks)))
+        for off, blen, scnt in entries:
+            f.write(struct.pack("<III", off, blen, scnt))
+        f.write(payload)
+    print(f"Wrote {out_path.name} ({out_path.stat().st_size:,} B, {len(bgm_tracks)} BGM + {len(sfx_tracks)} SFX)")
+
+
+def pack_angry_birds() -> None:
+    # 1. Background (1280x452 sunny blue sky + flat grass crust at y=398)
+    bg_src = Image.open(ART_DIR / "ab_sky_bg.jpg").convert("RGB")
+    # Crop upper/lower slightly so grass strip occupies bottom ~12% (y=398..452)
+    sw, sh = bg_src.size
+    crop_h = round(sw * H / W)
+    # Keep bottom edge (grass crust!) intact, crop excess upper sky
+    y0 = max(0, sh - crop_h)
+    bg_img = bg_src.crop((0, y0, sw, sh)).resize((W, H), Image.Resampling.LANCZOS)
+    bg_path = OUT_DIR / "ab_bg.bin"
+    with bg_path.open("wb") as f:
+        f.write(struct.pack("<4sIIII", b"PVZB", 1, 1, W, H))
+        f.write(to_rgb565(bg_img))
+    print(f"Wrote {bg_path.name} ({bg_path.stat().st_size:,} B)")
+
+    # 2. Sprites (5 birds, 3 pigs healthy+bruised, slingshot back/front, egg, poofs)
+    anims: list[tuple[str, int, list[Image.Image], str]] = [
+        ("AB_ANIM_BIRD_RED",       10, [_draw_ab_bird("red",    42, False), _draw_ab_bird("red",    42, True)], "center"),
+        ("AB_ANIM_BIRD_YELLOW",    10, [_draw_ab_bird("yellow", 44, False), _draw_ab_bird("yellow", 44, True)], "center"),
+        ("AB_ANIM_BIRD_BLUE",      10, [_draw_ab_bird("blue",   32, False), _draw_ab_bird("blue",   32, True)], "center"),
+        ("AB_ANIM_BIRD_BLACK",     10, [_draw_ab_bird("black",  48, False), _draw_ab_bird("black",  48, True)], "center"),
+        ("AB_ANIM_BIRD_WHITE",     10, [_draw_ab_bird("white",  46, False), _draw_ab_bird("white",  46, True)], "center"),
+        ("AB_ANIM_PIG_SMALL",      10, [_draw_ab_pig("small",   36, False), _draw_ab_pig("small",   36, True)], "center"),
+        ("AB_ANIM_PIG_HELMET",     10, [_draw_ab_pig("helmet",  44, False), _draw_ab_pig("helmet",  44, True)], "center"),
+        ("AB_ANIM_PIG_KING",       10, [_draw_ab_pig("king",    54, False), _draw_ab_pig("king",    54, True)], "center"),
+        ("AB_ANIM_SLING_BACK",     10, [_draw_slingshot(False)], "bottom_center"),
+        ("AB_ANIM_SLING_FRONT",    10, [_draw_slingshot(True)],  "bottom_center"),
+        ("AB_ANIM_EGG",            10, [_draw_egg()],            "center"),
+        ("AB_ANIM_POOF_WHITE",     10, [_draw_poof(64, False)],  "center"),
+        ("AB_ANIM_POOF_BOOM",      10, [_draw_poof(96, True)],   "center"),
+    ]
+    pack_pvzs(OUT_DIR / "ab_sprites.bin", HDR_DIR / "ab_assets_ids.h",
+              "DEVKIT_AB_ASSETS_IDS_H", "ab_anim_id_t", "AB_ANIM_COUNT", anims)
+
+    # 3. Audio (1 cheerful folk arcade BGM + 12 SFX)
+    C4, D4, E4, F4, G4, A4, B4, C5, D5, E5 = 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33, 659.25
+    mel = [E4, G4, C5, 0, B4, A4, G4, 0, F4, A4, G4, E4, D4, 0, G4, 0,
+           E4, G4, C5, D5, E5, 0, D5, C5, B4, A4, G4, B4, C5, 0, 0, 0]
+    bass = [130.81, 196.00, 174.61, 196.00, 130.81, 146.83, 196.00, 130.81]
+    bgm = _synth_melody_bgm(18.0, 136.0, mel, bass, taiko=False)
+    sfx = [
+        _sfx_layers(150, [(0, 140, 170, 260, 7200, 3.8, 0.45, 0.22)], 13500),  # 0: STRETCH
+        _sfx_layers(240, [(0, 180, 180, 620, 9600, 3.6, 0.25, 0.25)], 18500),  # 1: LAUNCH
+        _sfx_layers(260, [(0, 90, 980, 1680, 8800, 4.2, 0.20, 0.05), (95, 140, 1320, 1960, 9400, 3.8, 0.20, 0.04)], 18500),  # 2: CHIRP
+        _sfx_layers(280, [(0, 240, 520, 1480, 10500, 3.2, 0.35, 0.18)], 20500),  # 3: SKILL
+        _sfx_layers(120, [(0, 100, 340, 160, 8600, 5.5, 0.28, 0.32)], 16500),  # 4: WOOD_HIT
+        _sfx_layers(200, [(0, 160, 420, 110, 10500, 4.5, 0.35, 0.58), (40, 140, 740, 280, 7200, 5.2, 0.2, 0.62)], 19500),  # 5: WOOD_BREAK
+        _sfx_layers(220, [(0, 180, 2100, 3400, 9200, 4.8, 0.30, 0.42), (20, 150, 1480, 2680, 7500, 5.2, 0.25, 0.38)], 19000),  # 6: ICE_BREAK
+        _sfx_layers(160, [(0, 140, 160, 72, 10200, 4.6, 0.40, 0.42)], 18500),  # 7: STONE_HIT
+        _sfx_layers(240, [(0, 110, 210, 290, 8400, 3.2, 0.55, 0.14), (110, 120, 260, 180, 8200, 3.5, 0.50, 0.16)], 17500),  # 8: PIG_OINK
+        _sfx_layers(220, [(0, 90, 380, 920, 10500, 4.8, 0.20, 0.30), (50, 140, 620, 180, 8500, 4.5, 0.15, 0.48)], 20500),  # 9: PIG_POP
+        _sfx_layers(680, [(0, 160, 523, 526, 9200, 2.4, 0.25, 0.0), (140, 160, 659, 662, 9200, 2.4, 0.25, 0.0),
+                          (280, 170, 784, 788, 9600, 2.4, 0.25, 0.0), (420, 250, 1046, 1052, 10800, 2.1, 0.30, 0.0)], 22500),  # 10: WIN
+        _sfx_layers(580, [(0, 190, 330, 311, 9000, 2.2, 0.45, 0.05), (185, 190, 293, 277, 9000, 2.2, 0.45, 0.05),
+                          (370, 200, 246, 196, 9400, 2.4, 0.45, 0.08)], 21500),  # 11: LOSE
+    ]
+    write_pvzm_v2(OUT_DIR / "ab_bgm.bin", [bgm], sfx)
+
+
+def main():
+    import sys
+    sys.path.insert(0, str(REPO))
+    from build import stage_pvz_sd_assets
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    pack_angry_birds()
+    print(stage_pvz_sd_assets(REPO / "output/pvz_sd"))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".surround_demo_node.data.bss")
+#pragma data_seg(".surround_demo_node.data")
+#pragma const_seg(".surround_demo_node.text.const")
+#pragma code_seg(".surround_demo_node.text")
 #endif
 #include "app_config.h"
 #include "jlstream.h"

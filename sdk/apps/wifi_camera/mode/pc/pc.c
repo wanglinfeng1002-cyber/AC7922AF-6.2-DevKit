@@ -36,8 +36,6 @@
 #define LOG_CLI_ENABLE
 #include "debug.h"
 
-#if TCFG_USB_SLAVE_AUDIO_ENABLE && (TCFG_USB_SLAVE_AUDIO_SPK_ENABLE || TCFG_USB_SLAVE_AUDIO_MIC_ENABLE)
-
 typedef struct {
     int pre_value[USB_MAX_HW_NUM];
     s16 volume;
@@ -64,7 +62,6 @@ static pc_music_t pc_hdl = {
 
 #define __this 	(&pc_hdl)
 
-#endif
 
 #if TCFG_APP_PC_EN && !USB_PC_NO_APP_MODE
 

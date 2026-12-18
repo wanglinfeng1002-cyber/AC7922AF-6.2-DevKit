@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "music/music_player.h"
 #include "dev_manager/dev_manager.h"
 #include "syscfg/syscfg_id.h"
@@ -114,7 +108,7 @@ static void music_player_mode_save_do(void *priv)
 
 struct music_player *music_player_creat(void)
 {
-    struct music_player *player_hd = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct music_player));
+    struct music_player *player_hd = zalloc(sizeof(struct music_player));
 #if TCFG_LRC_LYRICS_ENABLE
     if (player_hd) {
         player_hd->lrc_info = lyric_init();
@@ -151,7 +145,7 @@ void music_player_destroy(struct music_player *player_hd)
             lyric_exit(player_hd->lrc_info);
         }
 #endif
-        media_free(player_hd);
+        free(player_hd);
     }
 }
 
@@ -261,7 +255,7 @@ bool music_player_get_playing_breakpoint(struct music_player *player_hd, breakpo
         return false;
     }
     int data_len = bp->dbp.data_len;
-    breakpoint_t *temp_bp = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(breakpoint_t) + data_len);
+    breakpoint_t *temp_bp = zalloc(sizeof(breakpoint_t) + data_len);
     temp_bp->dbp.data_len = data_len;
 
     if (dev_manager_online_check(player_hd->dev, 1)) {
@@ -284,16 +278,16 @@ bool music_player_get_playing_breakpoint(struct music_player *player_hd, breakpo
                 bp->sclust = attr.sclust;
                 bp->fsize = attr.fsize;
                 log_info("get playing breakpoint ok");
-                media_free(temp_bp);
+                free(temp_bp);
                 return true;
             }
         } else { //设备在线,但是音乐播放流已经结束了,断点已经由解码节点保存过了
-            media_free(temp_bp);
+            free(temp_bp);
             return true;
         }
     }
 
-    media_free(temp_bp);
+    free(temp_bp);
     return false;
 }
 

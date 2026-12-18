@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".a2dp_player.data.bss")
+#pragma data_seg(".a2dp_player.data")
+#pragma const_seg(".a2dp_player.text.const")
+#pragma code_seg(".a2dp_player.text")
 #endif
 #include "jlstream.h"
 #include "classic/tws_api.h"
@@ -227,7 +227,7 @@ static int a2dp_player_create(u8 *btaddr)
             player->retry_timer = 0;
         }
     } else {
-        player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+        player = zalloc(sizeof(*player));
         if (!player) {
             return -ENOMEM;
         }
@@ -367,7 +367,7 @@ int a2dp_player_open(u8 *btaddr)
     if (err) {
         g_a2dp_player = NULL;
         jlstream_release(player->stream);
-        media_free(player);
+        free(player);
         return err;
     }
 
@@ -445,7 +445,7 @@ void a2dp_player_close(u8 *btaddr)
         jlstream_release(player->stream);
     }
 
-    media_free(player);
+    free(player);
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"a2dp");
 

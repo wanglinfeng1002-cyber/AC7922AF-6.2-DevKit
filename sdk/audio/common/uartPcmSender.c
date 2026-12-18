@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".uartPcmSender.data.bss")
+#pragma data_seg(".uartPcmSender.data")
+#pragma const_seg(".uartPcmSender.text.const")
+#pragma code_seg(".uartPcmSender.text")
 #endif
 #include "app_config.h"
 #include "uartPcmSender.h"
@@ -28,7 +28,7 @@ void uartSendData(void *buf, u16 len) 			//发送数据的接口。
             if (hdl->dma_buf == NULL) {
                 printf("%s : %d", __func__, __LINE__);
                 hdl->dma_buf_size = len;
-                hdl->dma_buf = media_malloc(AUD_MODULE_UART_PCM, hdl->dma_buf_size);
+                hdl->dma_buf = malloc(hdl->dma_buf_size);
                 if (!hdl->dma_buf) {
                     printf("uartSendData malloc fail!");
                 }
@@ -42,9 +42,9 @@ void uartSendData(void *buf, u16 len) 			//发送数据的接口。
             }
             if (hdl->dma_buf_size != len) {
                 printf("%s : %d", __func__, __LINE__);
-                media_free(hdl->dma_buf);
+                free(hdl->dma_buf);
                 hdl->dma_buf_size = len;
-                hdl->dma_buf = media_malloc(AUD_MODULE_UART_PCM, hdl->dma_buf_size);
+                hdl->dma_buf = malloc(hdl->dma_buf_size);
                 if (!hdl->dma_buf) {
                     printf("uartSendData remalloc fail!");
                 }
@@ -72,7 +72,7 @@ void uartSendInit()
     if (uart_send_hdl) {
         return;
     }
-    struct uart_send_hdl_t *hdl = media_zalloc(AUD_MODULE_UART_PCM, sizeof(*hdl));
+    struct uart_send_hdl_t *hdl = zalloc(sizeof(*hdl));
     uart_send_hdl = hdl;
 
     hdl->uart_hdl = dev_open("uart1", 0);
@@ -93,10 +93,10 @@ void uartSendExit()
         }
 
         if (hdl->dma_buf) {
-            media_free(hdl->dma_buf);
+            free(hdl->dma_buf);
             hdl->dma_buf = NULL;
         }
-        media_free(hdl);
+        free(hdl);
         hdl = NULL;
         uart_send_hdl = NULL;
     }

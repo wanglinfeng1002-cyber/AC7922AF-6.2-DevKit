@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 /*************************************************************************************************/
 /*!
 *  \file      le_audio_source_node.c
@@ -345,7 +339,7 @@ static void le_audio_source_add_syncts(struct le_audio_source_context *ctx, void
     }
     spin_unlock(&ctx->lock);
 
-    node = (struct le_audio_source_syncts *)media_zalloc(AUD_MODULE_FRAMEWORK_NODE, sizeof(struct le_audio_source_syncts));
+    node = (struct le_audio_source_syncts *)zalloc(sizeof(struct le_audio_source_syncts));
     node->syncts = syncts;
     node->timestamp = timestamp;
     spin_lock(&ctx->lock);
@@ -369,7 +363,7 @@ static void le_audio_source_remove_syncts(struct le_audio_source_context *ctx, v
 remove_node:
     list_del(&node->entry);
     spin_unlock(&ctx->lock);
-    media_free(node);
+    free(node);
 }
 
 __attribute__((weak))

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".pc_spk_player.data.bss")
+#pragma data_seg(".pc_spk_player.data")
+#pragma const_seg(".pc_spk_player.text.const")
+#pragma code_seg(".pc_spk_player.text")
 #endif
 #include "system/timer.h"
 #include "system/includes.h"
@@ -74,7 +74,7 @@ struct pc_spk_player *pc_spk_player_open(struct stream_fmt *fmt)
         return NULL;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
@@ -121,7 +121,7 @@ __exit1:
     list_del(&player->entry);
     jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
 
     return NULL;
 }
@@ -157,7 +157,7 @@ void pc_spk_player_close(struct pc_spk_player *player)
 
     jlstream_stop(player->stream, 0);
     jlstream_release(player->stream);
-    media_free(player);
+    free(player);
 
 #if TCFG_AUDIO_CVP_OUTPUT_WAY_IIS_ENABLE && TCFG_IIS_NODE_ENABLE
     if (audio_aec_status()) {

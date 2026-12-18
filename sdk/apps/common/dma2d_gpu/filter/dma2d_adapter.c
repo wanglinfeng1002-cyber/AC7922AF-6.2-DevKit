@@ -8,7 +8,6 @@
 ********************************************************************************/
 
 #include "app_config.h"
-#include "lcd_config.h"
 #include "video/video.h"
 #include "video/videobuf.h"
 #include "pipeline_plugin.h"
@@ -72,6 +71,7 @@ struct dma2d_filter_handle {
 };
 
 static struct dma2d_filter_handle *g_dma2d_used[DMA2D_MAX_CHANNEL];
+
 
 #ifdef USE_LVGL_V8_UI_DEMO
 #include "lvgl_v8/src/draw/lv_img_buf.h"
@@ -157,6 +157,7 @@ static int dma2d_filter_image_combine(u16 x, u16 y, u8 *sticker_data, u16 sticke
 }
 #endif
 
+
 static int dma2d_fliter_buffer_dump(u8 *buffer, int buffer_size)
 {
     //dump out
@@ -205,7 +206,7 @@ static void dma2d_filter_task(void *arg)
             int format = VGHW_FORMAT_YUV422_BT601;
 
             if (hdl->dma2d_out_buf == NULL) {
-                hdl->dma2d_out_buf = ui_malloc(hdl->output_width * hdl->output_height * 2);
+                hdl->dma2d_out_buf = malloc(hdl->output_width * hdl->output_height * 2);
                 if (hdl->dma2d_out_buf == NULL) {
                     log_error("dma2d out buf malloc failed\n");
                     continue;
@@ -255,7 +256,7 @@ static void dma2d_filter_task(void *arg)
     }
 
     if (hdl->dma2d_out_buf) {
-        ui_free(hdl->dma2d_out_buf);
+        free(hdl->dma2d_out_buf);
         hdl->dma2d_out_buf = NULL;
     }
 
@@ -311,6 +312,8 @@ static int dma2d_filter_start(pipe_plugin_t *plugin, int source_channel)
 
     return 0;
 }
+
+
 
 static int dma2d_filter_prepare(pipe_plugin_t *plugin, int source_channel)
 {
@@ -405,7 +408,7 @@ static int dma2d_free_read_data(buffer_t *buffer, buffer_meta_t *buffer_meta)
 {
     int type = buffer->type;
     if (type == EXTERN_BUFFER) {
-        /* ui_free(buffer_meta); */
+        /* free(buffer_meta); */
     } else {
         log_error("%s Not implemented", __FUNCTION__);
         return -1;
@@ -430,6 +433,7 @@ static int dma2d_filter_connect(pipe_plugin_t *prev_plugin, pipe_plugin_t *plugi
 
     hdl->source_channel = source_channel;
 
+
     pipe_endpoint_t *out_endpoint = port_add_output_endpoint(prev_plugin->port, plugin->name, source_channel);
     pipe_endpoint_t *in_endpoint = port_add_input_endpoint(plugin->port, prev_plugin->name, source_channel);
 
@@ -450,6 +454,7 @@ static int dma2d_filter_connect(pipe_plugin_t *prev_plugin, pipe_plugin_t *plugi
     log_info("prepare input: %dx%d %d\n", hdl->input_width, hdl->input_height, hdl->input_format);
     log_info("prepare output: %dx%d %d\n", hdl->output_width, hdl->output_height, hdl->output_format);
 
+
     api.private_data    = hdl;
     api.get_write_addr  = dma2d_get_write_able_addr;
     api.update_data     = dma2d_update_data;
@@ -469,19 +474,25 @@ static int dma2d_filter_connect(pipe_plugin_t *prev_plugin, pipe_plugin_t *plugi
 
     int block_size = hdl->input_width * hdl->input_height * ((hdl->input_format == FORMAT_YUV420P) ? (3.0 / 2) : 2);
     for (int i = 0; i < hdl->block_num; i++) {
-        hdl->buf_ptr[i] = ui_malloc(block_size);
+        hdl->buf_ptr[i] = malloc(block_size);
         if (!hdl->buf_ptr[i]) {
             printf("dma2d alloc buf fail \n");
             return -1;
         }
     }
 
+
+
     out_endpoint->data_buffer = buffer;
 
     in_endpoint->data_buffer = buffer;
 
+
+
     return 0;
 }
+
+
 
 static int dma2d_filter_init(pipe_plugin_t *plugin)
 {
@@ -489,7 +500,7 @@ static int dma2d_filter_init(pipe_plugin_t *plugin)
     int channel = check_channel_legal(plugin, DMA2D_MAX_CHANNEL);
     struct dma2d_filter_handle *hdl = NULL;
     if (!g_dma2d_used[channel]) {
-        hdl = (struct dma2d_filter_handle *)ui_zalloc(sizeof(struct dma2d_filter_handle));
+        hdl = (struct dma2d_filter_handle *)zalloc(sizeof(struct dma2d_filter_handle));
     } else {
         hdl = g_dma2d_used[channel];
     }
@@ -578,14 +589,15 @@ static int dma2d_filter_reset(pipe_plugin_t *plugin, int source_channel)
 
     for (int i = 0; i < hdl->block_num; i++) {
         if (hdl->buf_ptr[i]) {
-            ui_free(hdl->buf_ptr[i]);
+            free(hdl->buf_ptr[i]);
         }
     }
 
-    ui_free(hdl);
+    free(hdl);
 
     return 0;
 }
+
 
 static int dma2d_filter_get_parameter(pipe_plugin_t *plugin, int cmd, void *arg)
 {
@@ -686,6 +698,7 @@ static int dma2d_filter_message_callback(pipe_plugin_t *plugin, int cmd, void *a
 
 }
 
+
 REGISTER_PLUGIN(dma2d0) = {
     .name           = "dma2d0",
     .type           = PLUGIN_FILTER,
@@ -712,4 +725,5 @@ REGISTER_PLUGIN(dma2d1) = {
     .set_parameter  = dma2d_filter_set_parameter,
     .msg_cb         = dma2d_filter_message_callback,
 };
+
 

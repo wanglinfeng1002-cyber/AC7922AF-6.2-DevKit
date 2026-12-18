@@ -1,5 +1,4 @@
 #include "server/video_server.h"
-#include "video_config.h"
 #include "asm/osd.h"
 #include "asm/isc.h"
 #include "os/os_api.h"

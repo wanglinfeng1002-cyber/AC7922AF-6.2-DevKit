@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".fm_file.data.bss")
+#pragma data_seg(".fm_file.data")
+#pragma const_seg(".fm_file.text.const")
+#pragma code_seg(".fm_file.text")
 #endif
 #include "source_node.h"
 #include "audio_adc.h"
@@ -254,7 +254,7 @@ void fm_sample_output_handler(s16 *data, int len)
 
 static void *fm_init(void *source_node, struct stream_node *node)
 {
-    struct fm_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct fm_file_hdl *hdl = zalloc(sizeof(*hdl));
     adc_f.hdl = hdl;
     hdl->source_node = source_node;
     if (memcmp(adc_f.logo, "fm_inside", strlen((char *)(adc_f.logo))) != 0) {
@@ -355,10 +355,10 @@ static void fm_release(void *_hdl)
     struct fm_file_hdl *hdl = (struct fm_file_hdl *)_hdl;
     if (hdl->adc_buf) {
         //在 adc 驱动中释放这个buffer
-        /* media_free(hdl->adc_buf); */
+        /* free(hdl->adc_buf); */
         hdl->adc_buf = NULL;
     }
-    media_free(hdl);
+    free(hdl);
     adc_f.hdl = NULL;
 }
 

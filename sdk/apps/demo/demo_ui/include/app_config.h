@@ -10,9 +10,6 @@
 #define CONFIG_CXX_SUPPORT                                          //使能C++支持
 #define CONFIG_LZ4_COMPRESS_APP_CODE_ENABLE                         //使用LZ4压缩代码
 
-#ifdef CONFIG_NO_SDRAM_ENABLE
-#define CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-#endif
 
 //*********************************************************************************//
 //                          预留区UI和AUDIO资源配置                                //

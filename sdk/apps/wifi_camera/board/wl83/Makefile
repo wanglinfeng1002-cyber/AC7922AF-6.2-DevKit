@@ -104,9 +104,6 @@ CXXFLAGS := \
 # 宏定义
 DEFINES := \
 	-DSUPPORT_MS_EXTENSIONS \
-	-DAUDIO_SUPPORT_MS_EXTENSIONS \
-	-DVIDEO_SUPPORT_MS_EXTENSIONS \
-	-DUI_SUPPORT_MS_EXTENSIONS \
 	-DCONFIG_RELEASE_ENABLE \
 	-DCONFIG_CPU_WL83 \
 	-DMAX_AUDIO_ADC_CHANNEL_NUM=2 \
@@ -218,8 +215,6 @@ INCLUDES := \
 	-I../../../../apps/common/lvgl_v8/demos/amap/gps/map \
 	-I../../../../apps/common/lvgl_v8/demos/amap/gps \
 	-I../../../../apps/common/lvgl_v8/demos/amap \
-	-I../../../../apps/common/lvgl_v8/demos/map \
-	-I../../../../apps/common/lvgl_v8/src/misc \
 	-I../../../../apps/common/lvgl_v8/src/draw/jl/jl_dma2d \
 	-I../../../../apps/wifi_camera/lvgl_v8_ui_app/style_JL/generated \
 	-I../../../../apps/wifi_camera/lvgl_v8_ui_app/style_JL/generated/gui_events \
@@ -288,6 +283,7 @@ INCLUDES := \
 
 # 需要编译的 .c 文件
 c_SRC_FILES := \
+	../../../../apps/common/asr/jlkws/jlkws.c \
 	../../../../apps/common/audio_music/audio_enc_aec_data.c \
 	../../../../apps/common/c++/cpp_run_init.c \
 	../../../../apps/common/camera/GC1084_DVP/GC1084_DVP.c \
@@ -482,9 +478,6 @@ c_SRC_FILES := \
 	../../../../apps/common/lvgl_v8/demos/benchmark/assets/lv_font_bechmark_montserrat_28_compr_az.c.c \
 	../../../../apps/common/lvgl_v8/demos/benchmark/lv_demo_benchmark.c \
 	../../../../apps/common/lvgl_v8/demos/keypad_encoder/lv_demo_keypad_encoder.c \
-	../../../../apps/common/lvgl_v8/demos/map/graph_tile.c \
-	../../../../apps/common/lvgl_v8/demos/map/map_route.c \
-	../../../../apps/common/lvgl_v8/demos/map/map_tiles.c \
 	../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_corner_large.c \
 	../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause.c \
 	../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause_large.c \
@@ -1024,7 +1017,6 @@ c_SRC_FILES := \
 	../../../../apps/wifi_camera/audio/vol_sync.c \
 	../../../../apps/wifi_camera/board/wl83/board_develop.c \
 	../../../../apps/wifi_camera/board/wl83/sdk_config.c \
-	../../../../apps/wifi_camera/ddr_switch_demo.c \
 	../../../../apps/wifi_camera/lvgl_v8_ui_app/style_LY/custom/custom.c \
 	../../../../apps/wifi_camera/lvgl_v8_ui_app/style_LY/custom/sim_database.c \
 	../../../../apps/wifi_camera/lvgl_v8_ui_app/style_LY/custom/ui_action_animation.c \
@@ -1171,6 +1163,7 @@ c_SRC_FILES := \
 	../../../../audio/cpu/wl83/audio_dai/audio_link.c \
 	../../../../audio/cpu/wl83/audio_dai/audio_pdm.c \
 	../../../../audio/cpu/wl83/audio_setup.c \
+	../../../../audio/cpu/wl83/media_memory_manager.c \
 	../../../../audio/effect/audio_dc_offset_remove.c \
 	../../../../audio/effect/audio_pitch_speed_api.c \
 	../../../../audio/effect/audio_voice_changer_api.c \

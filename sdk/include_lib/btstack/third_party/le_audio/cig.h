@@ -72,8 +72,6 @@ typedef struct {
     //0b10 Part(s) of the ISO_SDU were not received correctly. This is reported as
     //  "lost data".
     uint8_t         packet_status_flag;
-    uint64_t        packet_rx_pn;
-    uint64_t        packet_evtcount;
 } cig_stream_param_t;
 
 /* ACL info. */

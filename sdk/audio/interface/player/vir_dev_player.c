@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".vir_player.data.bss")
+#pragma data_seg(".vir_player.data")
+#pragma const_seg(".vir_player.text.const")
+#pragma code_seg(".vir_player.text")
 #endif
 #include "vir_dev_player.h"
 #include "os/os_api.h"
@@ -15,8 +15,6 @@
 #include "effects/audio_vbass.h"
 #include "app_config.h"
 #include "network_download/net_audio_buf.h"
-
-#if TCFG_VIRTUAL_DATA_RX_NODE_ENABLE
 
 #define LOG_TAG             "[VIRTUAL_PLAYER]"
 #define LOG_ERROR_ENABLE
@@ -42,11 +40,11 @@ static void virtual_player_free(struct vir_player *player)
 {
     if (--player->ref == 0) {
         if (player->break_point_flag == 1) {
-            media_free(player->break_point);
+            free(player->break_point);
             player->break_point = NULL;
             player->break_point_flag = 0;
         }
-        media_free(player);
+        free(player);
 #if FILE_DEC_DEST_PLAY || FILE_DEC_REPEAT_EN
         if (player == g_vir_dev_player.cur_player) {
             g_vir_dev_player.cur_player = NULL;
@@ -639,7 +637,7 @@ __exit0:
     return err;
 }
 
-static int __virtual_player_init(struct vir_player *player, void *file, struct audio_dec_breakpoint *dbp)
+static int virtual_player_init(struct vir_player *player, void *file, struct audio_dec_breakpoint *dbp)
 {
     player->ref         = 1;
     player->file        = file;
@@ -648,7 +646,7 @@ static int __virtual_player_init(struct vir_player *player, void *file, struct a
     player->coexist     = STREAM_COEXIST_AUTO;
 
     if (dbp == NULL) {
-        player->break_point = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct audio_dec_breakpoint) + BREAKPOINT_DATA_LEN);
+        player->break_point = zalloc(sizeof(struct audio_dec_breakpoint) + BREAKPOINT_DATA_LEN);
         player->break_point->data_len = BREAKPOINT_DATA_LEN;
         player->break_point_flag = 1;
     } else {
@@ -675,12 +673,12 @@ static struct vir_player *virtual_player_create(void *file, struct audio_dec_bre
         return NULL;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
 
-    __virtual_player_init(player, file, dbp);
+    virtual_player_init(player, file, dbp);
 
     player->coding_type = coding_type;
 
@@ -822,12 +820,14 @@ struct vir_player *get_virtual_dev_player(void) //返回第一个打开的音乐
     return player;
 }
 
-int virtual_player_init(void)
+static int __virtual_player_init(void)
 {
     INIT_LIST_HEAD(&g_vir_dev_player.head);
     os_mutex_create(&g_vir_dev_player.mutex);
     return 0;
 }
+__initcall(__virtual_player_init);
+
 
 static int virtual_dev_read(void *file, u8 *buf, int len)
 {
@@ -1035,5 +1035,3 @@ void virtual_test()
 }
 
 #endif //VIRTUAL_PLAY_TEST
-
-#endif

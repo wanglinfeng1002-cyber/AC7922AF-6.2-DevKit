@@ -7,7 +7,6 @@
 *****************************************************************************/
 
 #include "app_config.h"
-#include "video_config.h"
 #include "event/device_event.h"
 #include "fs/fs.h"
 #include "system/init.h"

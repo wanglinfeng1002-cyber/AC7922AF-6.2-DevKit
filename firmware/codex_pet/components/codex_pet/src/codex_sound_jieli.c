@@ -17,8 +17,6 @@
 #include "media/audio_def.h"
 #include "esp_timer.h"
 #include "device/gpio.h"
-#include "syscfg/syscfg_id.h"
-#include "user_cfg_id.h"
 
 #define SOUND_QUEUE_DEPTH 4
 /* tone_player 会自动加上 FLASH_RES_PATH ("mnt/sdfile/res/") 前缀。 */
@@ -36,7 +34,6 @@ static OS_MUTEX sound_mutex;
 static bool sound_started, stop_requested, player_finished;
 static bool sound_enabled = true;
 static int sound_volume_pct = -1;
-static int saved_volume_pct = -1;
 static unsigned sound_generation, queue_head, queue_count;
 static codex_sound_id_t sound_queue[SOUND_QUEUE_DEPTH];
 static int64_t last_play_us[CODEX_SOUND_COUNT];
@@ -177,13 +174,6 @@ int codex_sound_start(void)
 {
     if (sound_started) return 0;
     if (os_mutex_create(&sound_mutex)) return -1;
-    uint8_t stored;
-    if (syscfg_read(CFG_CODEX_PROMPT_VOLUME, &stored, sizeof(stored)) == (int)sizeof(stored) &&
-        stored <= 100) {
-        saved_volume_pct = stored;
-        codex_sound_set_volume_percent(stored);
-        printf("[提示音] 已恢复音量 %u%%\n", (unsigned)stored);
-    }
     if (thread_fork("codex_sound", 21, 1536, 128, &sound_pid, sound_task, NULL)) return -1;
     sound_started = true;
     printf("[提示音] 播放任务已启动，队列四项，后端 tone_player\n");
@@ -311,17 +301,4 @@ void codex_sound_set_volume_percent(int percent)
     if (target > vmax) target = (s16)vmax;
     app_audio_set_volume(APP_AUDIO_STATE_WTONE, target, 1);
     codex_sound_set_enabled(true);
-}
-
-void codex_sound_save_volume_percent(void)
-{
-    uint8_t percent = (uint8_t)codex_sound_get_volume_percent();
-    if (percent == saved_volume_pct) return;
-    int ret = syscfg_write(CFG_CODEX_PROMPT_VOLUME, &percent, sizeof(percent));
-    if (ret == (int)sizeof(percent)) {
-        saved_volume_pct = percent;
-        printf("[提示音] 已保存音量 %u%%\n", (unsigned)percent);
-    } else {
-        printf("[提示音] 音量保存失败 (%d)\n", ret);
-    }
 }

@@ -453,8 +453,6 @@ struct netif *netif_find(const char *name);
 
 void netif_set_default(struct netif *netif);
 
-struct netif *netif_get_default(void);
-
 #if LWIP_IPV4
 void netif_set_ipaddr(struct netif *netif, const ip4_addr_t *ipaddr);
 void netif_set_netmask(struct netif *netif, const ip4_addr_t *netmask);
@@ -685,7 +683,7 @@ void netif_invoke_ext_callback(struct netif *netif, netif_nsc_reason_t reason, c
 #define netif_invoke_ext_callback(netif, reason, args)
 #endif
 
-#if LWIP_HAVE_LOOPIF
+#if LWIP_TESTMODE && LWIP_HAVE_LOOPIF
 struct netif *netif_get_loopif(void);
 #endif
 

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".ai_voice_recorder.data.bss")
+#pragma data_seg(".ai_voice_recorder.data")
+#pragma const_seg(".ai_voice_recorder.text.const")
+#pragma code_seg(".ai_voice_recorder.text")
 #endif
 #include "jlstream.h"
 #include "server/ai_server.h"
@@ -63,7 +63,7 @@ void *ai_voice_recorder_open(struct ai_voice_param *param)
         return NULL;
     }
 
-    struct ai_voice_recorder *recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(*recorder));
+    struct ai_voice_recorder *recorder = zalloc(sizeof(*recorder));
     if (!recorder) {
         return NULL;
     }
@@ -164,7 +164,7 @@ void *ai_voice_recorder_open(struct ai_voice_param *param)
 __exit1:
     jlstream_release(recorder->stream);
 __exit0:
-    media_free(recorder);
+    free(recorder);
     return NULL;
 }
 
@@ -179,7 +179,7 @@ int ai_voice_recorder_close(void *priv)
     jlstream_stop(recorder->stream, 0);
     jlstream_release(recorder->stream);
 
-    media_free(recorder);
+    free(recorder);
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_RECORDER, (int)"ai_voice");
 

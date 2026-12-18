@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 /*************************************************************************************************/
 /*!
 *  \file      localtws_file.c
@@ -122,10 +116,7 @@ static void local_tws_wake_jlstream_run(void *arg)
 
 static void *local_tws_file_init(void *priv, struct stream_node *node)
 {
-    struct local_tws_file_handle *hdl = (struct local_tws_file_handle *)media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(struct local_tws_file_handle));
-    if (!hdl) {
-        return NULL;
-    }
+    struct local_tws_file_handle *hdl = (struct local_tws_file_handle *)zalloc(sizeof(struct local_tws_file_handle));
 
     hdl->node = node;
 
@@ -236,7 +227,7 @@ static void local_tws_file_release(void *file)
 {
     struct local_tws_file_handle *hdl = (struct local_tws_file_handle *)file;
 
-    media_free(hdl);
+    free(hdl);
 }
 
 REGISTER_SOURCE_NODE_PLUG(local_tws_file_plug) = {

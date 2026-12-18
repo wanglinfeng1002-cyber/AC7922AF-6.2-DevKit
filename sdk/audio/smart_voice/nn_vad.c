@@ -1,13 +1,12 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".nn_vad.data.bss")
+#pragma data_seg(".nn_vad.data")
+#pragma const_seg(".nn_vad.text.const")
+#pragma code_seg(".nn_vad.text")
 #endif
 
 #include "app_config.h"
 #include "generic/typedef.h"
-#include "media_memory.h"
 #include "media/tech_lib/jlsp_vad.h"
 
 #if ((defined TCFG_SMART_VOICE_ENABLE) && TCFG_SMART_VOICE_ENABLE)
@@ -25,7 +24,7 @@ void *audio_nn_vad_open(void)
     int model_size = 0;
     int share_size = 10 * 1024;
     int lib_heap_size = JLSP_vad_get_heap_size(NULL, &model_size);
-    ctx = (struct audio_nn_vad_context *)media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct audio_nn_vad_context) + lib_heap_size + share_size);
+    ctx = (struct audio_nn_vad_context *)zalloc(sizeof(struct audio_nn_vad_context) + lib_heap_size + share_size);
     if (!ctx) {
         return NULL;
     }
@@ -49,7 +48,7 @@ void *audio_nn_vad_open(void)
 
 err:
     if (ctx) {
-        media_free(ctx);
+        free(ctx);
     }
     return NULL;
 }
@@ -74,7 +73,7 @@ void audio_nn_vad_close(void *vad)
         JLSP_vad_free(ctx->algo);
     }
 
-    media_free(ctx);
+    free(ctx);
 }
 
 #endif

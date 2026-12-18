@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_cvp_3mic.data.bss")
+#pragma data_seg(".audio_cvp_3mic.data")
+#pragma const_seg(".audio_cvp_3mic.text.const")
+#pragma code_seg(".audio_cvp_3mic.text")
 #endif
 /*
  ****************************************************************
@@ -150,7 +150,7 @@ void *zalloc_mux(int size)
     printf("[malloc_mux]p = 0x%x,size = %d\n", p, size);
     return p;
 #else
-    return media_malloc(AUD_MODULE_CVP_1MIC_RUN, size);
+    return zalloc(size);
 #endif
 }
 
@@ -160,7 +160,7 @@ void free_mux(void *p)
     printf("[free_mux]p = 0x%x\n", p);
     lmp_free(p);
 #else
-    media_free(p);
+    free(p);
 #endif
 }
 
@@ -370,7 +370,7 @@ void *read_triple_mic_param()
     printf("param_len %d", param_len);
 
     if (param_len) {
-        aec_hdl->TransferFunc = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, param_len);
+        aec_hdl->TransferFunc = zalloc(param_len);
     }
     if (aec_hdl->TransferFunc == NULL) {
         resfile_close(fp);
@@ -381,7 +381,7 @@ void *read_triple_mic_param()
     if (rlen != param_len) {
         printf("[error] read 3mic_coeff.bin err !!! %d =! %d", rlen, param_len);
         if (aec_hdl->TransferFunc) {
-            media_free(aec_hdl->TransferFunc);
+            free(aec_hdl->TransferFunc);
             aec_hdl->TransferFunc = NULL;
         }
     }
@@ -616,7 +616,7 @@ int audio_aec_open(struct audio_aec_init_param_t *init_param, s16 enablebit, int
     printf("audio_tms_open\n");
     mem_stats();
 #if AEC_USER_MALLOC_ENABLE
-    aec_hdl = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(struct audio_aec_hdl));
+    aec_hdl = zalloc(sizeof(struct audio_aec_hdl));
     if (aec_hdl == NULL) {
         log_error("aec_hdl malloc failed");
         return -ENOMEM;
@@ -842,12 +842,12 @@ void audio_aec_close(void)
 #endif
 
         if (aec_hdl->TransferFunc) {
-            media_free(aec_hdl->TransferFunc);
+            free(aec_hdl->TransferFunc);
             aec_hdl->TransferFunc = NULL;
         }
         media_irq_disable();
 #if AEC_USER_MALLOC_ENABLE
-        media_free(aec_hdl);
+        free(aec_hdl);
 #endif/*AEC_USER_MALLOC_ENABLE*/
         aec_hdl = NULL;
         media_irq_enable();

@@ -253,7 +253,7 @@ static void set_aec_dac_gain(u8 value)
     aec_dac_gain = value;
 }
 
-int audio_volume_init(void)
+static int audio_volume_init(void)
 {
     s16 default_volume;
     s16 __music_volume = -1;
@@ -304,7 +304,7 @@ int audio_volume_init(void)
 
     return 0;
 }
-/* __initcall(audio_volume_init); */
+__initcall(audio_volume_init);
 
 /*
  *************************************************************

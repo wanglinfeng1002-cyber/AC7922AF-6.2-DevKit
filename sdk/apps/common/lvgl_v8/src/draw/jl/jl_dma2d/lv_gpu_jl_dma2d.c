@@ -121,11 +121,6 @@ void lv_draw_jl_dma2d_init(void)
     dma2d_init();
 }
 
-void lv_draw_jl_dma2d_uninit(void)
-{
-    dma2d_free();
-}
-
 void lv_draw_jl_dma2d_ctx_init(lv_disp_drv_t *drv, lv_draw_ctx_t *draw_ctx)
 {
     lv_draw_jl_dma2d_ctx_t *dma2d_draw_ctx = (lv_draw_sw_ctx_t *)draw_ctx;

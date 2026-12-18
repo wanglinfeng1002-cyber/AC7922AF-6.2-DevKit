@@ -562,8 +562,6 @@ void media_irq_enable(void);
 
 int jlstream_init(void);
 
-int jlstream_uninit(void);
-
 void jlstream_lock(void);
 
 void jlstream_unlock(void);

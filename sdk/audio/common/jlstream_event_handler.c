@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".jlstream_event_handler.data.bss")
+#pragma data_seg(".jlstream_event_handler.data")
+#pragma const_seg(".jlstream_event_handler.text.const")
+#pragma code_seg(".jlstream_event_handler.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -341,9 +341,7 @@ int jlstream_event_notify(enum stream_event event, int arg)
         ret = get_eff_online_parm(arg);
         break;
     case STREAM_EVENT_A2DP_ENERGY:
-#if TCFG_APP_BT_EN
         a2dp_energy_detect_handler((int *)arg);
-#endif
         break;
 #if TCFG_SWITCH_NODE_ENABLE
     case STREAM_EVENT_GET_SWITCH_CALLBACK:

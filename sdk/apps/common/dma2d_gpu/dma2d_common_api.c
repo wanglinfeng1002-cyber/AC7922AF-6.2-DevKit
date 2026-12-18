@@ -2,7 +2,6 @@
 #include "asm/dma2d_driver.h"
 #include "dma2d_common_api.h"
 #include "app_config.h"
-#include "lcd_config.h"
 
 /**
  * @brief     多图层帧buffer数据拷贝
@@ -201,6 +200,7 @@ int jldma2d_format(uint8_t *dest_buf, uint8_t *src_buf, uint32_t dest_stride, ui
     fg_layer_param.format = in_format;
     fg_layer_param.rbs = 0;
 
+
     out_layer_param.data = dest_buf;
     out_layer_param.stride = dest_stride;
     out_layer_param.format = out_format;
@@ -288,6 +288,7 @@ int jldma2d_blend(uint8_t *dest_buf, uint8_t *fg_buf, uint8_t *bg_buf, uint32_t 
     out_layer_param.h = h;
     out_layer_param.dither_en = 1;
 
+
     dma2d_reset_all_regs();
     dma2d_create_task();
     dma2d_set_blend_mode(blend_mode);
@@ -336,7 +337,7 @@ static void dma2d_api_task(void *p)
         return;
     }
     size = flen(_file);
-    uint8_t *bg_buf = ui_zalloc(size);
+    uint8_t *bg_buf = zalloc(size);
     printf("size0=%d\n", size);
     fread(bg_buf, size, 1, _file);
     fclose(_file);
@@ -350,7 +351,7 @@ static void dma2d_api_task(void *p)
     }
     size = flen(_file);
     printf("size1=%d\n", size);
-    uint8_t *fg_buf = ui_zalloc(size);
+    uint8_t *fg_buf = zalloc(size);
     fread(fg_buf, size, 1, _file);
     fclose(_file);
     _file = NULL;
@@ -364,7 +365,7 @@ static void dma2d_api_task(void *p)
     }
     size = flen(_file);
     printf("size3=%d\n", size);
-    uint8_t *fg1_buf = ui_zalloc(size);
+    uint8_t *fg1_buf = zalloc(size);
     fread(fg1_buf, size, 1, _file);
     fclose(_file);
     _file = NULL;
@@ -389,7 +390,7 @@ static void dma2d_api_task(void *p)
 
     out.width = 1280;
     out.height = 720;
-    uint8_t *out_buf = ui_zalloc(out.width * out.height * 2);
+    uint8_t *out_buf = zalloc(out.width * out.height * 2);
     out.addr = out_buf;
     out.format = JLDMA2D_FORMAT_YUV422_BT601;
 
@@ -422,16 +423,16 @@ static void dma2d_api_task(void *p)
     fclose(_file);
 
     if (fg_buf) {
-        ui_free(fg_buf);
+        free(fg_buf);
     }
     if (fg1_buf) {
-        ui_free(fg1_buf);
+        free(fg1_buf);
     }
     if (bg_buf) {
-        ui_free(bg_buf);
+        free(bg_buf);
     }
     if (out_buf) {
-        ui_free(out_buf);
+        free(out_buf);
     }
 
     while (1) {

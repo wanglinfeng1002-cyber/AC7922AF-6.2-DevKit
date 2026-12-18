@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".esco_recoder.data.bss")
+#pragma data_seg(".esco_recoder.data")
+#pragma const_seg(".esco_recoder.text.const")
+#pragma code_seg(".esco_recoder.text")
 #endif
 #include "jlstream.h"
 #include "esco_recoder.h"
@@ -64,7 +64,7 @@ int esco_recoder_open(u8 link_type, void *bt_addr)
         return -EFAULT;
     }
 
-    recoder = media_malloc(AUD_MODULE_AUDIO_RECORDER, sizeof(*recoder));
+    recoder = malloc(sizeof(*recoder));
     if (!recoder) {
         return -ENOMEM;
     }
@@ -145,7 +145,7 @@ int esco_recoder_open(u8 link_type, void *bt_addr)
 __exit1:
     jlstream_release(recoder->stream);
 __exit0:
-    media_free(recoder);
+    free(recoder);
     return err;
 }
 
@@ -162,7 +162,7 @@ void esco_recoder_close(void)
     jlstream_stop(recoder->stream, 0);
     jlstream_release(recoder->stream);
 
-    media_free(recoder);
+    free(recoder);
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_RECORDER, (int)"esco");
 

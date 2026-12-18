@@ -171,7 +171,7 @@ DB_VERIFY=0;                            [双备份开启uboot校验app_core, 0-�
 //#############################################################################################################################################
 
 //###SDRAM/DDR配置===================================================================
-#if defined TCFG_FREE_DCACHE_WAY && !defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
+#if defined TCFG_FREE_DCACHE_WAY
 FREE_DCACHE_WAY=TCFG_FREE_DCACHE_WAY;
 #endif
 #if defined CONFIG_LZ4_COMPRESS_APP_CODE_ENABLE
@@ -179,7 +179,7 @@ LZ4_ENABLE=1;
 #else
 LZ4_ENABLE=0;
 #endif
-#if defined CONFIG_NO_SDRAM_ENABLE && !defined CONFIG_EXT_MEMORY_POWEROFF_ENABLE
+#if defined CONFIG_NO_SDRAM_ENABLE
 ENABLE_SDRAM=0;                         [使能SDRAM]
 #else
 ENABLE_SDRAM=1;                         [使能SDRAM]

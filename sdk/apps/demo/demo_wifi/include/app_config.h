@@ -9,7 +9,6 @@
 #ifdef CONFIG_SFC_ENABLE
 #ifdef CONFIG_NO_SDRAM_ENABLE
 #define CONFIG_RF_TRIM_CODE_MOVABLE             //把RF TRIM 的运行代码动态加载到ram运行(节省4K ram内存), 防止RF TRIM 期间500ms大电流访问flash造成flash挂掉持续大电流
-#define CONFIG_EXT_MEMORY_POWEROFF_ENABLE
 #else
 #define CONFIG_RF_TRIM_CODE_AT_RAM              //把RF TRIM 的运行代码定死到ram运行(浪费4K ram内存,否则若动态加载到sdram需清cache), 防止RF TRIM 期间500ms大电流访问flash造成flash挂掉持续大电流
 #endif

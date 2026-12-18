@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_iis.data.bss")
+#pragma data_seg(".audio_iis.data")
+#pragma const_seg(".audio_iis.text.const")
+#pragma code_seg(".audio_iis.text")
 #endif
 #include "media/includes.h"
 #include "system/includes.h"
@@ -16,6 +16,11 @@
 #include "asm/clock.h"
 #include "app_config.h"
 
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma code_seg(".audio_link.text")
+#pragma data_seg(".audio_link.data")
+#pragma const_seg(".audio_link.text.const")
+#endif
 
 
 #if TCFG_IIS_NODE_ENABLE || TCFG_MULTI_CH_IIS_NODE_ENABLE || TCFG_MULTI_CH_IIS_RX_NODE_ENABLE
@@ -255,7 +260,7 @@ int audio_iis_check_hw_rx_and_tx_status(u8 module_idx)
  */
 void *audio_iis_init(struct alink_param params)
 {
-    struct _iis_hdl *hdl = media_zalloc(AUD_MODULE_ALNK, sizeof(struct _iis_hdl));
+    struct _iis_hdl *hdl = zalloc(sizeof(struct _iis_hdl));
     u8 module_idx = params.module_idx;
     u8 bit_width  = params.bit_width;
     u32 dma_size  = params.dma_size;
@@ -678,7 +683,7 @@ int audio_iis_uninit(void *_hdl)
         spin_lock(&lock[module_idx]);
         if (hdl->start == IIS_MODULE_STATE_CLOSE) {//硬件通道全部关闭后，才可释放
             hdl->start = IIS_MODULE_STATE_UNINIT;
-            media_free(hdl);
+            free(hdl);
             hdl = NULL;
             ret = 1;
             log_debug("hw[%d], iis  release succ\n", module_idx);
@@ -1300,7 +1305,7 @@ int audio_iis_add_syncts_with_timestamp(void *iis_ch, void *syncts, u32 timestam
         sound_pcm_device_register(syncts, (hdl->alink_parm.module << 4) | PCM_OUTSIDE_DAC);
     }
 
-    node = (struct audio_iis_sync_node *)media_zalloc(AUD_MODULE_ALNK, sizeof(struct audio_iis_sync_node));
+    node = (struct audio_iis_sync_node *)zalloc(sizeof(struct audio_iis_sync_node));
     node->hdl = syncts;
     node->network = sound_pcm_get_syncts_network(syncts);
     node->timestamp = timestamp;
@@ -1339,7 +1344,7 @@ remove_node:
 
     spin_lock(&lock[hdl->alink_parm.module]);
     list_del(&node->entry);
-    media_free(node);
+    free(node);
     spin_unlock(&lock[hdl->alink_parm.module]);
     os_mutex_post(&hdl->mutex[ch->attr.ch_idx]);
 }

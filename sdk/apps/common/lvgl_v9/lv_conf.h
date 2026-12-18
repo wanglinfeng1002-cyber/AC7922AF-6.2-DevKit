@@ -17,13 +17,6 @@
 #ifndef LV_CONF_H
 #define LV_CONF_H
 
-#ifdef UI_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".ui.data.bss")
-#pragma data_seg(".ui.data")
-#pragma const_seg(".ui.text.const")
-#pragma code_seg(".ui.text")
-#endif
-
 /* If you need to include anything here, do it inside the `__ASSEMBLY__` guard */
 #if  0 && defined(__ASSEMBLY__)
 #include "my_include.h"
@@ -100,10 +93,6 @@
 #undef LV_MEM_POOL_ALLOC
 #endif
 #endif  /*LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN*/
-
-extern void *ui_malloc(size_t size);
-extern void *ui_realloc(void *ptr, size_t size);
-extern void ui_free(void *ptr);
 
 /*====================
    HAL SETTINGS
@@ -1438,9 +1427,6 @@ extern void ui_free(void *ptr);
 /* Smart watch demo */
 #define LV_USE_DEMO_SMARTWATCH      0
 #endif /* LV_BUILD_DEMOS */
-
-/*Map demo*/
-#define LV_USE_DEMO_MAP 0
 
 /*--END OF LV_CONF_H--*/
 

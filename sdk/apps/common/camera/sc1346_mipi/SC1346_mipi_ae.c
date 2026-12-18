@@ -1,7 +1,6 @@
 
 
 #include "SC1346_mipi_ae.h"
-#include "video_config.h"
 #include "SC1346_mipi.h"
 
 #include "asm/isp_alg.h"

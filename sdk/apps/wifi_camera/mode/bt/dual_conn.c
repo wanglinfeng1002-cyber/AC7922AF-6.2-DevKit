@@ -24,7 +24,6 @@
 #define LOG_INFO_ENABLE
 #define LOG_CLI_ENABLE
 #include "debug.h"
-#include "app_memory.h"
 
 
 struct page_device_info {
@@ -151,7 +150,7 @@ static bool add_device_2_page_list(u8 *mac_addr, u32 timeout)
         }
     }
 
-    info = app_malloc(sizeof(*info));
+    info = malloc(sizeof(*info));
     if (!info) {
         return FALSE;
     }
@@ -179,7 +178,7 @@ static void del_device_from_page_list(u8 *mac_addr)
             if (info->timer) {
                 sys_timeout_del(info->timer);
             }
-            app_free(info);
+            free(info);
             return;
         }
     }
@@ -198,7 +197,7 @@ static void clr_device_in_page_list(void)
         if (info->timer) {
             sys_timeout_del(info->timer);
         }
-        app_free(info);
+        free(info);
     }
 }
 
@@ -273,7 +272,7 @@ static void dual_conn_page_device_timeout(void *p)
             list_del(&info->entry);
             if (time_after(jiffies, info->timeout)) {
                 del_device_from_page_list(info->mac_addr);
-                app_free(info);
+                free(info);
             } else {
                 list_add_tail(&info->entry, &g_dual_conn.page_head);
             }

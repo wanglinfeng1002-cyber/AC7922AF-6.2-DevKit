@@ -1,8 +1,10 @@
-/******************************************************************************************
- *  File Name:  h63p_mipi.c
- *  Created on: 2024/7/11
- *  Author:     xzpin
- ******************************************************************************************/
+#ifndef H63P_MIPI_C
+#define  H63P_MIPI_C
+
+/*这是H63P MIPI驱动，不是H63*/
+/*H63P ID: 0x08 0x48*/
+/*H63  ID: 0x0A 0x63*/
+#include "app_config.h"
 
 #include "asm/iic.h"
 #include "asm/isp_dev.h"
@@ -15,15 +17,18 @@
 #include "h63p_mipi.h"
 
 #define FRAME_W  1920
-#define FRAME_H  750
-#define H63P_FPS  30
+#define FRAME_H30  750
+#define FRAME_H25  900
 
-#define PCLK       43
+#define H63P_FPS  25    //30
+
+#define PCLK       43.2
 #define INPUT_CLK  24
 
 static u8  H63P_WRCMD =      0x80;
 static u8  H63P_RDCMD =      0x81;
 
+static u32 FRAME_H = FRAME_H25;
 static u32 cur_expline = -1;
 static u32 cur_again = -1;
 static u32 cur_dgain = -1;
@@ -33,15 +38,15 @@ static u32 pwdn_gpios[2] = {-1, -1};
 
 static u8 cur_sensor_type = 0xff;
 
-extern void *h63p_mipi_get_ae_params();
-extern void *h63p_mipi_get_awb_params();
-extern void *h63p_mipi_get_iq_params();
-extern void h63p_mipi_ae_ev_init(u32 fps);
+extern void *H63P_MIPI_get_ae_params();
+extern void *H63P_MIPI_get_awb_params();
+extern void *H63P_MIPI_get_iq_params();
+extern void H63P_MIPI_ae_ev_init(u32 fps);
 
 typedef struct {
     u8 addr;
     u8 value;
-} sensor_reg_ini;
+} Sensor_reg_ini;
 
 struct stVrefh {
     u16 index;
@@ -50,7 +55,7 @@ struct stVrefh {
     u8 vrefh;
 };
 
-static sensor_reg_ini H63P_MIPI_INI_REG[] = {
+static Sensor_reg_ini H63P_MIPI_INI_REG[] = {
     0x12, 0x40,
     0x48, 0x85,
     0x48, 0x05,
@@ -65,8 +70,10 @@ static sensor_reg_ini H63P_MIPI_INI_REG[] = {
     0x0D, 0xA0,
     0x20, 0xC0,
     0x21, 0x03,
-    0x22, 0xEE,
-    0x23, 0x02,
+//    0x22, 0xEE,
+//    0x23, 0x02,
+    0x22, 0x84,
+    0x23, 0x03,
     0x24, 0x80,
     0x25, 0xD0,
     0x26, 0x22,
@@ -163,23 +170,28 @@ static sensor_reg_ini H63P_MIPI_INI_REG[] = {
 
 static void *iic = NULL;
 
-unsigned char wr_h63p_mipi_reg(unsigned char regID, unsigned char regDat)
+unsigned char wrH63P_MIPIReg(unsigned char regID, unsigned char regDat)
 {
     u8 ret = 1;
 
     dev_ioctl(iic, IOCTL_IIC_START, 0);
     if (dev_ioctl(iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, H63P_WRCMD)) {
         ret = 0;
+        //  puts("1 err\n");
         goto __wend;
     }
 
     if (dev_ioctl(iic, IOCTL_IIC_TX_BYTE, regID)) {
         ret = 0;
+        //   puts("2 err\n");
+
         goto __wend;
     }
 
     if (dev_ioctl(iic, IOCTL_IIC_TX_BYTE, regDat)) {
         ret = 0;
+        //    puts("3 err\n");
+
         goto __wend;
     }
 
@@ -189,7 +201,7 @@ __wend:
     return ret;
 }
 
-unsigned char rd_h63p_mipi_reg(unsigned char regID, unsigned char *regDat)
+unsigned char rdH63P_MIPIReg(unsigned char regID, unsigned char *regDat)
 {
     u8 ret = 1;
 
@@ -197,6 +209,8 @@ unsigned char rd_h63p_mipi_reg(unsigned char regID, unsigned char *regDat)
 
     if (dev_ioctl(iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, H63P_WRCMD)) {
         ret = 0;
+        puts("4 \n");
+
         goto __rend;
     }
 
@@ -204,6 +218,8 @@ unsigned char rd_h63p_mipi_reg(unsigned char regID, unsigned char *regDat)
 
     if (dev_ioctl(iic, IOCTL_IIC_TX_BYTE, regID)) {
         ret = 0;
+        // puts("5\n");
+
         goto __rend;
     }
 
@@ -211,12 +227,16 @@ unsigned char rd_h63p_mipi_reg(unsigned char regID, unsigned char *regDat)
 
     if (dev_ioctl(iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, H63P_RDCMD)) {
         ret = 0;
+        // puts("6\n");
+
         goto __rend;
     }
 
     delay(10);
 
     if (dev_ioctl(iic, IOCTL_IIC_RX_BYTE_WITH_STOP_BIT, (u32)regDat)) {
+        // puts("7\n");
+
         ret = 0;
         goto __rend;
     }
@@ -227,61 +247,73 @@ __rend:
 
 }
 
-void h63p_mipi_config_sensor(u16 *width, u16 *height, u8 *format, u8 *frame_freq)
+
+/*************************************************************************************************
+ sensor api
+ *************************************************************************************************/
+void H63P_MIPI_config_SENSOR(u16 *width, u16 *height, u8 *format, u8 *frame_freq)
 {
     u32 i;
     u16 dsc_addr;
     u8 pid;
 
 
-    for (i = 0; i < sizeof(H63P_MIPI_INI_REG) / sizeof(sensor_reg_ini); i++) {
-        wr_h63p_mipi_reg(H63P_MIPI_INI_REG[i].addr, H63P_MIPI_INI_REG[i].value);
-        rd_h63p_mipi_reg(H63P_MIPI_INI_REG[i].addr, &pid);
-        x_printf("%02x: %02x->%02x\n", H63P_MIPI_INI_REG[i].addr, H63P_MIPI_INI_REG[i].value, pid);
+    for (i = 0; i < sizeof(H63P_MIPI_INI_REG) / sizeof(Sensor_reg_ini); i++) {
+        wrH63P_MIPIReg(H63P_MIPI_INI_REG[i].addr, H63P_MIPI_INI_REG[i].value);
+        rdH63P_MIPIReg(H63P_MIPI_INI_REG[i].addr, &pid);
+        /* printf("%02x: %02x->%02x\n", H63P_MIPI_INI_REG[i].addr, H63P_MIPI_INI_REG[i].value, pid); */
     }
+//    rdH63P_MIPIReg(0x6D, &pid);
+//    pid |= 0x30;
+//    wrH63P_MIPIReg(0x6D, pid);
 
-    h63p_mipi_ae_ev_init(*frame_freq);
+    H63P_MIPI_ae_ev_init(*frame_freq);
 
     return;
 }
 
-s32 h63p_mipi_set_output_size(u16 *width, u16 *height, u8 *frame_freq)
+s32 H63P_MIPI_set_output_size(u16 *width, u16 *height, u8 *frame_freq)
 {
     return 0;
 }
 
-s32 h63p_mipi_power_ctl(u8 isp_dev, u8 is_work)
+s32 H63P_MIPI_power_ctl(u8 isp_dev, u8 is_work)
 {
     return 0;
 }
 
-s32 h63p_mipi_id_check(void)
+void H63P_MIPI_xclk_set(u8 isp_dev)
+{
+
+}
+
+s32 H63P_MIPI_ID_check(void)
 {
     u8 pid = 0x00;
     u8 ver = 0x00;
     u8 i;
     for (i = 0; i < 4; i++) {
-        rd_h63p_mipi_reg(0x0a, &pid);
-        rd_h63p_mipi_reg(0x0b, &ver);
+        rdH63P_MIPIReg(0x0a, &pid);
+        rdH63P_MIPIReg(0x0b, &ver);
 
-        x_printf("sensor PID %x %x %x %x\n", pid, ver, H63P_WRCMD, H63P_RDCMD);
+        printf("Sensor H63P_MIPI PID %x %x %x %x\n", pid, ver, H63P_WRCMD, H63P_RDCMD);
         if (pid == 0x08 && ver == 0x48) {
             break;
         }
     }
 
     if (pid != 0x08 || ver != 0x48) {
-        x_puts("\n----not H63P_MIPI-----\n");
+        puts("\n----not H63P_MIPI-----\n");
         return -1;
     }
-    x_puts("\n----hello H63P_MIPI-----\n");
-    x_printf("csi_tval_con = %04x\n", csi_tval_con);
+    puts("\n----hello H63P_MIPI-----\n");
+    printf("csi_tval_con = %04x\n", csi_tval_con);
     return 0;
 }
 
-void h63p_mipi_reset(u8 isp_dev)
+static void H63P_MIPI_reset(u8 isp_dev)
 {
-    x_puts("H63P_MIPI reset \n");
+    puts("H63P_MIPI reset \n");
 
     u32 reset_gpio;
     u32 pwdn_gpio;
@@ -294,7 +326,7 @@ void h63p_mipi_reset(u8 isp_dev)
         pwdn_gpio = pwdn_gpios[1];
     }
 
-    x_printf("gpio reset = %x, pwdn = %x\n", reset_gpio, pwdn_gpio);
+    printf("gpio reset = %x, pwdn = %x\n", reset_gpio, pwdn_gpio);
     gpio_direction_output(pwdn_gpio, 0);
     gpio_direction_output(reset_gpio, 0);
     delay(40000);
@@ -303,12 +335,11 @@ void h63p_mipi_reset(u8 isp_dev)
 
 }
 
-s32 h63p_mipi_check(u8 _isp_dev, u32 reset_gpio, u32 pwdn_gpio)
+s32 H63P_MIPI_check(u8 isp_dev, u32 reset_gpio, u32 pwdn_gpio, char *iic_name)
 {
-    u8 isp_dev = 0;
-    x_printf("\n\nh63p_mipi_check reset pin :%x\n\n", reset_gpio);
+    printf("\n\nH63P_MIPI_check reset pin :%x\n\n", reset_gpio);
     if (!iic) {
-        iic = dev_open("iic2", 0);
+        iic = dev_open(iic_name, 0);
         if (!iic) {
             return -1;
         }
@@ -317,14 +348,14 @@ s32 h63p_mipi_check(u8 _isp_dev, u32 reset_gpio, u32 pwdn_gpio)
             return -1;
         }
     }
-    x_printf("\n\n isp_dev = %d\n\n", isp_dev);
+    printf("\n\n isp_dev = %d\n\n", isp_dev);
 
     reset_gpios[isp_dev] = reset_gpio;
     pwdn_gpios[isp_dev] = pwdn_gpio;
 
-    h63p_mipi_reset(isp_dev);
+    H63P_MIPI_reset(isp_dev);
 
-    if (0 != h63p_mipi_id_check()) {
+    if (0 != H63P_MIPI_ID_check()) {
         dev_close(iic);
         iic = NULL;
         return -1;
@@ -335,10 +366,15 @@ s32 h63p_mipi_check(u8 _isp_dev, u32 reset_gpio, u32 pwdn_gpio)
     return 0;
 }
 
-s32 h63p_mipi_init(u8 isp_dev, u16 *width, u16 *height, u8 *format, u8 *frame_freq)
+s32 H63P_MIPI_init(u8 isp_dev, u16 *width, u16 *height, u8 *format, u8 *frame_freq)
 {
-    x_puts("\n\n h63p_mipi_init \n\n");
-    h63p_mipi_config_sensor(width, height, format, frame_freq);
+    puts("\n\nH63P_MIPI_init \n\n");
+
+    cur_expline = -1;
+    cur_again = -1;
+    cur_dgain = -1;
+
+    H63P_MIPI_config_SENSOR(width, height, format, frame_freq);
     return 0;
 }
 
@@ -347,9 +383,8 @@ static void set_again(u32 again)
     if (cur_again == again) {
         return;
     }
-
     cur_again = again;
-    wr_h63p_mipi_reg(0x00, again);
+    wrH63P_MIPIReg(0x00, again);
 
     return;
 }
@@ -388,8 +423,9 @@ static void calc_gain(u32 gain, u32 *_again, u32 *_dgain)
         reg0++;
         gain0 /= 2;
     }
-
     reg1 = ((gain0 - 1024) >> 6);
+
+
     *_again = (reg0 << 4) | reg1;
 }
 
@@ -398,36 +434,31 @@ static void set_shutter(u32 texp, u32 texp_mck)
     if (cur_expline == texp) {
         return ;
     }
-
-    x_printf("texp %d \n", texp);
-
+    /* printf("texp %d \n",texp ); */
     if (texp > FRAME_H - 1) {
         texp = FRAME_H - 1;
     }
 
-    wr_h63p_mipi_reg(0x01, texp & 0xff);
-    wr_h63p_mipi_reg(0x02, (texp >> 8) & 0xff);
+    wrH63P_MIPIReg(0x01, texp & 0xff);
+    wrH63P_MIPIReg(0x02, (texp >> 8) & 0xff);
 
     cur_expline = texp;
 
 }
 
-u32 h63p_mipi_calc_shutter(isp_ae_shutter_t *shutter, u32 exp_time_us, u32 gain)
+u32 H63P_MIPI_calc_shutter(isp_ae_shutter_t *shutter, u32 exp_time_us, u32 gain)
 {
     u32 texp =  0;
     u32 texp_align = 0;
     u32 ratio = 0;
-
     texp = exp_time_us * PCLK / FRAME_W;
-
     if (texp < 4) {
         texp = 4;
     }
-
     texp_align = texp * FRAME_W / PCLK;
-
     if (texp_align < exp_time_us) {
         ratio = (exp_time_us) * (1 << 10) / texp_align;
+
     } else {
         ratio = (1 << 10);
     }
@@ -435,13 +466,11 @@ u32 h63p_mipi_calc_shutter(isp_ae_shutter_t *shutter, u32 exp_time_us, u32 gain)
     shutter->ae_exp_line =  texp;
     shutter->ae_gain = (gain * ratio) >> 10;
     shutter->ae_exp_clk = 0;
-
-    x_printf("xzpin exp_time_us=%d, texp=%d, gain=%d->%d\n", exp_time_us, texp, gain, shutter->ae_gain);
     return 0;
 
 }
 
-u32 h63p_mipi_set_shutter(isp_ae_shutter_t *shutter)
+u32 H63P_MIPI_set_shutter(isp_ae_shutter_t *shutter)
 {
     u32 again, dgain;
     calc_gain(shutter->ae_gain, &again, &dgain);
@@ -452,39 +481,39 @@ u32 h63p_mipi_set_shutter(isp_ae_shutter_t *shutter)
     return 0;
 }
 
-void h63p_mipi_sleep()
+void H63P_MIPI_sleep()
 {
 
 }
 
-void h63p_mipi_wakeup()
+void H63P_MIPI_wakeup()
 {
 
 }
 
-void h63p_mipi_wreg(u16 addr, u16 val)
+void H63P_MIPI_W_Reg(u16 addr, u16 val)
 {
-    wr_h63p_mipi_reg((u8)addr, (u8)val);
+    wrH63P_MIPIReg((u8) addr, (u8) val);
 }
 
-u16 h63p_mipi_rreg(u16 addr)
+u16 H63P_MIPI_R_Reg(u16 addr)
 {
     u8 val;
-    rd_h63p_mipi_reg((u8)addr, &val);
+    rdH63P_MIPIReg((u8) addr, &val);
     return val;
 }
 
 REGISTER_CAMERA(H63P_MIPI) = {
-    .logo               =   "H63PM",
-    .isp_dev            =   ISP_DEV_NONE,
-    .in_format          =    SEN_IN_FORMAT_BGGR,
-    .out_format         =   ISP_OUT_FORMAT_YUV,
+    .logo 				= 	"H63P_MIPI",
+    .isp_dev 			= 	ISP_DEV_NONE,
+    .in_format 			=  	 SEN_IN_FORMAT_BGGR,
+    .out_format 		= 	ISP_OUT_FORMAT_YUV,
     .mbus_type          =   SEN_MBUS_CSI2,
     .mbus_config        =   SEN_MBUS_DATA_WIDTH_10B | SEN_MBUS_CSI2_1_LANE,
     .fps                =   H63P_FPS,
 
-    .sen_size           =   {H63P_MIPI_OUTPUT_W, H63P_MIPI_OUTPUT_H},
-    .isp_size           =   {H63P_MIPI_OUTPUT_W, H63P_MIPI_OUTPUT_H},
+    .sen_size 			= 	{H63P_MIPI_OUTPUT_W, H63P_MIPI_OUTPUT_H},
+    .isp_size 			= 	{H63P_MIPI_OUTPUT_W, H63P_MIPI_OUTPUT_H},
 
     .cap_fps                =   H63P_FPS,
     .sen_cap_size           =   {H63P_MIPI_OUTPUT_W, H63P_MIPI_OUTPUT_H},
@@ -494,19 +523,20 @@ REGISTER_CAMERA(H63P_MIPI) = {
         .avin_fps           =   NULL,
         .avin_valid_signal  =   NULL,
         .avin_mode_det      =   NULL,
-        .sensor_check       =   h63p_mipi_check,
-        .init               =   h63p_mipi_init,
-        .set_size_fps       =   h63p_mipi_set_output_size,
-        .power_ctrl         =   h63p_mipi_power_ctl,
+        .sensor_check 		= 	H63P_MIPI_check,
+        .init 		        = 	H63P_MIPI_init,
+        .set_size_fps 		=	H63P_MIPI_set_output_size,
+        .power_ctrl         =   H63P_MIPI_power_ctl,
 
-        .get_ae_params      =   h63p_mipi_get_ae_params,
-        .get_awb_params     =   h63p_mipi_get_awb_params,
-        .get_iq_params      =   h63p_mipi_get_iq_params,
+        .get_ae_params 	    =	H63P_MIPI_get_ae_params,
+        .get_awb_params 	=	H63P_MIPI_get_awb_params,
+        .get_iq_params 	    =	H63P_MIPI_get_iq_params,
 
-        .sleep              =   h63p_mipi_sleep,
-        .wakeup             =   h63p_mipi_wakeup,
-        .write_reg          =   h63p_mipi_wreg,
-        .read_reg           =   h63p_mipi_rreg,
+        .sleep 		        =	H63P_MIPI_sleep,
+        .wakeup 		    =	H63P_MIPI_wakeup,
+        .write_reg 		    =	H63P_MIPI_W_Reg,
+        .read_reg 		    =	H63P_MIPI_R_Reg,
     }
 };
 
+#endif

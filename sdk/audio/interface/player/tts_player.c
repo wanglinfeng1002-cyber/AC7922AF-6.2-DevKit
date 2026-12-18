@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".tts_player.data.bss")
+#pragma data_seg(".tts_player.data")
+#pragma const_seg(".tts_player.text.const")
+#pragma code_seg(".tts_player.text")
 #endif
 #include "tts_player.h"
 #include "os/os_api.h"
@@ -83,12 +83,12 @@ static void tts_player_free(struct tts_player *player, int notify)
         if (player->url_file_list) {
             for (int file_num = 0; file_num < player->index_max; file_num++) {
                 if (player->url_file_list[file_num]) {
-                    media_free((void *)player->url_file_list[file_num]);
+                    free((void *)player->url_file_list[file_num]);
                 }
             }
-            media_free(player->url_file_list);
+            free(player->url_file_list);
         }
-        media_free(player);
+        free(player);
     }
 
     if (notify && callback) {
@@ -483,7 +483,7 @@ __exit0:
     return err;
 }
 
-static int __tts_player_init(struct tts_player *player, const char *url)
+static int tts_player_init(struct tts_player *player, const char *url)
 {
     void *file = NULL;
 
@@ -522,14 +522,14 @@ static struct tts_player *tts_player_create(const char *url)
 {
     struct tts_player *player;
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
 
-    int err = __tts_player_init(player, url);
+    int err = tts_player_init(player, url);
     if (err) {
-        media_free(player);
+        free(player);
         return NULL;
     }
 
@@ -591,7 +591,7 @@ static struct tts_player *tts_files_create(const char *const url_list[], u8 file
 
     player->index_max = file_num;//列表模式下根据实际传参
 
-    player->url_file_list = (const char **)media_zalloc(AUD_MODULE_AUDIO_PLAYER, file_num * sizeof(char *));
+    player->url_file_list = (const char **)zalloc(file_num * sizeof(char *));
     if (!player->url_file_list) {
         log_error("url_list malloc fail!!");
         tts_player_free(player, 0);
@@ -721,11 +721,12 @@ void tts_player_stop(void)
     os_mutex_post(&g_tts_mutex);
 }
 
-int tts_player_init(void)
+static int __tts_player_init(void)
 {
     spin_lock_init(&lock);
     os_mutex_create(&g_tts_mutex);
     return 0;
 }
+__initcall(__tts_player_init);
 
 #endif

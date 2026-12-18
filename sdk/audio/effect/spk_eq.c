@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spk_eq.data.bss")
+#pragma data_seg(".spk_eq.data")
+#pragma const_seg(".spk_eq.text.const")
+#pragma code_seg(".spk_eq.text")
 #endif
 
 #include "system/includes.h"
@@ -37,7 +37,7 @@ static void spk_eq_tab_init(void)
 {
     if (!spk_eq_tab) {
         spk_eq_tab_size = sizeof(struct eq_seg_info) * SPK_EQ_NSECTION * spk_eq_ch_num;
-        spk_eq_tab = media_malloc(AUD_MODULE_AUDIO_EFFECTS_DEV, spk_eq_tab_size);
+        spk_eq_tab = malloc(spk_eq_tab_size);
         struct eq_seg_info seg;
         for (int i = 0; i < SPK_EQ_NSECTION; i++) {
             seg.index = i;
@@ -429,7 +429,7 @@ void spk_eq_test(void)
     printf("=====================spk_eq_test=================\n");
     if (!spk_eq_tab) {
         spk_eq_tab_size = sizeof(struct eq_seg_info) * SPK_EQ_NSECTION * spk_eq_ch_num;
-        spk_eq_tab = media_malloc(AUD_MODULE_AUDIO_EFFECTS_DEV, spk_eq_tab_size);
+        spk_eq_tab = malloc(spk_eq_tab_size);
     }
     if (spk_eq_tab && SPK_EQ_NSECTION <= ARRAY_SIZE(spk_eq_test_tab)) {
         memcpy(spk_eq_tab, spk_eq_test_tab, sizeof(struct eq_seg_info) * SPK_EQ_NSECTION);

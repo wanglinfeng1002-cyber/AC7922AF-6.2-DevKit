@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".pc_spk_file.data.bss")
+#pragma data_seg(".pc_spk_file.data")
+#pragma const_seg(".pc_spk_file.text.const")
+#pragma code_seg(".pc_spk_file.text")
 #endif
 #include "source_node.h"
 #include "media/audio_splicing.h"
@@ -112,7 +112,7 @@ static void pc_spk_data_isr_cb(void *priv, void *buf, int len)
     if (!hdl->cache_buf) {
         int cache_buf_len = len * SPK_PUSH_FRAME_NUM * 4; //4块输出buf
         //申请cbuffer
-        hdl->cache_buf = media_malloc(AUD_MODULE_FRAMEWORK_PLUG, cache_buf_len);
+        hdl->cache_buf = zalloc(cache_buf_len);
         if (hdl->cache_buf) {
             cbuf_init(&hdl->spk_cache_cbuffer, hdl->cache_buf, cache_buf_len);
         }
@@ -219,7 +219,7 @@ static void pcspk_det_timer_cb(void *priv)
 
 static void *pc_spk_file_init(void *source_node, struct stream_node *node)
 {
-    struct pc_spk_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct pc_spk_file_hdl *hdl = zalloc(sizeof(*hdl));
     if (!hdl) {
         return NULL;
     }
@@ -339,8 +339,8 @@ static void pc_spk_release(void *_hdl)
     if (!hdl->det_mute)
 #endif
         set_uac_speaker_rx_handler(hdl->fmt.id, NULL, NULL);
-    media_free(hdl->cache_buf);
-    media_free(hdl);
+    free(hdl->cache_buf);
+    free(hdl);
 }
 
 REGISTER_SOURCE_NODE_PLUG(pc_spk_file_plug) = {

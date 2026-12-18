@@ -1,5 +1,4 @@
 #include "qrcode/qrcode.h"
-#include "video_config.h"
 #include "json_c/json_tokener.h"
 #include "mbedtls/base64.h"
 #include "get_yuv_data.h"

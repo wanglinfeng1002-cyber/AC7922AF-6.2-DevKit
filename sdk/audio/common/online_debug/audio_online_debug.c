@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_online_debug.data.bss")
+#pragma data_seg(".audio_online_debug.data")
+#pragma const_seg(".audio_online_debug.text.const")
+#pragma code_seg(".audio_online_debug.text")
 #endif
 #include "audio_online_debug.h"
 #include "system/includes.h"
@@ -20,7 +20,7 @@ aud_online_ctx_t *aud_online_ctx = NULL;
 
 int audio_online_debug_init(void)
 {
-    //aud_online_ctx = media_zalloc(AUD_MODULE_DEFAULT, sizeof(aud_online_ctx_t));
+    //aud_online_ctx = zalloc(sizeof(aud_online_ctx_t));
     if (aud_online_ctx) {
         //INIT_LIST_HEAD(&aud_online_ctx->parser_head);
     }

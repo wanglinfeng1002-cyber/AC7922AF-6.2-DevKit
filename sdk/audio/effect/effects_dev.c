@@ -14,11 +14,11 @@
 #include "debug.h"
 
 
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".effect_dev.data.bss")
+#pragma data_seg(".effect_dev.data")
+#pragma const_seg(".effect_dev.text.const")
+#pragma code_seg(".effect_dev.text")
 #endif
 
 #if (TCFG_EFFECT_DEV0_NODE_ENABLE || TCFG_EFFECT_DEV1_NODE_ENABLE || TCFG_EFFECT_DEV2_NODE_ENABLE || TCFG_EFFECT_DEV2_NODE_ENABLE || TCFG_EFFECT_DEV3_NODE_ENABLE || TCFG_EFFECT_DEV4_NODE_ENABLE)
@@ -27,7 +27,7 @@ void effect_dev_init(struct packet_ctrl *hdl, u32 process_points_per_ch)
 {
     if (process_points_per_ch) {
         hdl->frame_len = process_points_per_ch * hdl->in_ch_num * (2 << hdl->bit_width);
-        hdl->remain_buf = media_malloc(AUD_MODULE_AUDIO_EFFECTS_DEV, hdl->frame_len);
+        hdl->remain_buf = zalloc(hdl->frame_len);
     }
 }
 
@@ -121,11 +121,11 @@ void effect_dev_close(struct packet_ctrl *hdl)
 {
     hdl->remain_len = 0;
     if (hdl->remain_buf) {
-        media_free(hdl->remain_buf);
+        free(hdl->remain_buf);
         hdl->remain_buf = NULL;
     }
     if (hdl->pack_frame) {
-        media_free(hdl->pack_frame);
+        free(hdl->pack_frame);
         hdl->pack_frame = NULL;
     }
     if (hdl->out_frame) {

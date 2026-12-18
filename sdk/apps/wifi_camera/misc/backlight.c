@@ -70,14 +70,6 @@ void ui_lcd_light_time_set(int sec)
 static int backlight_event_handler(struct sys_event *e)
 {
 
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI/业务模块已卸载, 其静态数据在sdram不可访问, 事件直接放行给app_core
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return 0;
-    }
-#endif
-
     struct key_event *key = (struct key_event *)e->payload;
     lcd_pro_cnt = 0;
     /* if (key->action != KEY_EVENT_UP) { */
@@ -117,14 +109,6 @@ SYS_EVENT_STATIC_HANDLER_REGISTER(key_handler, 1) = {
 static int backlight_touch_event_handler(struct sys_event *e)
 {
 
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI/业务模块已卸载, 其静态数据在sdram不可访问, 事件直接放行给app_core
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return 0;
-    }
-#endif
-
     struct touch_event *touch = (struct touch_event *)e->payload;
     lcd_pro_cnt = 0;
     if (lcd_pro_flag) {
@@ -149,14 +133,6 @@ SYS_EVENT_STATIC_HANDLER_REGISTER(touch_handler, 0) = {
 
 static int backlight_charge_event_handler(struct sys_event *sys_eve)
 {
-
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI/业务模块已卸载, 其静态数据在sdram不可访问, 事件直接放行给app_core
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return 0;
-    }
-#endif
 
     struct device_event *device_eve = (struct device_event *)sys_eve->payload;
     if (sys_eve->from == DEVICE_EVENT_FROM_POWER) {

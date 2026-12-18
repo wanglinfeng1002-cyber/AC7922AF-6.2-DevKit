@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".source_dev0_file.data.bss")
+#pragma data_seg(".source_dev0_file.data")
+#pragma const_seg(".source_dev0_file.text.const")
+#pragma code_seg(".source_dev0_file.text")
 #endif
 #include "classic/hci_lmp.h"
 #include "source_node.h"
@@ -64,7 +64,7 @@ static u8 *source_dev0_get_packet(struct source_dev0_file_hdl *hdl, u32 *len)
     int rlen;
     int data_len = cbuf_get_data_size(&g_dev_flow_hdl->save_cbuf);
     if (data_len > 0) {
-        u8 *pcm_buf = media_malloc(AUD_MODULE_FRAMEWORK_PLUG, data_len);
+        u8 *pcm_buf = malloc(data_len);
         if (!pcm_buf) {
             return NULL;
         }
@@ -84,7 +84,7 @@ static u8 *source_dev0_get_packet(struct source_dev0_file_hdl *hdl, u32 *len)
 //释放源节点数据
 static int source_dev0_free_packet(struct source_dev0_file_hdl *hdl, u8 *packet)
 {
-    media_free(packet);
+    free(packet);
     return 0;
 }
 
@@ -113,7 +113,7 @@ static void source_dev0_open(struct source_dev0_file_hdl *hdl)
 static void source_dev0_close(struct source_dev0_file_hdl *hdl)
 {
     if (hdl->cache_buf) {
-        media_free(hdl->cache_buf);
+        free(hdl->cache_buf);
         hdl->cache_buf = NULL;
     }
 }
@@ -175,7 +175,7 @@ static enum stream_node_state source_dev0_get_frame(void *_hdl, struct stream_fr
 
 static void *source_dev0_init(void *priv, struct stream_node *node)
 {
-    struct source_dev0_file_hdl *hdl = media_zalloc(AUD_MODULE_FRAMEWORK_PLUG, sizeof(*hdl));
+    struct source_dev0_file_hdl *hdl = zalloc(sizeof(*hdl));
     if (!hdl) {
         return NULL;
     }
@@ -186,9 +186,9 @@ static void *source_dev0_init(void *priv, struct stream_node *node)
     node->type |= NODE_TYPE_IRQ;
 #endif/*SOURCE_DEV0_IRQ_ENABLE*/
 
-    hdl->cache_buf = media_malloc(AUD_MODULE_FRAMEWORK_PLUG, PCM_CBUF_LEN);
+    hdl->cache_buf = malloc(PCM_CBUF_LEN);
     if (!hdl->cache_buf) {
-        media_free(hdl);
+        free(hdl);
         return NULL;
     }
     cbuf_init(&hdl->save_cbuf, hdl->cache_buf, PCM_CBUF_LEN);
@@ -275,7 +275,7 @@ static void source_dev0_release(void *_hdl)
     struct source_dev0_file_hdl *hdl = (struct source_dev0_file_hdl *)_hdl;
     printf("source_dev0_release");
 
-    media_free(hdl);
+    free(hdl);
 }
 
 

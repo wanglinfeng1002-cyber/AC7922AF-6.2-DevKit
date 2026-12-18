@@ -41,13 +41,6 @@
 #if USE_FS_ACCELERATE
 #include "utils/uthash/uthash.h"
 
-#ifdef UI_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".ui.data.bss")
-#pragma data_seg(".ui.data")
-#pragma const_seg(".ui.text.const")
-#pragma code_seg(".ui.text")
-#endif
-
 // 每个打开的文件在 Hash 表中的节点
 typedef struct _ttf_file_node {
     char filename[LV_TTF_FILE_NAME_LEN]; // 注意：确保Key唯一性

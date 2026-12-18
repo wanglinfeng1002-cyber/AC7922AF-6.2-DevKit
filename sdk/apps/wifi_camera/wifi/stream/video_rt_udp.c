@@ -1,6 +1,4 @@
 #include "sys_common.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "system/spinlock.h"
 #include "os/os_api.h"
 #include "server/rt_stream_pkg.h"
@@ -96,34 +94,34 @@ struct rt_stream_info *net_rt_vpkg_open(const char *path, const char *mode)
 
     int flags = 0;
     int err;
-    struct rt_stream_info *info = (struct rt_stream_info *)net_calloc(1, sizeof(struct rt_stream_info));
+    struct rt_stream_info *info = (struct rt_stream_info *)calloc(1, sizeof(struct rt_stream_info));
 
     if (info == NULL) {
-        printf("%s %d->Error in net_malloc()\n", __func__, __LINE__);
+        printf("%s %d->Error in malloc()\n", __func__, __LINE__);
         return NULL;
     }
 
     os_mutex_create(&info->mutex);
 
-    info->udp_send_buf = (char *)net_malloc(UDP_SEND_BUF_SIZE);
+    info->udp_send_buf = (char *)malloc(UDP_SEND_BUF_SIZE);
 
     if (info->udp_send_buf == NULL) {
-        printf("%s %d->Error in net_malloc()\n", __func__, __LINE__);
-        net_free(info);
+        printf("%s %d->Error in malloc()\n", __func__, __LINE__);
+        free(info);
         return NULL;
     }
 
     if (path_analyze(info, path)) {
 
         printf("%s %d->Error in path_analyze\n", __func__, __LINE__);
-        net_free(info);
+        free(info);
         return NULL;
     }
 
     info->fd = get_sock_handler();
     if (!info->fd) {
         printf("%s %d->Error get_sock_handler\n", __func__, __LINE__);
-        net_free(info);
+        free(info);
         return NULL;
     }
 
@@ -131,8 +129,8 @@ struct rt_stream_info *net_rt_vpkg_open(const char *path, const char *mode)
     rt_info = info;
     return info;
 err1:
-    net_free(info->udp_send_buf);
-    net_free(info);
+    free(info->udp_send_buf);
+    free(info);
     return NULL;
 }
 int net_rt_vpkg_write(struct rt_stream_info *info, char *buffer, size_t len, struct sockaddr *addr, int addrlen)
@@ -151,9 +149,9 @@ int net_rt_vpkg_close(struct rt_stream_info *info)
         sock_unreg(info->fd);
     }
     if (info->udp_send_buf) {
-        net_free(info->udp_send_buf);
+        free(info->udp_send_buf);
     }
-    net_free(info);
+    free(info);
 
     rt_info = NULL;
     return 0;

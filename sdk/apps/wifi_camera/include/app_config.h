@@ -14,11 +14,6 @@
 
 #include "board_config.h"
 
-#ifdef CONFIG_NO_SDRAM_ENABLE
-//动态开关DDR低功耗方案(操作指南见 cpu/wl83/liba/redirect/README.md)
-#define CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-#endif
-
 #ifndef CONFIG_BT_ENABLE
 #undef TCFG_APP_BT_EN
 #define TCFG_APP_BT_EN                          0
@@ -187,7 +182,9 @@
 // #define CONFIG_FLOAT_DEBUG_ENABLE
 // #define CONFIG_CPU_EFFICIENCY_CALCULATE_ENABLE
 // #define CONFIG_ICACHE_EFFICIENCY_CALCULATE_ENABLE
-// #define CONFIG_DCACHE_EFFICIENCY_CALCULATE_ENABLE
+#ifndef CONFIG_NO_SDRAM_ENABLE
+#define CONFIG_DCACHE_EFFICIENCY_CALCULATE_ENABLE
+#endif
 #define CONFIG_MPU_DEBUG_ENABLE
 #define CONFIG_RTOS_STACK_CHECK_ENABLE          //是否启用定时检查任务栈
 // #define CONFIG_TRUSTZONE_ENABLE
@@ -196,10 +193,6 @@
 
 #if TCFG_LOWPOWER_FUNCTION == LOWPOWER_CLOSE
 #define CONFIG_WWDG_ENABLE
-#endif
-
-#ifdef CONFIG_NO_SDRAM_ENABLE
-#define CONFIG_EXT_MEMORY_POWEROFF_ENABLE
 #endif
 
 // #define CONFIG_AUTO_SHUTDOWN_ENABLE          //自动倒数关机
@@ -819,7 +812,7 @@
 #define TCFG_POWER_ON_ENABLE_EMITTER            0   //开机自动打开发射器
 #define TCFG_POWER_ON_ENABLE_BT                 0   //开机自动打开经典蓝牙
 #define TCFG_POWER_ON_ENABLE_BLE                0   //开机自动打开BLE
-#define TCFG_USER_BT_CLASSIC_ENABLE             0   //经典蓝牙功能
+#define TCFG_USER_BT_CLASSIC_ENABLE             1   //经典蓝牙功能
 #define TCFG_USER_BLE_ENABLE                    1   //BLE功能使能
 #define TCFG_USER_EMITTER_ENABLE                0   //蓝牙发射功能
 #define TCFG_BT_DUAL_CONN_ENABLE                0   //经典蓝牙支持同时连接2台设备

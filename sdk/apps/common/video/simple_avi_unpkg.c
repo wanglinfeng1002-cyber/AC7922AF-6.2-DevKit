@@ -1,5 +1,4 @@
 #include "generic/typedef.h"
-#include "video_config.h"
 #include "fs/fs.h"
 #include "simple_avi_unpkg.h"
 #include "os/os_api.h"

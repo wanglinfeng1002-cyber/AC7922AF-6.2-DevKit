@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".jl_kws_audio.data.bss")
+#pragma data_seg(".jl_kws_audio.data")
+#pragma const_seg(".jl_kws_audio.text.const")
+#pragma code_seg(".jl_kws_audio.text")
 #endif
 #include "jl_kws_common.h"
 #include "jl_kws_api.h"
@@ -142,7 +142,7 @@ static int jl_kws_adc_mic_open(void)
         return JL_KWS_ERR_AUDIO_MIC_STATE_ERR;
     }
 
-    __kws_audio->kws_adc = media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct kws_adc_mic));
+    __kws_audio->kws_adc = zalloc(sizeof(struct kws_adc_mic));
     kws_debug("struct kws_adc_mic = 0x%x", (u32)sizeof(struct kws_adc_mic));
     if (__kws_audio->kws_adc == NULL) {
         return JL_KWS_ERR_AUDIO_MIC_NO_BUF;
@@ -183,7 +183,7 @@ static int jl_kws_adc_mic_open(void)
     }
     printf("mic sample data len %d", buf_len);
     if (buf_len) {
-        __kws_audio->kws_adc->mic_sample_data = media_malloc(AUD_MODULE_SMART_VOICE, buf_len);
+        __kws_audio->kws_adc->mic_sample_data = zalloc(buf_len);
     }
 
     /*配置使用哪个mic做语音识别*/
@@ -239,7 +239,7 @@ int jl_kws_audio_init(void)
         return JL_KWS_ERR_AUDIO_INIT_STATE_ERR;
     }
 
-    __kws_audio = media_zalloc(AUD_MODULE_SMART_VOICE, sizeof(struct jl_kws_audio));
+    __kws_audio = zalloc(sizeof(struct jl_kws_audio));
     kws_debug("struct jl_kws_audio = 0x%x", (u32)sizeof(struct jl_kws_audio));
 
     if (__kws_audio == NULL) {
@@ -265,14 +265,14 @@ u8 kws_aec_get_state(void)
             audio_adc_del_output_handler(&adc_hdl, &(__kws_audio->kws_adc->adc_output));
             if (__kws_audio->kws_adc->dma_buf) {
                 /*mic close时会自动释放内存*/
-                /* media_free(__kws_audio->kws_adc->dma_buf); */
+                /* free(__kws_audio->kws_adc->dma_buf); */
                 __kws_audio->kws_adc->dma_buf = NULL;
             }
             if (__kws_audio->kws_adc->mic_sample_data) {
-                media_free(__kws_audio->kws_adc->mic_sample_data);
+                free(__kws_audio->kws_adc->mic_sample_data);
                 __kws_audio->kws_adc->mic_sample_data = NULL;
             }
-            media_free(__kws_audio->kws_adc);
+            free(__kws_audio->kws_adc);
             __kws_audio->kws_adc = NULL;
 
             cbuf_clear(&(__kws_audio->kws_cbuf));
@@ -317,15 +317,15 @@ void kws_aec_data_output(void *priv, s16 *data, int len)
         audio_adc_del_output_handler(&adc_hdl, &__kws_audio->kws_adc->adc_output);
         if (__kws_audio->kws_adc->dma_buf) {
             /*mic close时会自动释放内存*/
-            /* media_free(__kws_audio->kws_adc->dma_buf); */
+            /* free(__kws_audio->kws_adc->dma_buf); */
             __kws_audio->kws_adc->dma_buf = NULL;
         }
         if (__kws_audio->kws_adc->mic_sample_data) {
-            media_free(__kws_audio->kws_adc->mic_sample_data);
+            free(__kws_audio->kws_adc->mic_sample_data);
             __kws_audio->kws_adc->mic_sample_data = NULL;
         }
         kws_debug("kws free adc buf");
-        media_free(__kws_audio->kws_adc);
+        free(__kws_audio->kws_adc);
         __kws_audio->kws_adc = NULL;
     }
 
@@ -395,14 +395,14 @@ void jl_kws_audio_stop(void)
             audio_adc_del_output_handler(&adc_hdl, &(__kws_audio->kws_adc->adc_output));
             if (__kws_audio->kws_adc->dma_buf) {
                 /*mic close时会自动释放内存*/
-                /* media_free(__kws_audio->kws_adc->dma_buf); */
+                /* free(__kws_audio->kws_adc->dma_buf); */
                 __kws_audio->kws_adc->dma_buf = NULL;
             }
             if (__kws_audio->kws_adc->mic_sample_data) {
-                media_free(__kws_audio->kws_adc->mic_sample_data);
+                free(__kws_audio->kws_adc->mic_sample_data);
                 __kws_audio->kws_adc->mic_sample_data = NULL;
             }
-            media_free(__kws_audio->kws_adc);
+            free(__kws_audio->kws_adc);
             __kws_audio->kws_adc = NULL;
         }
 
@@ -422,15 +422,15 @@ void jl_kws_audio_close(void)
             audio_adc_del_output_handler(&adc_hdl, &(__kws_audio->kws_adc->adc_output));
             if (__kws_audio->kws_adc->dma_buf) {
                 /*mic close时会自动释放内存*/
-                /* media_free(__kws_audio->kws_adc->dma_buf); */
+                /* free(__kws_audio->kws_adc->dma_buf); */
                 __kws_audio->kws_adc->dma_buf = NULL;
             }
             if (__kws_audio->kws_adc->mic_sample_data) {
-                media_free(__kws_audio->kws_adc->mic_sample_data);
+                free(__kws_audio->kws_adc->mic_sample_data);
                 __kws_audio->kws_adc->mic_sample_data = NULL;
             }
 
-            media_free(__kws_audio->kws_adc);
+            free(__kws_audio->kws_adc);
             __kws_audio->kws_adc = NULL;
         }
         /* audio_codec_clock_del(AUDIO_KWS_MODE); */
@@ -438,7 +438,7 @@ void jl_kws_audio_close(void)
         if (audio_aec_status()) {
             audio_aec_update(0);
         }
-        media_free(__kws_audio);
+        free(__kws_audio);
         __kws_audio = NULL;
     }
 }

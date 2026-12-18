@@ -1,6 +1,4 @@
 #include "system/includes.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "stream_core.h"
 /* #include "server/ui_server.h" */
 #include "server/video_server.h"
@@ -766,7 +764,7 @@ static int net_video_rec_take_photo(void (*callback)(char *buffer, int len))
         printf("\nserver open err !!!\n");
         goto exit;
     }
-    cap_buf = (u8 *)net_malloc(TAKE_PHOTO_MEM_LEN);
+    cap_buf = (u8 *)malloc(TAKE_PHOTO_MEM_LEN);
     if (!cap_buf) {
         printf("\n %s malloc fail\n", __func__);
         goto exit;
@@ -819,7 +817,7 @@ static int net_video_rec_take_photo(void (*callback)(char *buffer, int len))
     }
     printf("%s   %d\n", __func__, __LINE__);
     if (cap_buf) {
-        net_free(cap_buf);
+        free(cap_buf);
     }
     printf("%s   %d\n", __func__, __LINE__);
     return 0;
@@ -834,7 +832,7 @@ exit:
         server_close(server);
     }
     if (cap_buf) {
-        net_free(cap_buf);
+        free(cap_buf);
     }
     return -EINVAL;
 }
@@ -1963,11 +1961,11 @@ static int net_video_rec5_stop(u8 close)
 static void net_video_rec_free_buf(void)
 {
     if (__this_net->net_v0_fbuf) {
-        net_free(__this_net->net_v0_fbuf);
+        free(__this_net->net_v0_fbuf);
         __this_net->net_v0_fbuf = NULL;
     }
     if (__this_net->audio_buf) {
-        net_free(__this_net->audio_buf);
+        free(__this_net->audio_buf);
         __this_net->audio_buf = NULL;
     }
 }
@@ -1979,16 +1977,16 @@ static int net_video0_rec_start(struct intent *it)
 
     __this_net->net_state = VIDREC_STA_STARTING;
     if (!__this_net->net_v0_fbuf) {
-        __this_net->net_v0_fbuf = net_malloc(NET_VREC0_FBUF_SIZE);
+        __this_net->net_v0_fbuf = malloc(NET_VREC0_FBUF_SIZE);
         if (!__this_net->net_v0_fbuf) {
             puts("malloc v0_buf err\n\n");
             return -1;
         }
     }
     if (!__this_net->audio_buf) {
-        __this_net->audio_buf = net_malloc(NET_AUDIO_BUF_SIZE);
+        __this_net->audio_buf = malloc(NET_AUDIO_BUF_SIZE);
         if (!__this_net->audio_buf) {
-            net_free(__this_net->net_v0_fbuf);
+            free(__this_net->net_v0_fbuf);
             return -1;
         }
     }
@@ -2039,7 +2037,7 @@ static int net_video1_rec_start(struct intent *it)
 
 
     if (!__this_net->net_v0_fbuf) {
-        __this_net->net_v0_fbuf = net_malloc(NET_VREC0_FBUF_SIZE);
+        __this_net->net_v0_fbuf = malloc(NET_VREC0_FBUF_SIZE);
 
         if (!__this_net->net_v0_fbuf) {
             puts("malloc v1_buf err\n\n");
@@ -2047,10 +2045,10 @@ static int net_video1_rec_start(struct intent *it)
         }
     }
     if (!__this_net->audio_buf) {
-        __this_net->audio_buf = net_malloc(NET_AUDIO_BUF_SIZE);
+        __this_net->audio_buf = malloc(NET_AUDIO_BUF_SIZE);
 
         if (!__this_net->audio_buf) {
-            net_free(__this_net->net_v0_fbuf);
+            free(__this_net->net_v0_fbuf);
             return -1;
         }
     }
@@ -2083,7 +2081,7 @@ static int net_video2_rec_start(struct intent *it)
 
 
     if (!__this_net->net_v0_fbuf) {
-        __this_net->net_v0_fbuf = net_malloc(NET_VREC0_FBUF_SIZE);
+        __this_net->net_v0_fbuf = malloc(NET_VREC0_FBUF_SIZE);
 
         if (!__this_net->net_v0_fbuf) {
             puts("malloc v1_buf err\n\n");
@@ -2091,10 +2089,10 @@ static int net_video2_rec_start(struct intent *it)
         }
     }
     if (!__this_net->audio_buf) {
-        __this_net->audio_buf = net_malloc(NET_AUDIO_BUF_SIZE);
+        __this_net->audio_buf = malloc(NET_AUDIO_BUF_SIZE);
 
         if (!__this_net->audio_buf) {
-            net_free(__this_net->net_v0_fbuf);
+            free(__this_net->net_v0_fbuf);
             return -1;
         }
     }
@@ -2129,16 +2127,16 @@ static int net_video4_rec_start(struct intent *it)
 
     __this_net->net_state4 = VIDREC_STA_STARTING;
     if (!__this_net->net_v0_fbuf) {
-        __this_net->net_v0_fbuf = net_malloc(NET_VREC0_FBUF_SIZE);
+        __this_net->net_v0_fbuf = malloc(NET_VREC0_FBUF_SIZE);
         if (!__this_net->net_v0_fbuf) {
             puts("malloc v0_buf err\n\n");
             return -1;
         }
     }
     if (!__this_net->audio_buf) {
-        __this_net->audio_buf = net_malloc(NET_AUDIO_BUF_SIZE);
+        __this_net->audio_buf = malloc(NET_AUDIO_BUF_SIZE);
         if (!__this_net->audio_buf) {
-            net_free(__this_net->net_v0_fbuf);
+            free(__this_net->net_v0_fbuf);
             return -1;
         }
     }
@@ -2186,16 +2184,16 @@ static int net_video5_rec_start(struct intent *it)
 
     __this_net->net_state5 = VIDREC_STA_STARTING;
     if (!__this_net->net_v0_fbuf) {
-        __this_net->net_v0_fbuf = net_malloc(NET_VREC0_FBUF_SIZE);
+        __this_net->net_v0_fbuf = malloc(NET_VREC0_FBUF_SIZE);
         if (!__this_net->net_v0_fbuf) {
             puts("malloc v0_buf err\n\n");
             return -1;
         }
     }
     if (!__this_net->audio_buf) {
-        __this_net->audio_buf = net_malloc(NET_AUDIO_BUF_SIZE);
+        __this_net->audio_buf = malloc(NET_AUDIO_BUF_SIZE);
         if (!__this_net->audio_buf) {
-            net_free(__this_net->net_v0_fbuf);
+            free(__this_net->net_v0_fbuf);
             return -1;
         }
     }
@@ -2239,7 +2237,7 @@ static int net_video_rec_start(u8 mark)
     }
     puts("start net rec\n");
     if (!__this_net->net_v0_fbuf) {
-        __this_net->net_v0_fbuf = net_malloc(NET_VREC0_FBUF_SIZE);
+        __this_net->net_v0_fbuf = malloc(NET_VREC0_FBUF_SIZE);
 
         if (!__this_net->net_v0_fbuf) {
             puts("malloc v0_buf err\n\n");
@@ -2248,10 +2246,10 @@ static int net_video_rec_start(u8 mark)
 
     }
     if (!__this_net->audio_buf) {
-        __this_net->audio_buf = net_malloc(NET_AUDIO_BUF_SIZE);
+        __this_net->audio_buf = malloc(NET_AUDIO_BUF_SIZE);
 
         if (!__this_net->audio_buf) {
-            net_free(__this_net->net_v0_fbuf);
+            free(__this_net->net_v0_fbuf);
             return -ENOMEM;
         }
     }
@@ -3285,22 +3283,6 @@ void net_video_server_init(void)
     task_create(net_video_server_task, 0, "net_video_server");
 }
 __initcall(net_video_server_init);
-
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-//动态开关DDR: 本服务任务的TCB+栈在sdram ext堆, DDR下电前必须退出
-void net_video_server_unload(void)
-{
-    task_kill("net_video_server");
-    //kill路径走不到任务循环之后的os_mutex_del, 而mutex是static(不随sdram重载复位),
-    //不删除的话重建任务时os_mutex_create失败会导致任务直接退出
-    os_mutex_del(&net_vdrec_mutex, OS_DEL_ALWAYS);
-}
-
-void net_video_server_load(void)
-{
-    net_video_server_init();
-}
-#endif
 
 
 /*录像app的事件总入口*/

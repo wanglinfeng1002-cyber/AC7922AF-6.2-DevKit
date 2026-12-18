@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".eq_config.data.bss")
+#pragma data_seg(".eq_config.data")
+#pragma const_seg(".eq_config.text.const")
+#pragma code_seg(".eq_config.text")
 #endif
 
 #include "system/includes.h"
@@ -480,7 +480,7 @@ void set_global_gain(EQ_MODE mode, float global_gain)
  * */
 void eq_file_cfg_update(char *name, struct cfg_info *info)
 {
-    struct eq_tool *tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, info->size);
+    struct eq_tool *tab = zalloc(info->size);
     int len = jlstream_read_form_cfg_data(info, tab);
 
 #if 0
@@ -527,7 +527,7 @@ void eq_file_cfg_update(char *name, struct cfg_info *info)
         }
     }
 
-    media_free(tab);
+    free(tab);
 }
 
 /*

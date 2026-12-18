@@ -53,7 +53,6 @@ bool codex_sound_is_enabled(void);
 bool codex_sound_toggle_enabled(void);
 int codex_sound_get_volume_percent(void);
 void codex_sound_set_volume_percent(int percent);
-void codex_sound_save_volume_percent(void);
 
 #ifdef __cplusplus
 }

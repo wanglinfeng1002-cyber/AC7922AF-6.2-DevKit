@@ -1,6 +1,5 @@
 
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "SC1346_mipi_awb.h"
 
 static u8 awb_weight_cust[] = {

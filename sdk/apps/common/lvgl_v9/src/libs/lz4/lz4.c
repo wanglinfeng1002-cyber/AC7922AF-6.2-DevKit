@@ -225,9 +225,9 @@ void  LZ4_free(void *p);
 # define FREEMEM(p)        LZ4_free(p)
 #else
 # include <stdlib.h>   /* malloc, calloc, free */
-# define ALLOC(s)          ui_malloc(s)
-# define ALLOC_AND_ZERO(s) ui_calloc(1,s)
-# define FREEMEM(p)        ui_free(p)
+# define ALLOC(s)          malloc(s)
+# define ALLOC_AND_ZERO(s) calloc(1,s)
+# define FREEMEM(p)        free(p)
 #endif
 
 #if ! LZ4_FREESTANDING

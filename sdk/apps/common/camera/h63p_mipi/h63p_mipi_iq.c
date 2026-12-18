@@ -1,12 +1,6 @@
-/*****************************************************************************************
- *  File Name:  h63p_mipi_iq.c
- *  Created on: 2024/7/11
- *  Author:     xzpin
- ******************************************************************************************/
 
 #include "asm/isp_alg.h"
 #include "h63p_mipi_iq.h"
-
 static u8 gamma_65_65_plus_poly_40_70_192_200[256] = {
     0,   5,   9,  13,  16,  18,  21,  23,  25,  28,  30,  32,  34,  35,  37,  39,
     41,  42,  44,  46,  47,  49,  51,  52,  54,  55,  57,  58,  59,  61,  62,  64,
@@ -26,7 +20,7 @@ static u8 gamma_65_65_plus_poly_40_70_192_200[256] = {
     239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 251, 252, 253, 254, 255
 };
 
-static isp_iq_params_t h63p_mipi_iq_params = {
+static isp_iq_params_t H63P_MIPI_iq_params = {
     .blc = {
         0, 0, 0, 0,
     },
@@ -56,9 +50,8 @@ static isp_iq_params_t h63p_mipi_iq_params = {
     .md_level = 3,
 };
 
-void *h63p_mipi_get_iq_params()
+void *H63P_MIPI_get_iq_params()
 {
-    return (void *)&h63p_mipi_iq_params;
+    return (void *)&H63P_MIPI_iq_params;
 }
-
 

@@ -46,7 +46,6 @@ struct lv_disp_user_data_t {
     struct fb_map_user map1;
 };
 static lv_disp_t *lv_disp[2];
-static uint8_t *_ui_draw_buf = NULL;
 
 static u32 debug_draw_time_ms; //用于观察从开始渲染一帧开始到渲染完成一帧(推屏之前)需要的时间
 static u32 debug_draw_max_time_ms;//用于观察记录从绘制完第一帧的第一片后开始推屏到绘制完最后一片消耗的历史最长时间
@@ -163,7 +162,7 @@ static void lvgl_redraw_all_now()
 void lvgl_set_ui_flush_mode(u8 mode, void *buf1, void *buf2)
 {
 #if (LV_DISP_UI_FB_NUM == 0)
-
+    static uint8_t *_ui_draw_buf;
     void *p1 = NULL;
     void *p2 = NULL;
     struct lv_disp_user_data_t *_disp_fh = NULL;
@@ -177,7 +176,7 @@ void lvgl_set_ui_flush_mode(u8 mode, void *buf1, void *buf2)
         }
         //进入自刷模式
         if (mode == 2) {
-            _ui_draw_buf = ui_zalloc(LCD_W * LCD_H * LV_COLOR_DEPTH  / 8);
+            _ui_draw_buf = zalloc(LCD_W * LCD_H * LV_COLOR_DEPTH  / 8);
             printf("malloc ui draw buf %x\n", _ui_draw_buf);
             ASSERT(_ui_draw_buf, "ui self flush mode buffer malloc err!");
             lv_disp_draw_buf_user_config(_ui_draw_buf, NULL);
@@ -199,7 +198,7 @@ void lvgl_set_ui_flush_mode(u8 mode, void *buf1, void *buf2)
     } else {
         if (_ui_draw_buf) {
             printf("free ui draw buf %x\n", _ui_draw_buf);
-            ui_free(_ui_draw_buf);
+            free(_ui_draw_buf);
             _ui_draw_buf = NULL;
         }
         lv_disp_draw_buf_user_config(NULL, NULL);
@@ -311,9 +310,10 @@ lv_disp_t *lv_port_get_disp(uint8_t id)
 
 static void _lv_port_disp_prepare(u8 id, u16 disp_w, u16 disp_h)
 {
-    struct lv_disp_user_data_t *_disp_fh = (struct lv_disp_user_data_t *)ui_zalloc(sizeof(struct lv_disp_user_data_t));
 
-    lv_disp_drv_t *s_disp_drv = (lv_disp_drv_t *)ui_zalloc(sizeof(lv_disp_drv_t));    /*Descriptor of a display driver*/
+    struct lv_disp_user_data_t *_disp_fh = (struct lv_disp_user_data_t *)zalloc(sizeof(struct lv_disp_user_data_t));
+
+    lv_disp_drv_t *s_disp_drv = (lv_disp_drv_t *)zalloc(sizeof(lv_disp_drv_t));    /*Descriptor of a display driver*/
 
     /*-------------------------
      * Initialize your display by id
@@ -419,7 +419,6 @@ static void _lv_port_disp_prepare(u8 id, u16 disp_w, u16 disp_h)
     lv_timer_del(disp->refr_timer);
     disp->refr_timer = NULL;
 }
-
 void lv_port_disp_init(void)
 {
     _lv_port_disp_prepare(0, LCD_W, LCD_H);
@@ -591,46 +590,9 @@ static void disp_flush(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_
     lv_disp_flush_ready(disp_drv);
 }
 
-void lv_port_disp_uninit(void)
-{
-    for (int i = 0; i < 2; i++) {
-        lv_disp_t *d = lv_disp[i];
-        if (d == NULL) {
-            continue;
-        }
-        lv_disp_drv_t *drv = d->driver;
-        struct lv_disp_user_data_t *ud = (struct lv_disp_user_data_t *)drv->user_data;
-        if (ud) {
-            if (ud->fb) {
-                fb_draw_close(ud->fb);
-                ud->fb = NULL;
-            }
-            ui_free(ud);
-            drv->user_data = NULL;
-        }
-        if (drv->draw_ctx) {
-            if (drv->draw_ctx_deinit) {
-                drv->draw_ctx_deinit(drv, drv->draw_ctx);
-            }
-            lv_mem_free(drv->draw_ctx);
-            drv->draw_ctx = NULL;
-        }
-
-        lv_disp_remove(d);
-        ui_free(drv);
-        lv_disp[i] = NULL;
-    }
-
-    if (_ui_draw_buf) {
-        ui_free(_ui_draw_buf);
-        _ui_draw_buf = NULL;
-    }
-}
-
 #else /*Enable this file at the top*/
 
 /*This dummy typedef exists purely to silence -Wpedantic.*/
 typedef int keep_pedantic_happy;
-
 #endif /* USE_LVGL_V8_UI_DEMO */
 

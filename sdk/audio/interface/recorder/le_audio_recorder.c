@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 /*************************************************************************************************/
 /*!
 *  \file      le_audio_recorder.c
@@ -209,7 +203,7 @@ int le_audio_a2dp_recorder_open(u8 *btaddr, void *arg, void *le_audio)
     };
 
     if (!g_a2dp_recorder) {
-        g_a2dp_recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct le_audio_a2dp_recorder));
+        g_a2dp_recorder = zalloc(sizeof(struct le_audio_a2dp_recorder));
         if (!g_a2dp_recorder) {
             return -ENOMEM;
         }
@@ -241,7 +235,7 @@ int le_audio_a2dp_recorder_open(u8 *btaddr, void *arg, void *le_audio)
 
     if (err) {
         jlstream_release(g_a2dp_recorder->stream);
-        media_free(g_a2dp_recorder);
+        free(g_a2dp_recorder);
         g_a2dp_recorder = NULL;
         return err;
     }
@@ -273,7 +267,7 @@ void le_audio_a2dp_recorder_close(u8 *btaddr)
     a2dp_file_stop_abandon_data(g_a2dp_recorder);
 #endif
 
-    media_free(a2dp_recorder);
+    free(a2dp_recorder);
     g_a2dp_recorder = NULL;
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"a2dp_le_audio");
@@ -312,7 +306,7 @@ int le_audio_linein_recorder_open(void *params, void *le_audio, int latency)
     };
 
     if (!g_aux_recorder) {
-        g_aux_recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct le_audio_aux_recorder));
+        g_aux_recorder = zalloc(sizeof(struct le_audio_aux_recorder));
         if (!g_aux_recorder) {
             return -ENOMEM;
         }
@@ -341,7 +335,7 @@ int le_audio_linein_recorder_open(void *params, void *le_audio, int latency)
 
     if (err) {
         jlstream_release(g_aux_recorder->stream);
-        media_free(g_aux_recorder);
+        free(g_aux_recorder);
         g_aux_recorder = NULL;
         return err;
     }
@@ -360,7 +354,7 @@ void le_audio_linein_recorder_close(void)
         jlstream_release(aux_recorder->stream);
     }
 
-    media_free(aux_recorder);
+    free(aux_recorder);
     g_aux_recorder = NULL;
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"linein_le_audio");
@@ -390,7 +384,7 @@ int le_audio_iis_recorder_open(void *params, void *le_audio, int latency)
     };
 
     if (!g_iis_recorder) {
-        g_iis_recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct le_audio_iis_recorder));
+        g_iis_recorder = zalloc(sizeof(struct le_audio_iis_recorder));
         if (!g_iis_recorder) {
             return -ENOMEM;
         }
@@ -418,7 +412,7 @@ int le_audio_iis_recorder_open(void *params, void *le_audio, int latency)
     }
     if (err) {
         jlstream_release(g_iis_recorder->stream);
-        media_free(g_iis_recorder);
+        free(g_iis_recorder);
         g_iis_recorder = NULL;
         return err;
     }
@@ -436,7 +430,7 @@ void le_audio_iis_recorder_close(void)
         jlstream_release(iis_recorder->stream);
     }
 
-    media_free(iis_recorder);
+    free(iis_recorder);
     g_iis_recorder = NULL;
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"iis_le_audio");
 }
@@ -464,7 +458,7 @@ int le_audio_pc_recorder_open(void *params, void *le_audio, int latency, void *f
         .frame_dms = le_audio_fmt->frame_dms,
     };
     if (!g_pc_recorder) {
-        g_pc_recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct le_audio_pc_recorder));
+        g_pc_recorder = zalloc(sizeof(struct le_audio_pc_recorder));
         if (!g_pc_recorder) {
             return -ENOMEM;
         }
@@ -487,7 +481,7 @@ int le_audio_pc_recorder_open(void *params, void *le_audio, int latency, void *f
     }
     if (err) {
         jlstream_release(g_pc_recorder->stream);
-        media_free(g_pc_recorder);
+        free(g_pc_recorder);
         g_pc_recorder = NULL;
         return err;
     }
@@ -504,7 +498,7 @@ void le_audio_pc_recorder_close(void)
         jlstream_stop(pc_recorder->stream, 0);
         jlstream_release(pc_recorder->stream);
     }
-    media_free(pc_recorder);
+    free(pc_recorder);
     g_pc_recorder = NULL;
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"pc_le_audio");
 }
@@ -533,7 +527,7 @@ int le_audio_spdif_recorder_open(void *params, void *le_audio, int latency)
     };
 
     if (!g_spdif_recorder) {
-        g_spdif_recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct le_audio_spdif_recorder));
+        g_spdif_recorder = zalloc(sizeof(struct le_audio_spdif_recorder));
         if (!g_spdif_recorder) {
             return -ENOMEM;
         }
@@ -559,7 +553,7 @@ int le_audio_spdif_recorder_open(void *params, void *le_audio, int latency)
     }
     if (err) {
         jlstream_release(g_spdif_recorder->stream);
-        media_free(g_spdif_recorder);
+        free(g_spdif_recorder);
         g_spdif_recorder = NULL;
         return err;
     }
@@ -577,7 +571,7 @@ void le_audio_spdif_recorder_close(void)
         jlstream_release(spdif_recorder->stream);
     }
 
-    media_free(spdif_recorder);
+    free(spdif_recorder);
     g_spdif_recorder = NULL;
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"spdif_le_audio");
 }
@@ -606,7 +600,7 @@ int le_audio_fm_recorder_open(void *params, void *le_audio, int latency)
     };
 
     if (!g_fm_recorder) {
-        g_fm_recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct le_audio_fm_recorder));
+        g_fm_recorder = zalloc(sizeof(struct le_audio_fm_recorder));
         if (!g_fm_recorder) {
             return -ENOMEM;
         }
@@ -632,7 +626,7 @@ int le_audio_fm_recorder_open(void *params, void *le_audio, int latency)
     }
     if (err) {
         jlstream_release(g_fm_recorder->stream);
-        media_free(g_fm_recorder);
+        free(g_fm_recorder);
         g_fm_recorder = NULL;
         return err;
     }
@@ -650,7 +644,7 @@ void le_audio_fm_recorder_close(void)
         jlstream_release(fm_recorder->stream);
     }
 
-    media_free(fm_recorder);
+    free(fm_recorder);
     g_fm_recorder = NULL;
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"fm_le_audio");
 }
@@ -679,7 +673,7 @@ int le_audio_mic_recorder_open(void *params, void *le_audio, int latency)
         .frame_dms = le_audio_fmt->frame_dms,
     };
     if (!g_mic_recorder) {
-        g_mic_recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct le_audio_mic_recorder));
+        g_mic_recorder = zalloc(sizeof(struct le_audio_mic_recorder));
         if (!g_mic_recorder) {
             return -ENOMEM;
         }
@@ -737,7 +731,7 @@ int le_audio_mic_recorder_open(void *params, void *le_audio, int latency)
 __exit1:
     jlstream_release(g_mic_recorder->stream);
 __exit0:
-    media_free(g_mic_recorder);
+    free(g_mic_recorder);
     g_mic_recorder = NULL;
     return err;
 }
@@ -755,7 +749,7 @@ void le_audio_mic_recorder_close(void)
         jlstream_stop(mic_recorder->stream, 0);
         jlstream_release(mic_recorder->stream);
     }
-    media_free(mic_recorder);
+    free(mic_recorder);
     g_mic_recorder = NULL;
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"mic_le_audio");
 }

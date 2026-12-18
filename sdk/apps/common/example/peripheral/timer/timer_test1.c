@@ -4,8 +4,8 @@
 #include "asm/clock.h"
 
 /*
- * 用户只能选择：JL_TIMER4、JL_TIMER5
- * 使用定时器映射PWM时，不能用于定时
+ * 用户只能选择：JL_TIMER2、JL_TIMER3、JL_TIMER4、JL_TIMER5
+ * 使用定时器2或者3映射PWM时，不能用于定时
  */
 
 #ifdef  USE_TIMER_TEST1_DEMO

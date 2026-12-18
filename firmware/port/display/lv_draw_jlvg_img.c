@@ -5,6 +5,9 @@
 
 #if LV_USE_DRAW_JLVG
 #if (LV_USE_DRAW_JLVG_IMG_ENABLE == 1)
+#include "asm/dcache.h"
+#include "src/misc/lv_area_private.h"
+#include "src/draw/lv_draw_image_private.h"
 
 //#define LOG_TAG_CONST       UI
 #define LOG_TAG             "[lv_gpu]"
@@ -307,11 +310,11 @@ static void _jlvg_draw_image_normal_helper(lv_draw_unit_t *draw_unit, const lv_d
     lv_color_format_t img_cf = decoded->header.cf;
     uint32_t img_bytes_per_pixel = lv_color_format_get_size(img_cf);
     uint16_t clut_format = VGHW_CLUT_FORMAT_ARGB8888;
-    uint8_t *src_buf = img_buf;
-    uint8_t *src_clut = NULL;
+    const uint8_t *src_buf = img_buf;
+    const uint8_t *src_clut = NULL;
     uint32_t src_width = decoded->header.w;
     uint32_t src_height = decoded->header.h;
-    uint32_t src_size = src_width * src_height * img_bytes_per_pixel;
+    uint32_t src_size = (img_stride ? img_stride : src_width * img_bytes_per_pixel) * src_height;
     jlvg_hw_imageformat_t jlvg_img_cf = lv_jlvg_get_color_format(img_cf, NULL);
     bool has_indexed = (jlvg_img_cf >= VGHW_FORMAT_L8 && jlvg_img_cf <= VGHW_FORMAT_L1) ? true : false;
     if (compress_type == LV_COMPRESS_RLE) {
@@ -324,7 +327,7 @@ static void _jlvg_draw_image_normal_helper(lv_draw_unit_t *draw_unit, const lv_d
         if (has_indexed) {
             src_clut = (uint8_t *)src_buf + rle_info->lut_addr;
         }
-        src_buf = (uint8_t *)src_buf + rle_info->addr;
+        src_buf += rle_info->addr;
 
     } else {
         if (has_indexed) {
@@ -332,17 +335,22 @@ static void _jlvg_draw_image_normal_helper(lv_draw_unit_t *draw_unit, const lv_d
             src_buf += 1024;//256 * 4
         }
     }
-    if (src_clut) DcuFlushRegion((u32 *)src_clut, 1024);
-    if (src_buf && src_size) {
-        DcuFlushRegion((u32 *)src_buf, rle_en ? src_size : img_stride * src_height);
+    /* CPU decoders and animated frames can leave dirty source cache lines. */
+    if (compress_type == LV_COMPRESS_RLE) {
+        if (src_buf && src_size > 0) DcuFlushRegion((u32 *)src_buf, src_size);
+        if (has_indexed && src_clut && rle_info->lut_len > 0)
+            DcuFlushRegion((u32 *)src_clut, rle_info->lut_len);
+    } else if (img_buf) {
+        uint32_t flush_size = decoded->data_size ? decoded->data_size : src_size;
+        if (flush_size > 0) DcuFlushRegion((u32 *)img_buf, flush_size);
     }
-    jlvg_image_t *image = jlvg_image_create(src_buf, src_size, src_width, src_height, img_stride, jlvg_img_cf, rle_en, adr_mode, 1, 0);
+    jlvg_image_t *image = jlvg_image_create((uint8_t *)src_buf, src_size, src_width, src_height, img_stride, jlvg_img_cf, rle_en, adr_mode, 1, 0);
     /* 🎨 像素艺术: 应用层调 lv_image_set_antialias(img,false) 关闭抗锯齿时, 硬件
      *    GPU 默认走 BILINEAR 滤波让像素模糊, 切到 NONANTIALIASED (NEAREST) 保持锐利 */
     if (!dsc->antialias) {
         jlvg_image_set_quality(image, VGHW_IMAGE_QUALITY_NONANTIALIASED);
     }
-    jlvg_image_set_clut(image, src_clut, clut_format);
+    jlvg_image_set_clut(image, (uint8_t *)src_clut, clut_format);
     uint8_t blend_mode = lv_jlvg_get_blend_mode(dsc->blend_mode, NULL);
     //printf("img info : src_width = %d; src_height = %d; src_size = %d; img_stride = %d.", src_width, src_height, src_size, img_stride);
 
@@ -356,7 +364,7 @@ static void _jlvg_draw_image_normal_helper(lv_draw_unit_t *draw_unit, const lv_d
         paint_color.a = dsc->opa;
         jlvg_color_premultiply(&paint_color);    // 填充像素预乘
         jlvg_paint_color_init(&paint, paint_color);
-        jlvg_draw_image_with_paint(g_jlvg, &draw_area, image, &paint, &image2surface, &surface2paint, blend_mode, 0);
+        jlvg_draw_image_with_paint(g_jlvg, &draw_area, image, (jlvg_paint_t *)&paint, &image2surface, &surface2paint, blend_mode, 0);
     } else {
         jlvg_draw_image(g_jlvg, &draw_area, image, &image2surface, blend_mode);
     }

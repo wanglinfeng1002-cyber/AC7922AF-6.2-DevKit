@@ -38,7 +38,6 @@ typedef struct {
     lv_thread_t thread;
     lv_thread_sync_t sync;
     volatile bool inited;
-    volatile bool exit_status;
 #endif
 } lv_draw_jldma2d_unit_t;
 

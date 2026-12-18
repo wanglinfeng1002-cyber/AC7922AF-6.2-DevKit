@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".effects_adj.data.bss")
+#pragma data_seg(".effects_adj.data")
+#pragma const_seg(".effects_adj.text.const")
+#pragma code_seg(".effects_adj.text")
 #endif
 
 #include "system/includes.h"
@@ -64,14 +64,25 @@ struct eff_list_entry {
     struct eff_online_packet *packet;
 };
 
-static struct list_head eff_hdl_eq_head = LIST_HEAD_INIT(eff_hdl_eq_head);
-static struct list_head eff_hdl_head = LIST_HEAD_INIT(eff_hdl_head);
+struct eff_list {
+    struct list_head head;            //链表头
+};
+static struct eff_list eff_hdl_eq = {0};
+static struct eff_list eff_hdl = {0};
 
 static spinlock_t eff_lock[2];
+static int eff_list_init(void)
+{
+    INIT_LIST_HEAD(&eff_hdl_eq.head);
+    INIT_LIST_HEAD(&eff_hdl.head);
+    spin_lock_init(&eff_lock[0]);
+    spin_lock_init(&eff_lock[1]);
+    return 0;
+}
+__initcall(eff_list_init);
 
 static u32 total_buf = 0;
-
-static void effects_adj_printf(void)
+static void effects_adj_printf()
 {
     log_debug(">>>>>total_buf adj buf %d bytes>>>>>\n", total_buf);
 }
@@ -91,10 +102,10 @@ static void eq_list_entry_update(struct eq_list_entry *hdl, struct eff_online_pa
                 } else {
                     total_buf = 0;
                 }
-                media_free(hdl->tab);
+                free(hdl->tab);
             }
             int sizet = sizeof(struct eq_online) + data[3] * sizeof(struct eq_seg_info);
-            hdl->tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizet);
+            hdl->tab = zalloc(sizet);
             total_buf += sizet;
         }
 
@@ -146,10 +157,10 @@ static void eq_list_entry_update(struct eq_list_entry *hdl, struct eff_online_pa
                 } else {
                     total_buf = 0;
                 }
-                media_free(hdl->tab);
+                free(hdl->tab);
             }
             int sizet = sizeof(struct eq_online) + eq.param.seg_num * sizeof(struct eq_seg_info);
-            hdl->tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizet);
+            hdl->tab = zalloc(sizet);
             total_buf += sizet;
 
             hdl->tab->global_gain = global_gain;
@@ -180,10 +191,10 @@ static void eff_list_entry_update(struct eff_list_entry *hdl, struct eff_online_
             } else {
                 total_buf = 0;
             }
-            media_free(hdl->packet);
+            free(hdl->packet);
         }
         hdl->len = size;
-        hdl->packet = media_malloc(AUD_MODULE_AUDIO_EFFECTS_DEV, size);
+        hdl->packet = zalloc(size);
         total_buf += size;
     }
     hdl->packet->cmd = ep->cmd;
@@ -239,9 +250,9 @@ static void eff_entry_add(void *packet, u32 size, int *ret, int *start, int *end
         if (ep->par.uuid == NODE_UUID_MDRC) {// 特殊类型，通过cmd记录差异点
             private_type = eff_get_privete_type(ep);
         }
-        if (!list_empty(&eff_hdl_head)) {
+        if (!list_empty(&eff_hdl.head)) {
             struct eff_list_entry *hdl;
-            list_for_each_entry(hdl, &eff_hdl_head, entry) {
+            list_for_each_entry(hdl, &eff_hdl.head, entry) {
                 eff_get_node_name(hdl, src_name);
                 log_debug("cmd 0x%x hdl->hdl->packet->cmd 0x%x", ep->cmd, hdl->packet->cmd);
                 if ((hdl->packet->par.uuid == ep->par.uuid) && !strncmp(src_name, name, strlen(name))) { //查询已存在,更新参数
@@ -257,18 +268,18 @@ static void eff_entry_add(void *packet, u32 size, int *ret, int *start, int *end
         }
         //查询未存在，记录参数，并add到链表
         int sizet =  sizeof(struct eff_list_entry);
-        struct eff_list_entry *hdl = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizet);
+        struct eff_list_entry *hdl = zalloc(sizet);
         total_buf += sizet;
         hdl->private_type = private_type;
         eff_list_entry_update(hdl, ep, size);
-        list_add(&hdl->entry, &eff_hdl_head);
+        list_add(&hdl->entry, &eff_hdl.head);
         log_debug("node add %x", ep->par.uuid);
         spin_unlock(&eff_lock[0]);
     } else {
         spin_lock(&eff_lock[1]);
-        if (!list_empty(&eff_hdl_eq_head)) { //非空
+        if (!list_empty(&eff_hdl_eq.head)) { //非空
             struct eq_list_entry *hdl;
-            list_for_each_entry(hdl, &eff_hdl_eq_head, entry) {
+            list_for_each_entry(hdl, &eff_hdl_eq.head, entry) {
                 if ((hdl->tab->uuid == ep->par.uuid) && !strncmp(hdl->tab->name, name, 16)) { //查询已存在,更新参数
                     eq_list_entry_update(hdl, ep, size, ret, start, end);
                     log_debug("eq_list upadate");
@@ -279,15 +290,15 @@ static void eff_entry_add(void *packet, u32 size, int *ret, int *start, int *end
         }
         //查询未存在，记录参数，并add到链表
         int sizet =  sizeof(struct eq_list_entry);
-        struct eq_list_entry *hdl = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizet);
+        struct eq_list_entry *hdl = zalloc(sizet);
         total_buf += sizet;
         int default_section = 10;
         sizet = sizeof(struct eq_online) + default_section * sizeof(struct eq_seg_info);
-        hdl->tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizet);
+        hdl->tab = zalloc(sizet);
         total_buf += sizet;
         hdl->tab->seg_num = default_section;
         eq_list_entry_update(hdl, ep, size, ret, start, end);
-        list_add(&hdl->entry, &eff_hdl_eq_head);
+        list_add(&hdl->entry, &eff_hdl_eq.head);
         log_debug("eq_list add");
         spin_unlock(&eff_lock[1]);
     }
@@ -305,9 +316,9 @@ static int get_eff_online_param(u32 _uuid, char *name, void *packet)
 
     if ((uuid != NODE_UUID_EQ) && (uuid != NODE_UUID_SOF_EQ)) {
         spin_lock(&eff_lock[0]);
-        if (!list_empty(&eff_hdl_head)) { //非空
+        if (!list_empty(&eff_hdl.head)) { //非空
             struct eff_list_entry *hdl;
-            list_for_each_entry(hdl, &eff_hdl_head, entry) {
+            list_for_each_entry(hdl, &eff_hdl.head, entry) {
                 eff_get_node_name(hdl, src_name);
                 if ((hdl->packet->par.uuid == uuid) && !strncmp(src_name, name, strlen(name))) {
                     if (!eff_check_mdrc_private_type(hdl, uuid,  private_type)) {
@@ -331,9 +342,9 @@ static int get_eff_online_param(u32 _uuid, char *name, void *packet)
         spin_unlock(&eff_lock[0]);
     } else {
         spin_lock(&eff_lock[1]);
-        if (!list_empty(&eff_hdl_eq_head)) { //非空
+        if (!list_empty(&eff_hdl_eq.head)) { //非空
             struct eq_list_entry *hdl;
-            list_for_each_entry(hdl, &eff_hdl_eq_head, entry) {
+            list_for_each_entry(hdl, &eff_hdl_eq.head, entry) {
                 if ((hdl->tab->uuid == uuid) && !strncmp(hdl->tab->name, name, 16)) {
                     struct eq_online *tar = (struct eq_online *)packet;
                     tar->is_bypass = hdl->tab->is_bypass;
@@ -524,7 +535,7 @@ static int check_eff_node_online_support(struct eff_online_packet *ep, u8 sq)
 static void eq_fast_update(char *name, u8 type, int start, int end, u16 uuid)
 {
     struct eq_tool *tab = NULL;
-    struct eq_online *online_parm = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizeof(struct eq_online) + sizeof(struct eq_seg_info) * AUDIO_EQ_MAX_SECTION);
+    struct eq_online *online_parm = zalloc(sizeof(struct eq_online) + sizeof(struct eq_seg_info) * AUDIO_EQ_MAX_SECTION);
     if (online_parm) {
         online_parm->uuid = uuid;
         memcpy(online_parm->name, name, strlen(name));
@@ -532,13 +543,13 @@ static void eq_fast_update(char *name, u8 type, int start, int end, u16 uuid)
         if (online_ret) {
             int seg_size = sizeof(struct eq_seg_info) * online_parm->seg_num;
             int sizet = sizeof(struct eq_tool) + seg_size;
-            tab = media_zalloc(AUD_MODULE_AUDIO_EFFECTS_DEV, sizet);
+            tab = zalloc(sizet);
             tab->is_bypass = online_parm->is_bypass;
             tab->global_gain = online_parm->global_gain;
             tab->seg_num = online_parm->seg_num;
             memcpy(tab->seg, online_parm->seg, sizeof(struct eq_seg_info)*tab->seg_num);
         }
-        media_free(online_parm);
+        free(online_parm);
     }
     if (!tab) {
         return;
@@ -565,7 +576,7 @@ static void eq_fast_update(char *name, u8 type, int start, int end, u16 uuid)
             jlstream_set_node_param(uuid, name, &eff, sizeof(eff));//更新滤波器系数
         }
     }
-    media_free(tab);
+    free(tab);
 }
 
 static s32 eff_online_update_base(void *packet, u32 size, u8 sq)
@@ -671,13 +682,13 @@ static s32 eff_online_update(void *packet, u32 size, u8 sq)
                     log_error("eff_struct_len error offset %d size %d", offset, size);
                     break;
                 }
-                new_ep = (struct eff_online_packet *)media_malloc(AUD_MODULE_AUDIO_EFFECTS_DEV, eff_struct_len + 4);//struct eff_struct结构长度 + cmd长度
+                new_ep = (struct eff_online_packet *)zalloc(eff_struct_len + 4);//struct eff_struct结构长度 + cmd长度
                 if (new_ep) {//重组packet并做更新
                     /* printf("offset %d ,size %d, eff_struct_len %d\n", offset, size, eff_struct_len); */
                     new_ep->cmd = EFF_ADJ_CMD;
                     memcpy((void *)&new_ep->par, &next_node[2], eff_struct_len);
                     eff_online_update_base((void *)new_ep, eff_struct_len + 4, sq);
-                    media_free(new_ep);
+                    free(new_ep);
                     new_ep = NULL;
                     next_node = &next_node[eff_struct_len + 2]; //取下一个节点的数据地址
                     offset += (eff_struct_len + 2);//struct eff_struct长度+ 2byte len

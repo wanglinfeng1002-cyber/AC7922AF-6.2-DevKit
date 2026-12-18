@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".net_player.data.bss")
+#pragma data_seg(".net_player.data")
+#pragma const_seg(".net_player.text.const")
+#pragma code_seg(".net_player.text")
 #endif
 #include "net_file_player.h"
 #include "os/os_api.h"
@@ -63,11 +63,11 @@ static void net_player_free(struct net_file_player *player)
             player->net_lrc_file = NULL;
         }
         if (player->break_point_flag == 1) {
-            media_free(player->break_point);
+            free(player->break_point);
             player->break_point = NULL;
             player->break_point_flag = 0;
         }
-        media_free(player);
+        free(player);
 #if FILE_DEC_DEST_PLAY || FILE_DEC_REPEAT_EN
         if (g_file_player.cur_player == player) {
             g_file_player.cur_player = NULL;
@@ -863,7 +863,7 @@ __exit0:
     return err;
 }
 
-static int __net_player_init(struct net_file_player *player, void *net_file, struct audio_dec_breakpoint *dbp)
+static int net_player_init(struct net_file_player *player, void *net_file, struct audio_dec_breakpoint *dbp)
 {
     player->ref         = 1;
     player->net_file    = net_file;
@@ -872,7 +872,7 @@ static int __net_player_init(struct net_file_player *player, void *net_file, str
     player->coexist     = STREAM_COEXIST_AUTO;
 
     if (dbp == NULL) {
-        player->break_point = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct audio_dec_breakpoint) + BREAKPOINT_DATA_LEN);
+        player->break_point = zalloc(sizeof(struct audio_dec_breakpoint) + BREAKPOINT_DATA_LEN);
         player->break_point->data_len = BREAKPOINT_DATA_LEN;
         player->break_point_flag = 1;
     } else {
@@ -917,12 +917,12 @@ static struct net_file_player *net_player_create(const char *url, struct audio_d
         return NULL;
     }
 
-    player = media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(*player));
+    player = zalloc(sizeof(*player));
     if (!player) {
         return NULL;
     }
 
-    __net_player_init(player, net_file, dbp);
+    net_player_init(player, net_file, dbp);
 
     return player;
 }
@@ -1076,7 +1076,7 @@ int net_music_lrc_analysis_start(void *lrc_info, const char *url, struct net_fil
     parm.url = url;
     //网络缓冲buf大小
     parm.cbuf_size = 4 * 1024;
-    parm.net_buf = media_malloc(AUD_MODULE_AUDIO_PLAYER, parm.cbuf_size);
+    parm.net_buf = malloc(parm.cbuf_size);
     //设置网络下载超时
     parm.timeout_millsec = 10000;
 
@@ -1099,12 +1099,13 @@ int net_music_lrc_analysis_start(void *lrc_info, const char *url, struct net_fil
     return -1;
 }
 
-int net_player_init(void)
+static int __net_player_init(void)
 {
     INIT_LIST_HEAD(&g_file_player.head);
     os_mutex_create(&g_file_player.mutex);
     return 0;
 }
+__initcall(__net_player_init);
 
 #if (TCFG_LEA_BIG_CTRLER_TX_EN || TCFG_LEA_BIG_CTRLER_RX_EN || TCFG_LEA_CIG_CENTRAL_EN || TCFG_LEA_CIG_PERIPHERAL_EN) || \
     (TCFG_LE_AUDIO_APP_CONFIG & (LE_AUDIO_AURACAST_SOURCE_EN | LE_AUDIO_JL_AURACAST_SOURCE_EN)) || \

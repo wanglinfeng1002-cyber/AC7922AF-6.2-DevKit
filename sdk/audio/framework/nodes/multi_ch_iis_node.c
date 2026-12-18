@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "jlstream.h"
 #include "media/audio_base.h"
 #include "sync/audio_syncts.h"
@@ -39,6 +33,7 @@ extern const float const_out_dev_pns_time_ms;
 #define IIS_USE_DOUBLE_BUF_MODE_EN 0
 #endif
 
+
 #define MASTER_IIS_DEBUG 0
 
 
@@ -68,8 +63,19 @@ struct iis_node_hdl {
     struct audio_iis_channel_attr attr;
     struct iis_ch_hdl iis[4];
 };
-
+struct miis_gloabl_hdl {
+    struct list_head head;
+};
 static OS_MUTEX hw_mutex[2];
+static int miis_global_hdl_init()
+{
+    os_mutex_create(&hw_mutex[0]);
+    os_mutex_create(&hw_mutex[1]);
+    return 0;
+}
+early_initcall(miis_global_hdl_init);
+
+
 
 struct iis_write_cb_t {
     u8 scene;
@@ -78,7 +84,12 @@ struct iis_write_cb_t {
     void (*write_callback)(void *buf, int len);
 };
 
-static struct list_head iis_gloabl_hdl_head = LIST_HEAD_INIT(iis_gloabl_hdl_head);
+struct iis_gloabl_hdl_t {
+    u8 init;
+    struct list_head head;
+};
+
+static struct iis_gloabl_hdl_t iis_gloabl_hdl;
 
 static void iis_adapter_fade_in(struct iis_node_hdl *hdl, void *buf, int len, u8 ch_idx)
 {
@@ -96,6 +107,7 @@ static void iis_adapter_fade_in(struct iis_node_hdl *hdl, void *buf, int len, u8
             iis->iis_ch.fade_out = 0;
         }
     }
+
 }
 
 static int iis_adpater_detect_multi_timestamp(struct iis_node_hdl *hdl, struct stream_frame *frame, u8 ch_idx)
@@ -228,39 +240,47 @@ syncts_start:
 
 void muliti_ch_iis_node_write_callback_add(const char *name, u8 scene, void (*cb)(void *, int))
 {
-    struct iis_write_cb_t *bulk = media_zalloc(AUD_MODULE_ALNK, sizeof(struct iis_write_cb_t));
+    if (!iis_gloabl_hdl.init) {
+        iis_gloabl_hdl.init = 1;
+        INIT_LIST_HEAD(&iis_gloabl_hdl.head);
+    }
+    struct iis_write_cb_t *bulk = zalloc(sizeof(struct iis_write_cb_t));
     bulk->name = name;
     bulk->write_callback = cb;
     bulk->scene = scene;
-    list_add(&bulk->entry, &iis_gloabl_hdl_head);
+    list_add(&bulk->entry, &iis_gloabl_hdl.head);
 }
 
 void muliti_ch_iis_node_write_callback_del(const char *name)
 {
     struct iis_write_cb_t *bulk;
     struct iis_write_cb_t *temp;
-
-    list_for_each_entry_safe(bulk, temp, &iis_gloabl_hdl_head, entry) {
+    list_for_each_entry_safe(bulk, temp, &iis_gloabl_hdl.head, entry) {
         if (!strcmp(bulk->name, name)) {
             list_del(&bulk->entry);
-            media_free(bulk);
+            free(bulk);
         }
     }
 }
+
+
+
 
 static void muliti_ch_iis_node_write_callback_deal(u8 scene, struct stream_frame *frame)
 {
     struct iis_write_cb_t *bulk;
     struct iis_write_cb_t *temp;
-
-    list_for_each_entry_safe(bulk, temp, &iis_gloabl_hdl_head, entry) {
-        if (bulk->write_callback) {
-            if ((bulk->scene == scene) || (bulk->scene == 0XFF)) {
-                bulk->write_callback(frame->data, frame->len);
+    if (iis_gloabl_hdl.init) {
+        list_for_each_entry_safe(bulk, temp, &iis_gloabl_hdl.head, entry) {
+            if (bulk->write_callback) {
+                if ((bulk->scene == scene) || (bulk->scene == 0XFF)) {
+                    bulk->write_callback(frame->data, frame->len);
+                }
             }
         }
     }
 }
+
 
 static int iis_detect_multi_timestamp(struct iis_node_hdl *hdl, struct stream_frame *frame)
 {
@@ -310,9 +330,9 @@ static int iis_detect_multi_timestamp(struct iis_node_hdl *hdl, struct stream_fr
 
 static int iis_multi_write(struct iis_node_hdl *hdl)
 {
-    int *data = media_malloc(AUD_MODULE_ALNK, sizeof(int) * 4);
-    int *remain = media_malloc(AUD_MODULE_ALNK, sizeof(int) * 4);
-    int *wlen = media_malloc(AUD_MODULE_ALNK, sizeof(int) * 4);
+    int *data = zalloc(sizeof(int) * 4);
+    int *remain = zalloc(sizeof(int) * 4);
+    int *wlen = zalloc(sizeof(int) * 4);
 
     struct multi_ch mch = {0};
     for (int i = 0; i < 4; i++) {
@@ -335,16 +355,15 @@ static int iis_multi_write(struct iis_node_hdl *hdl)
             }
         }
     }
-    media_free(data);
-    media_free(remain);
-    media_free(wlen);
+    free(data);
+    free(remain);
+    free(wlen);
     if (num == hdl->hw_ch_num) { //未消耗完
         return 0;
     }
 
     return 1;
 }
-
 static int iis_free(struct iis_node_hdl *hdl, struct stream_frame *frame, u8 ch_idx)
 {
     struct iis_ch_hdl *iis = &hdl->iis[ch_idx];
@@ -355,6 +374,7 @@ static int iis_free(struct iis_node_hdl *hdl, struct stream_frame *frame, u8 ch_
     return 0;
 }
 
+static int iis_ioc_get_delay(struct iis_node_hdl *hdl, struct audio_iis_channel *ch);
 __NODE_CACHE_CODE(iis)
 static int iis_iport_write(struct stream_iport *iport, struct stream_note *note)
 {
@@ -395,6 +415,7 @@ static int iis_iport_write(struct stream_iport *iport, struct stream_note *note)
     //多通道写数
     ret = iis_multi_write(hdl);
 
+
     for (int i = 0; i < 4; i++) {
         if (hdl->iis[i].frame) {
             iis_free(hdl, hdl->iis[i].frame, i);
@@ -430,6 +451,8 @@ static u8 scene_cfg_index_get(u8 scene)
     }
 }
 
+
+static int iis_ioc_get_delay(struct iis_node_hdl *hdl, struct audio_iis_channel *ch);
 __NODE_CACHE_CODE(iis)
 static void iis_handle_frame(struct stream_iport *iport, struct stream_note *note)
 {
@@ -462,6 +485,7 @@ static void iis_handle_frame(struct stream_iport *iport, struct stream_note *not
     }
     os_mutex_post(&hw_mutex[hdl->module_idx]);
 
+
     int ret = 0;
     /*
      * 遍历iport
@@ -478,6 +502,8 @@ static void iis_handle_frame(struct stream_iport *iport, struct stream_note *not
             }
         } while (_iport != iport);
     } while (ret);
+
+
 }
 
 static int iis_ioc_get_delay(struct iis_node_hdl *hdl, struct audio_iis_channel *ch)
@@ -563,6 +589,8 @@ static int iis_ioc_negotiate(struct stream_iport *iport, int nego_state)
 
     return ret;
 }
+
+
 
 static void iis_adapter_open_iport(struct stream_iport *iport)
 {
@@ -675,13 +703,12 @@ static void iis_ioc_stop(struct stream_iport *iport)
 
 static int iis_adapter_syncts_ioctl(struct stream_iport *iport, struct audio_syncts_ioc_params *params)
 {
+
     struct iis_node_hdl *hdl = (struct iis_node_hdl *)iport->node->private_data;
     struct iis_ch_hdl *iis = &hdl->iis[iport->id];
-
     if (!params) {
         return 0;
     }
-
     switch (params->cmd) {
     case AUDIO_SYNCTS_MOUNT_ON_SNDPCM:
         log_debug("=====iis node name: %s, ch[%d]\n", hdl->name, iport->id);
@@ -691,6 +718,7 @@ static int iis_adapter_syncts_ioctl(struct stream_iport *iport, struct audio_syn
         if (iis->reference_network == 0xff) {
             iis->reference_network = params->data[2];
         }
+
         break;
     case AUDIO_SYNCTS_UMOUNT_ON_SNDPCM:
         os_mutex_pend(&hw_mutex[hdl->module_idx], 0);
@@ -759,6 +787,7 @@ static int iis_adapter_ioctl(struct stream_iport *iport, int cmd, int arg)
     return ret;
 }
 
+
 static int iis_adapter_bind(struct stream_node *node, u16 uuid)
 {
     struct iis_node_hdl *hdl = (struct iis_node_hdl *)node->private_data;
@@ -768,15 +797,9 @@ static int iis_adapter_bind(struct stream_node *node, u16 uuid)
     hdl->iis[2].reference_network = 0xff;
     hdl->iis[3].reference_network = 0xff;
 
-    if (!os_mutex_valid(&hw_mutex[0])) {
-        os_mutex_create(&hw_mutex[0]);
-    }
-    if (!os_mutex_valid(&hw_mutex[1])) {
-        os_mutex_create(&hw_mutex[1]);
-    }
-
     return 0;
 }
+
 
 static void iis_adapter_release(struct stream_node *node)
 {

@@ -265,8 +265,7 @@ typedef struct os_tcb {
 
     u8          OSCoreAffinity;          /* core */
 
-    u8          fork_thread;
-    u8          stack_in_ext_memory;
+    u8 fork_thread;
     u16           OSTCBDlyOri;
     OS_STK        *OSTCBStkTos;
     int *pid;

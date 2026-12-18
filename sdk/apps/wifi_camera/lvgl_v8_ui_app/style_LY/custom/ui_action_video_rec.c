@@ -9,11 +9,9 @@
 #include "asm/includes.h"
 #include "app_database.h"
 #include "action.h"
-#include "lcd_config.h"
 
 unsigned char rec_running = 0;
 char video_rec_car_num[64];
-extern const int config_ext_memory_manager_enable;
 static struct tm rec_running_time = { 0 };
 int target_time = 0;
 static int count = 0;
@@ -119,7 +117,7 @@ void rec_tell_app_exit_menu(void)
     printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
     int err;
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     it->data = "exitMENU";
     err = app_send_message(APP_MSG_REC_CHANGE_STATUS, 1, it);
@@ -133,7 +131,7 @@ int rec_ask_app_open_menu(void)
 {
     int err;
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
 
     it->data = "opMENU:";
@@ -158,7 +156,7 @@ int rec_ask_app_open_menu(void)
 static void rec_set_file_lock(void)
 {
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     printf("it:%p", it);
     printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
@@ -750,7 +748,7 @@ int rec_set_config(char *label, uint32_t value)
 #if !LV_USE_GUIBUILDER_SIMULATOR
     printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
     struct intent *it = NULL;
-    it = ui_malloc(sizeof(struct intent));
+    it = malloc(sizeof(struct intent));
     init_intent(it);
     it->data = label;
     it->exdata = value;

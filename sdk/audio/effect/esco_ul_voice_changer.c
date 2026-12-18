@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".esco_ul_voice_changer.data.bss")
+#pragma data_seg(".esco_ul_voice_changer.data")
+#pragma const_seg(".esco_ul_voice_changer.text.const")
+#pragma code_seg(".esco_ul_voice_changer.text")
 #endif
 
 #include "audio_voice_changer_api.h"
