@@ -2,11 +2,7 @@
  *
  * 💽 Codex Pet 驱动 U 盘 - 杰理 AC7923A 适配版
  *
- * 源工程 (ESP32-P4) 用 TinyUSB MSC 把一个 4 MB FAT 分区 (assets) 暴露成
- * "Sila USB 工具盘": Mac 上位机源码与安装脚本、Windows 副屏签名驱动、说明文件。
- * 杰理这边 SDK 的 MSD 层 (apps/common/usb/device/msd.c) 只认块设备接口, 所以:
- *   - 构建期 tools/build-udisk.py 把 host/udisk 打成只读 FAT12 镜像
- *     assets/udisk/udisk.img, 随 -res cfg 进固件资源区, 路径见 UDISK_IMAGE_PATH;
+ * 只读卷提供整合驱动下载指引，光盘同时承载字体和许可。
  *   - 本文件把 只读磁盘镜像包装成块设备 "codex_udisk", 由 task_pc.c 注册为
  *     MSD 的唯一 LUN, 读请求走 fseek/fread (资源区可能加密, 不能直接读 Flash);
  *   - 镜像只读: ioctl 报告写保护, MSD 在 MODE SENSE 里置 WP 位, 主机会把卷挂成

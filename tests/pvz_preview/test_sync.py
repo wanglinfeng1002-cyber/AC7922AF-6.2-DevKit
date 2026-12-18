@@ -58,6 +58,27 @@ class SyncTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 sync.find_cdc_port()
 
+    def test_write_all_sends_full_chunk_without_1k_slicing(self):
+        payload = bytes(range(256)) * 128  # 32 KiB
+        calls = []
+        cdc = sync.RawCdc.__new__(sync.RawCdc)
+        cdc.buf = bytearray()
+        if sync.os.name == "nt":
+            class FakeK32:
+                def WriteFile(self, handle, chunk, length, written_ref, ov):
+                    calls.append(length)
+                    written_ref._obj.value = length
+                    return 1
+            cdc._handle = 1
+            cdc._k32 = FakeK32()
+            cdc.write_all(payload)
+        else:
+            cdc.fd = 99
+            with patch.object(sync.select, "select", return_value=([], [99], [])), \
+                 patch.object(sync.os, "write", side_effect=lambda fd, mv: (calls.append(len(mv)), len(mv))[1]):
+                cdc.write_all(payload)
+        self.assertEqual(calls, [32768])
+
 
 if __name__ == "__main__":
     unittest.main()

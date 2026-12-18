@@ -4,15 +4,22 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
+import ctypes
 import glob
 import hashlib
 import os
 from pathlib import Path
+import re
 import select
 import struct
-import termios
 import time
+
+if os.name != "nt":
+    import fcntl
+    import termios
+else:
+    fcntl = None
+    termios = None
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SD_DIR = REPO_ROOT / "output" / "pvz_sd" / "pvz"
@@ -30,7 +37,15 @@ def find_cdc_port() -> str:
 
 class RawCdc:
     def __init__(self, path: str):
+        self.buf = bytearray()
+        if os.name == "nt":
+            self._init_win32(path)
+        else:
+            self._init_posix(path)
+
+    def _init_posix(self, path: str) -> None:
         self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        self._handle = None
         try:
             fcntl.ioctl(self.fd, termios.TIOCEXCL)
         except OSError:
@@ -43,14 +58,85 @@ class RawCdc:
         a[6][termios.VTIME] = 0
         termios.tcsetattr(self.fd, termios.TCSANOW, a)
         termios.tcflush(self.fd, termios.TCIOFLUSH)
-        self.buf = bytearray()
+
+    def _init_win32(self, path: str) -> None:
+        self.fd = -1
+        if not re.fullmatch(r"COM[0-9]+", path, re.IGNORECASE):
+            raise RuntimeError(f"无效串口名：{path}")
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._k32 = k32
+        INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+        handle = k32.CreateFileW(f"\\\\.\\{path}", 0xC0000000, 0, None, 3, 0, None)
+        if handle == INVALID_HANDLE_VALUE or not handle:
+            raise OSError(ctypes.get_last_error(), f"无法打开串口 {path}")
+        self._handle = handle
+        try:
+            class DCB(ctypes.Structure):
+                _fields_ = [
+                    ("DCBlength", ctypes.c_uint32), ("BaudRate", ctypes.c_uint32),
+                    ("Flags", ctypes.c_uint32), ("wReserved", ctypes.c_uint16),
+                    ("XonLim", ctypes.c_uint16), ("XoffLim", ctypes.c_uint16),
+                    ("ByteSize", ctypes.c_uint8), ("Parity", ctypes.c_uint8),
+                    ("StopBits", ctypes.c_uint8), ("XonChar", ctypes.c_char),
+                    ("XoffChar", ctypes.c_char), ("ErrorChar", ctypes.c_char),
+                    ("EofChar", ctypes.c_char), ("EvtChar", ctypes.c_char),
+                    ("wReserved1", ctypes.c_uint16),
+                ]
+
+            class COMMTIMEOUTS(ctypes.Structure):
+                _fields_ = [
+                    ("ReadIntervalTimeout", ctypes.c_uint32),
+                    ("ReadTotalTimeoutMultiplier", ctypes.c_uint32),
+                    ("ReadTotalTimeoutConstant", ctypes.c_uint32),
+                    ("WriteTotalTimeoutMultiplier", ctypes.c_uint32),
+                    ("WriteTotalTimeoutConstant", ctypes.c_uint32),
+                ]
+
+            dcb = DCB(DCBlength=ctypes.sizeof(DCB))
+            if k32.GetCommState(handle, ctypes.byref(dcb)):
+                dcb.BaudRate = 460800
+                dcb.ByteSize = 8
+                dcb.Parity = 0
+                dcb.StopBits = 0
+                dcb.Flags = 1 | (1 << 4) | (1 << 12)
+                k32.SetCommState(handle, ctypes.byref(dcb))
+            # MAXDWORD/MAXDWORD/150: return immediately as soon as any byte arrives
+            # (never stall 20ms waiting for 4096 bytes after a 13-byte PVZACK).
+            timeouts = COMMTIMEOUTS(0xFFFFFFFF, 0xFFFFFFFF, 150, 0, 5000)
+            k32.SetCommTimeouts(handle, ctypes.byref(timeouts))
+            k32.PurgeComm(handle, 0x0C)
+            k32.EscapeCommFunction(handle, 5)  # SETDTR
+            k32.EscapeCommFunction(handle, 3)  # SETRTS
+            time.sleep(0.15)
+        except Exception:
+            k32.CloseHandle(handle)
+            self._handle = None
+            raise
 
     def close(self) -> None:
-        if self.fd >= 0:
+        if os.name == "nt":
+            if getattr(self, "_handle", None):
+                self._k32.EscapeCommFunction(self._handle, 6)  # CLRDTR
+                self._k32.CloseHandle(self._handle)
+                self._handle = None
+        elif self.fd >= 0:
             os.close(self.fd)
             self.fd = -1
 
     def write_all(self, data: bytes, timeout: float = 15.0) -> None:
+        if os.name == "nt":
+            view = bytes(data)
+            sent = 0
+            written = ctypes.c_uint32(0)
+            while sent < len(view):
+                chunk = view[sent:]
+                ok = self._k32.WriteFile(
+                    self._handle, chunk, len(chunk), ctypes.byref(written), None
+                )
+                if not ok or written.value == 0:
+                    raise OSError(ctypes.get_last_error(), f"USB write failed at {sent}/{len(view)}")
+                sent += written.value
+            return
         view = memoryview(data)
         sent = 0
         end = time.monotonic() + timeout
@@ -62,17 +148,17 @@ class RawCdc:
             if not w:
                 continue
             try:
-                n = os.write(self.fd, view[sent: sent + 1024])
+                n = os.write(self.fd, view[sent:])
             except BlockingIOError:
                 continue
             if n <= 0:
                 raise IOError("USB write returned 0")
             sent += n
-            if sent < len(view):
-                time.sleep(0.0004)
 
     def readline(self, timeout: float = 15.0) -> str:
         end = time.monotonic() + timeout
+        rx_buf = ctypes.create_string_buffer(4096) if os.name == "nt" else None
+        got = ctypes.c_uint32(0) if os.name == "nt" else None
         while True:
             nl = self.buf.find(b"\n")
             if nl >= 0:
@@ -84,6 +170,13 @@ class RawCdc:
             rem = end - time.monotonic()
             if rem <= 0:
                 raise TimeoutError("USB read timeout waiting for PVZ response")
+            if os.name == "nt":
+                ok = self._k32.ReadFile(self._handle, rx_buf, 4096, ctypes.byref(got), None)
+                if not ok:
+                    raise OSError(ctypes.get_last_error(), "USB read failed")
+                if got.value > 0:
+                    self.buf.extend(rx_buf.raw[:got.value])
+                continue
             r, _, _ = select.select([self.fd], [], [], min(0.25, rem))
             if not r:
                 continue

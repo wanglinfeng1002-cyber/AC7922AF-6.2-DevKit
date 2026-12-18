@@ -103,7 +103,11 @@ static bool commit_install(const char *root,const char *target,const char *stage
     if(!ok || !read_install(journal,&check) || memcmp(&check,&job,sizeof(job))) return false;
     bool old=asset_exists(target);
     if(old && !rename_asset(root,target,"PVZSYNC.BAK")) return false;
-    if(!rename_asset(root,stage,name) || !installed(target,&job)) return false;
+    if(!rename_asset(root,stage,name)) return false;
+    if(!installed(target,&job)) {
+        if(!old) remove_asset(root,target);
+        return false;
+    }
     if(old && !remove_asset(root,backup)) return false;
     return remove_asset(root,journal);
 }

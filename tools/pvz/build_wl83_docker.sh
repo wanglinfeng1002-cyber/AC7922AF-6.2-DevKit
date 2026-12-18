@@ -3,11 +3,12 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-TOOLCHAIN_DIR=${AC792_TOOLCHAIN_DIR:?Set AC792_TOOLCHAIN_DIR to your JieLi Linux toolchain directory}
-JLTOOLS_DIR=${AC792_JLTOOLS_DIR:?Set AC792_JLTOOLS_DIR to your Linux isd_download directory}
+cd "$ROOT"
+TOOLCHAIN_DIR=${AC792_TOOLCHAIN_DIR:?Set AC792_TOOLCHAIN_DIR to the Linux PI32 toolchain directory}
+JLTOOLS_DIR=${AC792_JLTOOLS_DIR:?Set AC792_JLTOOLS_DIR to the Linux packaging tools directory}
 IMAGE=${AC792_BUILD_IMAGE:-jieli-ac792:latest}
 JOBS=${JOBS:-8}
-MISANS_TTF=${MISANS_TTF:-${COVERDESK_MISANS_TTF:-$ROOT/assets/MiSans-Medium.ttf}}
+MISANS_TTF=${COVERDESK_MISANS_TTF:-$ROOT/firmware/codex_pet/shared_fonts/MiSans-Medium.ttf}
 
 [[ -x "$TOOLCHAIN_DIR/pi32v2/bin/clang" ]] || { echo "Missing clang in $TOOLCHAIN_DIR"; exit 1; }
 [[ -x "$JLTOOLS_DIR/isd_download" ]] || { echo "Missing isd_download in $JLTOOLS_DIR"; exit 1; }
@@ -80,6 +81,19 @@ docker run --rm --network none --platform linux/amd64 \
         rm -f text.bin data.bin dcache_ram_data.bin video_ram_data.bin ram0_data.bin
         cp /opt/jltools/isd_download /opt/jltools/fw_add /opt/jltools/ufw_maker .
         chmod +x isd_download fw_add ufw_maker
+    '
+
+python3 - <<'PY'
+from pathlib import Path
+import build
+tools = [name.removesuffix(".exe") for name in (*build.PACK_TOOLS, "fw_add", "ufw_maker")]
+build.prepare_product_app(Path(".build/pvz/pack"), tools)
+PY
+
+docker run --rm --network none --platform linux/amd64 \
+    -v "$ROOT:/work" "$IMAGE" \
+    bash -euo pipefail -c '
+        cd /work/.build/pvz/pack
         ./isd_download isd_config.ini -gen2 -tonorflash -dev wl83 -boot 0x103000 -div1 \
             -uboot uboot.boot -app app.bin cfg_tool.bin \
             -res cfg stream.bin -tone tone_zh.cfg -extend-bin \
@@ -98,3 +112,4 @@ assert data[4:8] == b"0.01", f"Invalid VID header at [4:8]: {data[4:8]!r}"
 shutil.copyfile(src, dst)
 print(f"OK: {dst} ({len(data):,} bytes, VID={data[4:8].decode()}, sha256={hashlib.sha256(data).hexdigest()[:16]})")
 PY
+python3 "$ROOT/build.py" --check-sdk

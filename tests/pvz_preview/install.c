@@ -54,13 +54,14 @@ static bool name_allowed(const char *p) { return !strcmp(p,"bg.bin"); }
 #define flen(f) ((f)->n)
 #define fread(p,s,n,f) (memcpy(p,(f)->data,n),(n))
 #define fwrite(p,s,n,f) write_node(p,n,f)
-#define fclose(f) ((void)(f),0)
+static int close_node(node_t *f) { (void)f; return 0; }
+#define fclose(f) close_node(f)
 #define f_flush_wbuf(root) ((void)(root))
 #define f_free_cache(root) ((void)(root))
 #include "pvz_install.inc"
 int main(void)
 {
-    for(int i=0;i<=6;i++) {
+    for(volatile int i=0;i<=6;i++) {
         memset(files,0,sizeof(files));
         files[STAGE]=(node_t){{2},4};
         files[LIVE]=(node_t){{1},4};
@@ -75,7 +76,7 @@ int main(void)
         check(files[LIVE].n==4 && files[LIVE].data[0]==((i==1 || i==2 || i==6) ? 1 : 2));
         check(!files[OLD].n && !files[JOURNAL].n);
     }
-    /* Do not accept a different payload under the final name. */
+    /* Do not accept a different payload under the final name (both replace & fresh install). */
     memset(files,0,sizeof(files));
     files[LIVE]=(node_t){{1},4};
     files[STAGE]=(node_t){{2},4};
@@ -83,5 +84,10 @@ int main(void)
     check(!commit_install("","bg.bin","PVZSYNC.TMP","bg.bin",4,wrong));
     check(recover_install("") && files[LIVE].data[0]==1);
     check(!files[OLD].n && !files[JOURNAL].n);
-    puts("PASS: TF replacement, five power cuts, failed rename and idempotent recovery");
+
+    memset(files,0,sizeof(files));
+    files[STAGE]=(node_t){{2},4};
+    check(!commit_install("","bg.bin","PVZSYNC.TMP","bg.bin",4,wrong));
+    check(recover_install("") && !files[LIVE].n && !files[OLD].n && !files[JOURNAL].n);
+    puts("PASS: TF replacement, fresh corrupt rollback, five power cuts, failed rename and idempotent recovery");
 }

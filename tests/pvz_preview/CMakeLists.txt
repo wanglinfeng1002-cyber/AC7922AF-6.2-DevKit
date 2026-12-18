@@ -23,7 +23,7 @@ target_include_directories(pvz_lv PUBLIC "${LV}")
 target_compile_options(pvz_lv PRIVATE -O2 -Wno-error=implicit-function-declaration)
 
 set(PVZ_SRCS
-    lvgl_pc.c
+    ../lvgl_preview/lvgl_pc.c
     "${APP}/pvz_game.c"
     "${APP}/pvz_sound.c"
     "${APP}/pvz_ui.c"
@@ -53,7 +53,7 @@ target_include_directories(pvz_install_test PRIVATE "${APP}")
 target_compile_options(pvz_install_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME pvz_install_recovery COMMAND pvz_install_test)
 
-if(UNIX)
+if(UNIX OR WIN32)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         add_test(NAME pvz_cdc_protocol COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/test_sync.py")

@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT))
 import build
 from web_package import PREFIX
 
-# 本项目工作台已配对的样机。其他工位通过两个命令行参数指定自己的配对。
-BENCH_PAIR = ("AF-5321ABCDBD08BE1AFFFFFFFF", "500317791063631C")
+# 烧录前请用命令行同时指定本人配对板的两个序列号。未指定时拒绝写入。
+BENCH_PAIR = ("", "")
 BOOT_IDS = (0x4C4A, 0x2942)
 
 
@@ -178,7 +178,7 @@ def download_snapshot(target):
 
 
 def program(target, assistant_id, device_serial, verify_wifi=False):
-    build.check_flash_host()
+    build.check_flash_host(target)
     if verify_wifi:
         raise ValueError("Wi-Fi verification is unavailable for this firmware")
     with download_snapshot(target) as (pack, expected):
@@ -190,20 +190,11 @@ def program_snapshot(target, assistant_id, device_serial, verify_wifi, pack, exp
     from jl_session import DebugSession
     from usb_topology import inventory
 
-    if target in ("workspace", "aquarium"):
+    if target == "pvz":
         ids = re.findall(re.escape(PREFIX) + rb"[0-9a-f]{20}\|", (pack / "app.bin").read_bytes())
         if len(ids) != 1:
-            raise RuntimeError("缺少本次工作台固件的构建标识")
-        ready = {"aquarium": "[Aquarium] ready 1280x452",
-                 "workspace": "Codex Pet UI 初始化完成"}
-        markers = [ids[0].decode(), ready[target]]
-        if target == "aquarium":
-            markers.extend(("[Aquarium] backdrop=animated RGB565",
-                            "[Aquarium] plant motion=continuous subpixel sway cache=ready", "[Aquarium] fish=painted 8 poses",
-                            "[Aquarium] crab and clam=painted 13 poses", "[Aquarium] catalogue=29 species painted reactions=44",
-                            "[Aquarium] sunlight=synchronized refraction cache=ready",
-                            "[Aquarium] controls=left-edge drawer, top-edge fish quantities",
-                            "[Aquarium] shark=painted jaw and sinking bone, width=332", "[Aquarium] animation "))
+            raise RuntimeError("未找到唯一固件构建标识")
+        markers = [ids[0].decode(), "[PvZ] ready 1280x452"]
     elif target == "codex_pet":
         markers = ["[HW_TEST]"]
     else:
@@ -224,13 +215,13 @@ def program_snapshot(target, assistant_id, device_serial, verify_wifi, pack, exp
             restart(session)
             time.sleep(3)
         runtime = check_port(inventory(), assistant, device_serial, False)
-        if target == "aquarium" and not runtime:
+        if target == "pvz" and not runtime:
             deadline = time.monotonic() + 17
             while not runtime and time.monotonic() < deadline:
                 time.sleep(0.1)
                 runtime = check_port(inventory(), assistant, device_serial, False)
             if not runtime:
-                name = "Aquarium"
+                name = "植物大战僵尸"
                 raise RuntimeError(f"未捕获配对 {name} 的运行态 USB，无法确认自动烧录目标")
         port = location_paths(runtime) if runtime else None
         if not runtime:
@@ -262,9 +253,8 @@ def program_snapshot(target, assistant_id, device_serial, verify_wifi, pack, exp
                     or b"Download completed" not in run.stdout or output.read_bytes() != expected):
                 raise RuntimeError("下载结果、Flash UUID 或写入镜像与目标不符")
         wait_for_log(session, restart(session), markers, verify_wifi=verify_wifi,
-                     check_display=target == "aquarium",
-                     first_frame="[Aquarium] first frame submitted" if target == "aquarium"
-                     else "[DevKit] first frame submitted")
+                     check_display=target == "pvz",
+                     first_frame="[PvZ] first frame submitted")
         print("已核对目标 DevKit、完整镜像和复位后的应用启动日志。")
     finally:
         session.disconnect()
@@ -272,12 +262,13 @@ def program_snapshot(target, assistant_id, device_serial, verify_wifi, pack, exp
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=("workspace", "codex_pet", "aquarium", "test"))
+    parser.add_argument("target", choices=build.BUILD_TARGETS)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--verify-wifi", action="store_true")
+    parser.set_defaults(verify_wifi=False)
     parser.add_argument("--assistant-serial")
     parser.add_argument("--device-serial")
     opts = parser.parse_args()
+    opts.target = build.TARGET_ALIASES.get(opts.target, opts.target)
     if bool(opts.assistant_serial) != bool(opts.device_serial):
         parser.error("请同时指定助手和 DevKit 的序列号")
     aid, uid = (opts.assistant_serial, opts.device_serial) if opts.assistant_serial else BENCH_PAIR

@@ -41,10 +41,14 @@ CODEX_DOWNLOAD_ARGS = (
 )
 
 
+DEFAULT_TARGET = "pvz"
+TARGET_ALIASES = {}
 IMAGE_NAMES = {
+    "codex_pet": CODEX_IMAGE_NAME,
     "pvz": "AC7922AF_DevKit_PvZ_full.bin",
     "test": TEST_IMAGE_NAME,
 }
+BUILD_TARGETS = (*TARGET_ALIASES, *IMAGE_NAMES)
 
 
 def check_sdk():
@@ -125,7 +129,7 @@ def check_product_partitions(ini: Path, target: str):
         return
     expected = {
         b"FLASH_SIZE": b"16M",
-        b"PID": b"FRENIX_CHIP62" if target in ("workspace", "aquarium", "pvz") else b"AC792N_STORY",
+        b"PID": b"FRENIX_CHIP62" if target == "pvz" else b"AC792N_STORY",
         b"VM_ADR": b"0xC00000", b"VM_LEN": b"40K", b"VM_OPT": b"1",
         b"BTIF_ADR": b"0xC0A000", b"BTIF_LEN": b"0x1000", b"BTIF_OPT": b"1",
         b"PETA_ADR": b"0xC10000", b"PETA_LEN": b"0x3E0000", b"PETA_OPT": b"1",
@@ -137,21 +141,7 @@ def check_product_partitions(ini: Path, target: str):
             raise RuntimeError(f"目标 {target} 的分区配置不匹配: {name.decode('ascii')}")
 
 
-AQUARIUM_SD_ASSET_MAP = (
-    *((f"aq_scene{i}{wing}.bin", f"scene{i}{wing}.bin")
-      for wing in ("", "r", "s") for i in range(12, 19)),
-    ("aq_fish.bin", "fish.bin"),
-    ("aq_species.bin", "species.bin"),
-    ("aq_benthic.bin", "benthic.bin"),
-    ("aq_shark.bin", "shark.bin"),
-    ("aq_fish25d.bin", "fish25d.bin"),
-    ("aq_dave.bin", "dave.bin"),
-    ("aq_mermaid.bin", "mermaid.bin"),
-    ("aq_dance.bin", "dance.bin"),
-)
-
-
-def redact_aquarium_wifi_logs(app: Path):
+def redact_wifi_logs(app: Path):
     # The precompiled WL83 radio library prints credentials on every retry.
     # Remove only its password conversions before computing the application ID.
     # Preserve string length, trailing conversions and all section offsets.
@@ -160,12 +150,12 @@ def redact_aquarium_wifi_logs(app: Path):
                 b"wifi_module_enter_ap_mode->%s, %s"):
         data = data.replace(old, old[:-2] + b"**")
     if re.search(rb"(?:pwd=|password=|wifi_module_enter_\w+_mode->%s,\s*)%s", data, re.I):
-        raise RuntimeError("Wi-Fi credential diagnostic remains in aquarium image")
+        raise RuntimeError("Wi-Fi credential diagnostic remains in product image")
     app.write_bytes(data)
 
 
 def pack_pvz_font(directory: Path, filename: str = "pvz_misans.ttf"):
-    from tools.pack_misans import resolve_font_path, subset_ttf_keep_gids
+    from tools.game_fonts.pack_misans import resolve_font_path, subset_ttf_keep_gids
 
     source = "".join((CODEX_APP / "pvz" / name).read_text(encoding="utf-8")
                      for name in ("pvz_game.c", "pvz_ui.c"))
@@ -176,7 +166,7 @@ def pack_pvz_font(directory: Path, filename: str = "pvz_misans.ttf"):
 
 
 def stage_pvz_sd_assets(sd_root: Path) -> Path:
-    from tools.pack_misans import resolve_font_path
+    from tools.game_fonts.pack_misans import resolve_font_path
 
     assets_dir = CODEX_APP / "pvz" / "assets"
     target_dir = sd_root / "pvz"
@@ -197,6 +187,17 @@ def stage_pvz_sd_assets(sd_root: Path) -> Path:
     return target_dir
 
 
+def prepare_product_app(pack: Path, pack_tools):
+    """Windows 和容器使用同一流程生成应用标识。"""
+    cfg = pack / "cfg"
+    redact_wifi_logs(pack / "app.bin")
+    from web_package import stamp_application
+    names = (*pack_tools, "isd_config.ini", "isd_config_loader.ini", "stream.bin", "tone_zh.cfg")
+    inputs = [(name, pack / name) for name in names]
+    inputs.extend((p.relative_to(pack).as_posix(), p) for p in cfg.rglob("*") if p.is_file())
+    stamp_application(pack, inputs)
+
+
 def build_target(tool_dir: Path, jobs: int, target: str):
     pack = pack_dir(target)
     output_directory(pack.parent)
@@ -214,7 +215,7 @@ def build_target(tool_dir: Path, jobs: int, target: str):
     subprocess.run([str(utils / "make.exe"), *args, "build", "LINK_AT=1", f"-j{jobs}",
                     f"TOOL_DIR={tool_dir.as_posix()}", f"BUILD_DIR={objects.as_posix()}",
                     f"OUT_ELF={elf.as_posix()}", f"PACK_DIR={pack.as_posix()}",
-                    f"AQUARIUM=0",
+                    "AQUARIUM=0",
                     f"PVZ={int(target == 'pvz')}",
                     f"DEVKIT_WORKSPACE={int(target == 'pvz')}"],
                    cwd=cwd, env=env, check=True)
@@ -229,14 +230,16 @@ def build_target(tool_dir: Path, jobs: int, target: str):
         for name in ("cfg_tool.bin", "stream.bin", "tone_zh.cfg"):
             shutil.copyfile(CODEX_ASSETS / "pack" / name, pack / name)
         cfg = pack / "cfg"
-        redact_aquarium_wifi_logs(app)
-        pack_pvz_font(cfg, "pvz_misans.ttf")
-        stage_pvz_sd_assets(output_directory(ROOT / "output") / "pvz_sd")
-        from web_package import stamp_application
-        names = (*pack_tools, "isd_config.ini", "isd_config_loader.ini", "stream.bin", "tone_zh.cfg")
-        inputs = [(name, pack / name) for name in names]
-        inputs.extend((p.relative_to(pack).as_posix(), p) for p in cfg.rglob("*") if p.is_file())
-        stamp_application(pack, inputs)
+        if target == "pvz":
+            pack_pvz_font(cfg, "pvz_misans.ttf")
+            stage_pvz_sd_assets(output_directory(ROOT / "output") / "pvz_sd")
+        else:
+            shutil.copytree(SDK_PACK_TOOLS / "cfg", cfg)
+            for mp3 in (CODEX_ASSETS / "sounds").glob("*.mp3"):
+                shutil.copyfile(mp3, cfg / mp3.name)
+            shutil.copyfile(CODEX_ASSETS / "udisk" / "udisk.img", cfg / "udisk.img")
+        if target == "pvz":
+            prepare_product_app(pack, pack_tools)
 
     name = IMAGE_NAMES[target]
     image = pack / name
@@ -263,9 +266,9 @@ def build_screen_test(tool_dir: Path, jobs: int):
     return build_target(tool_dir, jobs, "test")
 
 
-def check_flash_host():
-    """在任何设备枚举或复位前检查导致两次蓝屏的 Windows 驱动。"""
-    if os.name != "nt":
+def check_flash_host(target=None):
+    """为仍启用 Windows 驱动预检的构建目标检查主机状态。"""
+    if target == "pvz" or os.name != "nt":
         return
     import ctypes
     import time
@@ -328,18 +331,20 @@ def flash_device(target, assistant_serial=None, device_serial=None, verify_wifi=
 
 
 def main():
-    parser = argparse.ArgumentParser(description="编译/烧录 AC7922AF DevKit 《植物大战僵尸》宽屏原生固件（pvz 分支）")
-    parser.add_argument("--target", choices=("pvz", "test"), default="pvz",
-                        help="构建目标：pvz（默认植物大战僵尸原生固件）、test（彩条/触摸最小测试）")
+    parser = argparse.ArgumentParser(description="AC7922AF 6.2 英寸 · 植物大战僵尸")
+    parser.add_argument("--target", choices=BUILD_TARGETS, default=DEFAULT_TARGET,
+                        help="默认 pvz（植物大战僵尸），test 为彩条触摸测试")
     parser.add_argument("--tool-dir", type=Path, default=default_tool_dir(),
                         help="PI32 编译工具链 bin 目录")
     parser.add_argument("-j", "--jobs", type=int, default=8, help="并行编译线程数")
     parser.add_argument("--flash", action="store_true", help="编译完成后自动烧录并重启设备")
     parser.add_argument("--check-sdk", action="store_true", help="仅校验官方 V3.1.9 SDK，不编译")
-    parser.add_argument("--web-package", action="store_true", help="生成网页升级包")
+    parser.add_argument("--web-package", action="store_true", help="生成芯萌网页升级包")
+    parser.set_defaults(verify_wifi=False)
     parser.add_argument("--assistant-serial", help="已配对的 CH32 助手序列号")
     parser.add_argument("--device-serial", help="对应 DevKit 的 USB 运行态序列号")
     args = parser.parse_args()
+    args.target = TARGET_ALIASES.get(args.target, args.target)
     if args.check_sdk:
         if args.flash or args.web_package:
             parser.error("--check-sdk cannot be combined with --flash or --web-package")
@@ -348,10 +353,10 @@ def main():
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     if args.web_package and args.target != "pvz":
-        parser.error("--web-package requires --target pvz")
+        parser.error("--web-package 仅支持 植物大战僵尸")
 
     if args.flash:
-        check_flash_host()
+        check_flash_host(args.target)
 
     tool_dir = args.tool_dir.resolve()
     if not (tool_dir / "clang.exe").is_file():
@@ -372,7 +377,7 @@ def main():
     finally:
         check_sdk()
     if args.flash:
-        flash_device(args.target, args.assistant_serial, args.device_serial, False)
+        flash_device(args.target, args.assistant_serial, args.device_serial, args.verify_wifi)
 
 
 if __name__ == "__main__":

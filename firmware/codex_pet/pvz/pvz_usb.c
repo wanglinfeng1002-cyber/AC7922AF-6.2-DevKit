@@ -19,7 +19,10 @@ static const usb_dev pvz_usb_id = 1;
 enum {
     PVZ_USB_IDLE_MS = 60,
     PVZ_USB_ACTIVE_MS = 4,
+    PVZ_USB_RX_MS = 1,
     PVZ_USB_CHUNK = 32768,
+    PVZ_SHA_CHUNK = 32768,
+    PVZ_SHA_YIELD_BYTES = 524288,
     PVZ_USB_MAX_FILE = 12 * 1024 * 1024,
     PVZ_USB_TIMEOUT_MS = 15000
 };
@@ -45,6 +48,7 @@ typedef struct {
     uint32_t expected_size;
     uint32_t received;
     uint8_t expected_sha[32];
+    Sha256Context rx_sha;
     uint8_t *buf;
     size_t buf_used;
     FILE *fp;
@@ -138,18 +142,23 @@ static bool file_sha256(const char *path, uint32_t *out_size, uint8_t out_hash[3
         fclose(fp);
         return false;
     }
-    uint8_t *tmp = (uint8_t *)malloc(8192);
+    size_t buf_sz = PVZ_SHA_CHUNK;
+    uint8_t *tmp = (uint8_t *)malloc(buf_sz);
     if (!tmp) {
-        fclose(fp);
-        return false;
+        buf_sz = 8192u;
+        tmp = (uint8_t *)malloc(buf_sz);
+        if (!tmp) {
+            fclose(fp);
+            return false;
+        }
     }
     Sha256Context ctx;
     sha256Init(&ctx);
     uint32_t left = sz;
-    unsigned chunks = 0;
+    uint32_t since_yield = 0;
     bool ok = true;
     while (left > 0) {
-        size_t want = left < 8192u ? (size_t)left : 8192u;
+        size_t want = left < (uint32_t)buf_sz ? (size_t)left : buf_sz;
         int got = fread(tmp, 1, (u32)want, fp);
         if (got <= 0 || (size_t)got > want) {
             ok = false;
@@ -157,7 +166,11 @@ static bool file_sha256(const char *path, uint32_t *out_size, uint8_t out_hash[3
         }
         sha256Update(&ctx, tmp, (unsigned)got);
         left -= (uint32_t)got;
-        if ((++chunks & 3u) == 0u) msleep(1);
+        since_yield += (uint32_t)got;
+        if (since_yield >= PVZ_SHA_YIELD_BYTES) {
+            since_yield = 0;
+            msleep(1);
+        }
     }
     fclose(fp);
     free(tmp);
@@ -183,6 +196,7 @@ bool pvz_recover_assets(void)
 static bool finalize_locked(char *err_out, size_t err_cap)
 {
     if (g_usb.buf_used > 0) {
+        sha256Update(&g_usb.rx_sha, g_usb.buf, (unsigned)g_usb.buf_used);
         int wr = fwrite(g_usb.buf, 1, (u32)g_usb.buf_used, g_usb.fp);
         if (wr != (int)g_usb.buf_used) {
             snprintf(err_out, err_cap, "sd_write_tail");
@@ -200,36 +214,47 @@ static bool finalize_locked(char *err_out, size_t err_cap)
         return false;
     }
 
-    uint32_t actual_sz = 0;
-    uint8_t actual_sha[32];
-    if (!file_sha256(g_usb.stage_path, &actual_sz, actual_sha)) {
-        snprintf(err_out, err_cap, "verify_read");
-        return false;
-    }
-    if (actual_sz != g_usb.expected_size || memcmp(actual_sha, g_usb.expected_sha, 32) != 0) {
+    uint8_t rx_hash[32];
+    sha256Final(&g_usb.rx_sha, rx_hash);
+    if (memcmp(rx_hash, g_usb.expected_sha, 32) != 0) {
         snprintf(err_out, err_cap, "checksum");
         return false;
     }
 
+    /* Confirm stage size & format header before renaming; full on-disk SD
+     * readback SHA-256 runs once inside commit_install() right after rename. */
+    FILE *fp = fopen(g_usb.stage_path, "r");
+    if (!fp) {
+        snprintf(err_out, err_cap, "verify_read");
+        return false;
+    }
+    u32 actual_sz = flen(fp);
+    if (actual_sz != g_usb.expected_size) {
+        fclose(fp);
+        snprintf(err_out, err_cap, "checksum");
+        return false;
+    }
     if (strcmp(g_usb.target_name, "misans.ttf")) {
-        FILE *fp = fopen(g_usb.stage_path, "r");
         uint32_t n = actual_sz < PVZ_USB_CHUNK ? actual_sz : PVZ_USB_CHUNK;
-        bool valid = fp && fread(g_usb.buf, 1, n, fp) == (int)n &&
+        bool valid = fread(g_usb.buf, 1, n, fp) == (int)n &&
                      pvz_validate_art(g_usb.target_name, g_usb.buf, n, actual_sz);
-        if (fp) fclose(fp);
+        fclose(fp);
         if (!valid) {
             snprintf(err_out, err_cap, "format");
             return false;
         }
+    } else {
+        fclose(fp);
     }
+
+    free(g_usb.buf);
+    g_usb.buf = NULL;
     if (!commit_install(g_usb.sd_root, g_usb.target_path, g_usb.stage_path,
-                        g_usb.target_name, actual_sz, actual_sha)) {
+                        g_usb.target_name, actual_sz, g_usb.expected_sha)) {
         bool recovered = recover_install(g_usb.sd_root);
         snprintf(err_out, err_cap, "%s", recovered ? "install" : "recovery_pending");
         return false;
     }
-    free(g_usb.buf);
-    g_usb.buf = NULL;
     g_usb.rx_active = false;
     g_usb.stage_path[0] = '\0';
     return true;
@@ -323,6 +348,35 @@ static void handle_cmd(const char *cmd)
         usb_reply(resp);
         return;
     }
+    if (!strncmp(cmd, "PVZDEL ", 7)) {
+        const char *name = cmd + 7;
+        if (!name_allowed(name)) {
+            usb_reply("PVZERR name\n");
+            return;
+        }
+        if (!storage_device_ready()) {
+            usb_reply("PVZERR no_sd\n");
+            return;
+        }
+        abort_upload();
+        uint32_t gen = codex_sd0_generation();
+        if (!codex_sd0_font_lock(gen)) {
+            usb_reply("PVZERR sd_changed\n");
+            return;
+        }
+        const char *root = codex_sd_root_path();
+        if (!root || strncmp(root, "storage/sd0/", 12) || !recover_install(root)) {
+            codex_sd0_font_unlock();
+            usb_reply("PVZERR recovery_pending\n");
+            return;
+        }
+        char path[96];
+        snprintf(path, sizeof(path), "%spvz/%s", root, name);
+        bool ok = !asset_exists(path) || remove_asset(root, path);
+        codex_sd0_font_unlock();
+        usb_reply(ok ? "PVZOK deleted\n" : "PVZERR delete\n");
+        return;
+    }
     if (!strncmp(cmd, "PVZPUT ", 7)) {
         char name[32] = {0}, sha_hex[72] = {0}, extra = 0;
         unsigned sz = 0;
@@ -392,6 +446,7 @@ static void handle_cmd(const char *cmd)
         g_usb.received = 0;
         g_usb.buf_used = 0;
         memcpy(g_usb.expected_sha, sha, 32);
+        sha256Init(&g_usb.rx_sha);
         g_usb.rx_active = true;
         g_usb.last_rx_ms = lv_tick_get();
         snprintf(resp, sizeof(resp), "PVZREADY %u\n", (unsigned)PVZ_USB_CHUNK);
@@ -439,6 +494,7 @@ static void consume_bytes(const uint8_t *data, size_t len)
                     printf("[PvZ USB] sync failed %s: %s\n", name_copy, err);
                 }
             } else if (g_usb.buf_used == PVZ_USB_CHUNK) {
+                sha256Update(&g_usb.rx_sha, g_usb.buf, (unsigned)g_usb.buf_used);
                 if (!codex_sd0_font_lock(g_usb.generation)) {
                     abort_upload();
                     usb_reply("PVZERR sd_changed\n");
@@ -493,18 +549,34 @@ static void poll_usb(lv_timer_t *timer)
     }
     if (now_session & 1u) {
         uint8_t pkt[512];
-        unsigned max_pkts = g_usb.rx_active ? 64u : 16u;
+        unsigned max_pkts = g_usb.rx_active ? 128u : 16u;
+        /* Binary memcpy drains the 2x512B USB double-buffer faster than the
+         * host submits the next HS microframe or Win32 WriteFile IRP. Bridge
+         * short inter-packet gaps mid-chunk with a bounded per-tick budget so
+         * idle or stalled ports never spin. */
+        unsigned gap_budget = 160u;
         for (unsigned i = 0; i < max_pkts; ++i) {
             u32 got = cdc_read_data(pvz_usb_id, pkt, sizeof(pkt));
+            if (!got && g_usb.rx_active && g_usb.buf_used > 0 && gap_budget) {
+                for (unsigned retry = 0; !got && retry < 16u && gap_budget; ++retry) {
+                    if (cdc_get_session(pvz_usb_id) != now_session) break;
+                    --gap_budget;
+                    delay_us(50);
+                    got = cdc_read_data(pvz_usb_id, pkt, sizeof(pkt));
+                }
+            }
             if (!got) break;
+            bool mid_rx = g_usb.rx_active;
             consume_bytes(pkt, got);
+            if (mid_rx && (!g_usb.rx_active || g_usb.buf_used == 0)) break;
         }
         if (g_usb.rx_active && lv_tick_elaps(g_usb.last_rx_ms) > PVZ_USB_TIMEOUT_MS) {
             abort_upload();
             usb_reply("PVZERR timeout\n");
         }
     }
-    unsigned next_period = ((now_session & 1u) || g_usb.rx_active) ? PVZ_USB_ACTIVE_MS : PVZ_USB_IDLE_MS;
+    unsigned next_period = g_usb.rx_active ? PVZ_USB_RX_MS :
+                           ((now_session & 1u) ? PVZ_USB_ACTIVE_MS : PVZ_USB_IDLE_MS);
     if (next_period != cur_period) {
         cur_period = next_period;
         lv_timer_set_period(timer, cur_period);

@@ -38,12 +38,12 @@ class BuildGuardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ini = Path(tmp) / "isd_config.ini"
             ini.write_bytes(base)
-            build.check_product_partitions(ini, "workspace")
+            build.check_product_partitions(ini, "pvz")
             for contents, field in ((base.replace(b"0xC00000", b"0"), "VM_ADR"),
                                     (base + b"FLASH_SIZE=8M;\n", "FLASH_SIZE")):
                 ini.write_bytes(contents)
                 with self.assertRaisesRegex(RuntimeError, field):
-                    build.check_product_partitions(ini, "workspace")
+                    build.check_product_partitions(ini, "pvz")
 
     def test_app_pack_layout_requires_official_rules(self):
         with tempfile.TemporaryDirectory() as tmp:

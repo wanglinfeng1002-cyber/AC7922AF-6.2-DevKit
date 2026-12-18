@@ -98,6 +98,8 @@ ifeq ($(DEVKIT_WORKSPACE),1)
 DEFINES += -DCONFIG_DEVKIT_WORKSPACE=1
 endif
 
+
+
 ifeq ($(PVZ),1)
 DEFINES += -DCONFIG_PVZ=1 -DLV_LVGL_H_INCLUDE_SIMPLE
 endif
@@ -619,6 +621,8 @@ $(PACK_DIR)/isd_config_loader.ini: $(SDK)/cpu/wl83/tools/isd_config_rule_loader.
 $(LINK_INPUTS) $(PACK_INPUTS): Makefile
 	$(QUIET) $(MKDIR) "$(@D)"
 	$(QUIET) $(CC) $(CFLAGS) $(DEFINES) $(INCLUDES) -D__LD__ -E -P -MMD -MP -MF $@.d -MT $@ $(firstword $(filter %.c,$^)) -o $@
+
+
 
 ifeq ($(PVZ),1)
 $(BUILD_DIR)/firmware/codex_pet/pvz/%.c.o: CFLAGS := $(filter-out -w,$(CFLAGS)) $(COVER_WARN_FLAGS)
