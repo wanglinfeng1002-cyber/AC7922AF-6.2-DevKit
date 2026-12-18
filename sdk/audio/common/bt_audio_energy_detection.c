@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".bt_audio_energy_detection.data.bss")
+#pragma data_seg(".bt_audio_energy_detection.data")
+#pragma const_seg(".bt_audio_energy_detection.text.const")
+#pragma code_seg(".bt_audio_energy_detection.text")
 #endif
 #include "btstack/a2dp_media_codec.h"
 #include "bt_audio_energy_detection.h"

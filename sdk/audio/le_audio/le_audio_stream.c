@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 /*************************************************************************************************/
 /*!
 *  \file      le_audio_stream.c
@@ -91,7 +85,7 @@ extern void ll_config_ctrler_clk(uint16_t handle, uint8_t sel);
 
 void *le_audio_stream_create(u16 conn, struct le_audio_stream_format *fmt)
 {
-    struct le_audio_stream_context *ctx = (struct le_audio_stream_context *)media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct le_audio_stream_context));
+    struct le_audio_stream_context *ctx = (struct le_audio_stream_context *)zalloc(sizeof(struct le_audio_stream_context));
 
     memcpy(&ctx->fmt, fmt, sizeof(ctx->fmt));
 
@@ -110,7 +104,7 @@ void le_audio_stream_free(void *le_audio)
     struct le_audio_stream_context *ctx = (struct le_audio_stream_context *)le_audio;
 
     if (ctx) {
-        media_free(ctx);
+        free(ctx);
     }
 }
 
@@ -247,7 +241,7 @@ void *le_audio_stream_tx_open(void *le_audio, int coding_type, void *priv, int (
         return ctx->tx_stream;
     }
 
-    tx_stream = (struct le_audio_tx_stream *)media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct le_audio_tx_stream));
+    tx_stream = (struct le_audio_tx_stream *)zalloc(sizeof(struct le_audio_tx_stream));
 
     if (ctx->fmt.coding_type == AUDIO_CODING_LC3) {
         frame_size = ctx->fmt.frame_dms * ctx->fmt.bit_rate / 8 / 10000;
@@ -267,7 +261,7 @@ void *le_audio_stream_tx_open(void *le_audio, int coding_type, void *priv, int (
 
     int isoIntervalUs_len = (ctx->fmt.isoIntervalUs / 100 / ctx->fmt.frame_dms) * frame_size;
     tx_stream->buf.size = isoIntervalUs_len * 8;
-    tx_stream->buf.addr = media_malloc(AUD_MODULE_AUDIO_PLAYER, tx_stream->buf.size);
+    tx_stream->buf.addr = malloc(tx_stream->buf.size);
 
     log_debug("tx stream buffer : 0x%x, %d", (u32)tx_stream->buf.addr, tx_stream->buf.size);
 
@@ -282,7 +276,7 @@ void *le_audio_stream_tx_open(void *le_audio, int coding_type, void *priv, int (
 
 #if LE_AUDIO_TX_TEST
     tx_stream->test_timer = sys_hi_timer_add(tx_stream, le_audio_tx_test_timer, ctx->fmt.isoIntervalUs / 1000);
-    tx_stream->test_buf = media_malloc(AUD_MODULE_AUDIO_PLAYER, isoIntervalUs_len);
+    tx_stream->test_buf = malloc(isoIntervalUs_len);
     tx_stream->isoIntervalUs_len = isoIntervalUs_len;
 #else
     /* le_audio_set_tx_data_handler(ctx->conn, tx_stream, le_audio_stream_tx_data_handler); */
@@ -302,17 +296,17 @@ void le_audio_stream_tx_close(void *stream)
         sys_hi_timer_del(tx_stream->test_timer);
     }
     if (tx_stream->test_buf) {
-        media_free(tx_stream->test_buf);
+        free(tx_stream->test_buf);
     }
 #endif
     ctx->tx_stream = NULL;
     spin_unlock(&ctx->lock);
 
     if (tx_stream->buf.addr) {
-        media_free(tx_stream->buf.addr);
+        free(tx_stream->buf.addr);
     }
 
-    media_free(tx_stream);
+    free(tx_stream);
 }
 
 int le_audio_stream_tx_buffered_time(void *stream)
@@ -358,7 +352,7 @@ void *le_audio_stream_rx_open(void *le_audio, int coding_type)
         return rx_stream;
     }
 
-    rx_stream = (struct le_audio_rx_stream *)media_zalloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct le_audio_rx_stream));
+    rx_stream = (struct le_audio_rx_stream *)zalloc(sizeof(struct le_audio_rx_stream));
     if (!rx_stream) {
         return NULL;
     }
@@ -384,7 +378,7 @@ void *le_audio_stream_rx_open(void *le_audio, int coding_type)
     /*如果存在flush timeout，那么缓冲需要大于flush timeout的数量*/
     rx_stream->frames_max_size = iso_interval_len * (ctx->fmt.flush_timeout ? (ctx->fmt.flush_timeout + 5) : 10);
     rx_stream->buf.size = rx_stream->frames_max_size;
-    rx_stream->buf.addr = media_malloc(AUD_MODULE_AUDIO_PLAYER, rx_stream->frames_max_size);
+    rx_stream->buf.addr = malloc(rx_stream->frames_max_size);
     rx_stream->isoIntervalUs_len = iso_interval_len;
     rx_stream->parent = ctx;
     rx_stream->coding_type = coding_type;
@@ -415,15 +409,15 @@ void le_audio_stream_rx_close(void *stream)
             sys_hi_timer_del(rx_stream->fill_data_timer);
         }
         if (rx_stream->buf.addr) {
-            media_free(rx_stream->buf.addr);
+            free(rx_stream->buf.addr);
         }
         struct le_audio_frame *frame, *n;
         list_for_each_entry_safe(frame, n, &rx_stream->frames, entry) {
             __list_del_entry(&frame->entry);
-            media_free(frame);
+            free(frame);
         }
 
-        media_free(rx_stream);
+        free(rx_stream);
     } else {
         spin_unlock(&ctx->lock);
     }
@@ -540,14 +534,14 @@ int le_audio_stream_rx_frame(void *stream, void *data, int len, u32 timestamp)
             list_del(&frame->entry);
             rx_stream->frames_len -= frame->len;
             spin_unlock(&ctx->lock);
-            media_free(frame);
+            free(frame);
             return 0;
         }
         spin_unlock(&ctx->lock);
         return 0;
     }
 
-    frame = media_malloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct le_audio_frame) + len);
+    frame = malloc(sizeof(struct le_audio_frame) + len);
     if (!frame) {
         return 0;
     }
@@ -577,7 +571,7 @@ static int __le_audio_stream_rx_frame(void *stream, void *data, int len, u32 tim
         return 0;
     }
 
-    frame = media_malloc(AUD_MODULE_AUDIO_PLAYER, sizeof(struct le_audio_frame) + len);
+    frame = malloc(sizeof(struct le_audio_frame) + len);
     if (!frame) {
         return 0;
     }
@@ -686,7 +680,7 @@ void le_audio_stream_free_frame(void *le_audio, struct le_audio_frame *frame)
     spin_lock(&ctx->lock);
     rx_stream->frames_len -= frame->len;
     spin_unlock(&ctx->lock);
-    media_free(frame);
+    free(frame);
 }
 
 #endif /*LE_AUDIO_STREAM_ENABLE*/

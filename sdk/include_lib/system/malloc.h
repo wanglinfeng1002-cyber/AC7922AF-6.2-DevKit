@@ -11,14 +11,6 @@ extern void *calloc(size_t count, size_t size);
 extern void *realloc(void *rmem, size_t newsize);
 extern void  free(void *mem);
 
-extern void *ext_memory_malloc(size_t size);
-extern void *ext_memory_zalloc(size_t size);
-extern void *ext_memory_calloc(size_t count, size_t size);
-extern void *ext_memory_realloc(void *rmem, size_t newsize);
-extern void ext_memory_free(void *mem);
-extern void ext_memory_malloc_stats(void);
-extern int get_ext_memory_malloc_remain_heap_size(void);
-
 extern void *kmalloc(size_t size, int flags);
 extern void *vmalloc(size_t size);
 extern void vfree(void *addr);
@@ -35,12 +27,6 @@ extern void *ram_realloc(void *rmem, unsigned long newsize);
 extern void *ram_zalloc(unsigned long size);
 extern void *ram_calloc(unsigned long count, unsigned long size);
 extern u32 get_ram_free_heap_size(void);
-
-extern void video_ram_free(void *rmem);
-extern void *video_ram_malloc(size_t size);
-extern void *video_ram_realloc(void *rmem, size_t newsize);
-extern void *video_ram_zalloc(size_t size);
-extern void *video_ram_calloc(size_t count, size_t size);
 
 extern void mmu_free(void *rmem);
 extern void *mmu_malloc(size_t size);

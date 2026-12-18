@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".dev_flow_recoder.data.bss")
+#pragma data_seg(".dev_flow_recoder.data")
+#pragma const_seg(".dev_flow_recoder.text.const")
+#pragma code_seg(".dev_flow_recoder.text")
 #endif
 #include "jlstream.h"
 #include "dev_flow_recoder.h"
@@ -39,7 +39,7 @@ int dev_flow_recoder_open(void)
         return -EFAULT;
     }
 
-    recoder = media_malloc(AUD_MODULE_AUDIO_RECORDER, sizeof(*recoder));
+    recoder = malloc(sizeof(*recoder));
     if (!recoder) {
         return -ENOMEM;
     }
@@ -78,7 +78,7 @@ int dev_flow_recoder_open(void)
 __exit1:
     jlstream_release(recoder->stream);
 __exit0:
-    media_free(recoder);
+    free(recoder);
     return err;
 }
 
@@ -99,7 +99,7 @@ void dev_flow_recoder_close(void)
     jlstream_stop(recoder->stream, 0);
     jlstream_release(recoder->stream);
 
-    media_free(recoder);
+    free(recoder);
     g_dev_flow_recoder = NULL;
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_RECORDER, (int)"dev_flow");

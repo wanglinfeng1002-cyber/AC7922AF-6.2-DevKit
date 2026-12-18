@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_noise_gate.data.bss")
+#pragma data_seg(".audio_noise_gate.data")
+#pragma const_seg(".audio_noise_gate.text.const")
+#pragma code_seg(".audio_noise_gate.text")
 #endif
 /*
  ******************************************************************
@@ -23,7 +23,6 @@
  */
 
 #include "system/includes.h"
-#include "media_memory.h"
 #include "os/os_api.h"
 #include "limiter_noiseGate_api.h"
 #include "audio_noise_gate.h"
@@ -59,7 +58,7 @@ audio_noise_gate_t NoiseGate;
 int audio_noise_gate_open(u16 sample_rate, int limiter_thr, int noise_gate, int noise_gain)
 {
     NG_LOG("audio_noise_gate_open");
-    NoiseGate.run_buf = media_malloc(AUD_MODULE_NOISEGATE, need_limiter_noiseGate_buf(1));
+    NoiseGate.run_buf = malloc(need_limiter_noiseGate_buf(1));
     NG_LOG("Limiter_noisegate_buf size:%d\n", need_limiter_noiseGate_buf(1));
     if (NoiseGate.run_buf) {
         //限幅器启动因子 int32(exp(-0.65/(16000 * 0.005))*2^30)   16000为采样率  0.005 为启动时间(s)
@@ -125,7 +124,7 @@ void audio_noise_gate_close()
     os_mutex_pend(&NoiseGate.mutex, 0);
     NoiseGate.state = NG_STA_CLOSE;
     if (NoiseGate.run_buf) {
-        media_free(NoiseGate.run_buf);
+        free(NoiseGate.run_buf);
     }
     os_mutex_post(&NoiseGate.mutex);
     NG_LOG("audio_noise_gate_close succ");

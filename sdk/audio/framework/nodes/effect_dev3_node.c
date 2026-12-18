@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "jlstream.h"
 #include "media/audio_base.h"
 #include "effects/effects_adj.h"
@@ -20,6 +14,11 @@
 #define LOG_DUMP_ENABLE
 #include "debug.h"
 
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma   code_seg(".effect_dev3.text")
+#pragma   data_seg(".effect_dev3.data")
+#pragma  const_seg(".effect_dev3.text.const")
+#endif
 
 /* 音效算法处理帧长
  * 0   : 等长输入输出，输入数据算法需要全部处理完

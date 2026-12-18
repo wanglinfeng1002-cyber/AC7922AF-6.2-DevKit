@@ -1045,7 +1045,7 @@ static void fb_combine_set_outbuf(u8 id)
             lcd_buf_w = fb_lcd_get_interpolation(id) ? fb_lcd_get_buf_width(id) : fb_lcd_get_width(id);
             lcd_buf_h  = fb_lcd_get_interpolation(id) ? fb_lcd_get_buf_height(id) : fb_lcd_get_height(id);
             out_buf_size = lcd_buf_w * lcd_buf_h * dma2d_get_format_bpp(fb_lcd_get_format(id)) / 8;
-            __this->combine_out_buf[0] = (u32)ui_zalloc(out_buf_size);
+            __this->combine_out_buf[0] = (u32)zalloc(out_buf_size);
             log_info("fb_combine out buffer alloc :%x size:%d\n", __this->combine_out_buf[0], out_buf_size);
             ASSERT(__this->combine_out_buf[0], "fb_combine out buffer alloc err!");
         }
@@ -1056,7 +1056,7 @@ static void fb_combine_set_outbuf(u8 id)
 
     if (__this->combine_out_buf[0] == 0) {
         out_buf_size = fb_lcd_get_width(id) * fb_lcd_get_height(id) * dma2d_get_format_bpp(fb_lcd_get_format(id)) / 8;
-        __this->combine_out_buf[0] = ui_zalloc(out_buf_size);
+        __this->combine_out_buf[0] = zalloc(out_buf_size);
         log_info("fb_combine out other buffer alloc :%x size:%d\n", __this->combine_out_buf[0], out_buf_size);
         ASSERT(__this->combine_out_buf[0], "fb_combine out buffer alloc err!");
         __this->combine_out_buf[1] = 0;
@@ -1613,12 +1613,6 @@ int fb_combine_updata(struct fb_out_t *ep, struct fb_map_user *map)
  **/
 int fb_combine_close(u8 id)
 {
-    if (__this->ui_timer_id) {
-        //自刷检测定时器可能注册在app_core(fb_combine_prepare时LVGL任务未起的分支),
-        //fb全关后回调仍会访问本模块状态, 必须删除; 重开时fb_combine_prepare会重新注册
-        sys_timer_del(__this->ui_timer_id);
-        __this->ui_timer_id = 0;
-    }
     if (__this->combine_task_run) {
         __this->combine_task_run = FB_COMBINE_STOP;
         __this->combine_busy = 0;

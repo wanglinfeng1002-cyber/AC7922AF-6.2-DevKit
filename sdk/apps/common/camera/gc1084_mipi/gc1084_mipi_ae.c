@@ -4,7 +4,6 @@
  *  Author:     xzpin
  ******************************************************************************************/
 #include "gc1084_mipi_ae.h"
-#include "video_config.h"
 #include "gc1084_mipi.h"
 
 #include "asm/isp_alg.h"

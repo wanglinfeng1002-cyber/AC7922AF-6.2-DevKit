@@ -3,9 +3,6 @@
 #include "timer.h"
 #include "event/key_event.h"
 #include "event/touch_event.h"
-#if WORKSPACE_OPTIMIZED
-#include "system/spinlock.h"
-#endif
 #include "lvgl.h"
 extern uint32_t timer_get_ms(void);
 
@@ -25,42 +22,8 @@ enum {
     UI_MSG_SUSPEND,
     UI_MSG_RESUME,
     UI_MSG_RPC_FUNC,
-#if WORKSPACE_OPTIMIZED
-    UI_MSG_WORKSPACE_WAKE,
-#endif
 };
 
-#if WORKSPACE_OPTIMIZED
-static DEFINE_SPINLOCK(workspace_event_lock);
-static unsigned workspace_events;
-
-void workspace_ui_notify(enum workspace_ui_event event)
-{
-    spin_lock(&workspace_event_lock);
-    bool wake = workspace_events == 0;
-    workspace_events |= event;
-    spin_unlock(&workspace_event_lock);
-    if (wake) {
-        int message = UI_MSG_WORKSPACE_WAKE;
-        /* A full queue already has a message that will drive the drain. */
-        os_taskq_post_type(LVGL_TASK_NAME, Q_USER, 1, &message);
-    }
-}
-
-static void workspace_ui_drain(void)
-{
-    spin_lock(&workspace_event_lock);
-    unsigned events = workspace_events;
-    workspace_events = 0;
-    spin_unlock(&workspace_event_lock);
-    if (!events) return;
-    lv_lock();
-    if (events & WORKSPACE_UI_DISPLAY) workspace_display_complete();
-    if (events & WORKSPACE_UI_VIDEO) workspace_video_update();
-    if (events & WORKSPACE_UI_LINK) workspace_link_update();
-    lv_unlock();
-}
-#endif
 
 
 enum LVGL_Q_USER_TYPE {
@@ -484,7 +447,7 @@ _WEAK_ void lvgl_v9_gui_init(void)
     lv_monkey_set_enable(lv_monkey_create(&monkey_encode_config), true);
 #endif
 
-    /* lv_demo_benchmark(); */
+    lv_demo_benchmark();
     /*lv_demo_widgets();*/
     /*lv_demo_keypad_encoder();*/
 }
@@ -576,9 +539,7 @@ void lvgl_main_task(void *priv)
         if (lvgl_suspend_flag) {
             time_till_next = 0xFFFFFFFF;
         } else {
-#if WORKSPACE_OPTIMIZED
-            workspace_ui_drain();
-#endif
+
             time_till_next = lv_timer_handler();
         }
 

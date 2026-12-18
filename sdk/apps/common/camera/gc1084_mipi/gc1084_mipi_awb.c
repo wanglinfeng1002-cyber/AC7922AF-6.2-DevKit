@@ -5,7 +5,6 @@
  ******************************************************************************************/
 
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "gc1084_mipi_awb.h"
 
 static u8 awb_weight_cust[] = {

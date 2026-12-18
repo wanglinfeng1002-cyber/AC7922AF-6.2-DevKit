@@ -1,5 +1,4 @@
 #include "server/video_server.h"
-#include "video_config.h"
 #include "system/includes.h"
 #include "server/audio_dev.h"
 #include "video/video_ioctl.h"

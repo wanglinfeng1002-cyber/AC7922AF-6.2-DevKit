@@ -32,14 +32,6 @@ static int tone_play_end_callback(void *priv, enum stream_event event)
 static int key_event_handler(struct sys_event *e)
 {
 
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI/业务模块已卸载, 其静态数据在sdram不可访问, 事件直接放行给app_core
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return 0;
-    }
-#endif
-
     struct key_event *key = (struct key_event *)e->payload;
 
     if (!db_select("kvo")) {
@@ -77,14 +69,6 @@ SYS_EVENT_STATIC_HANDLER_REGISTER(key_voice_handler, 1) = {
 
 static int touch_event_handler(struct sys_event *e)
 {
-
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    //DDR已关闭时UI/业务模块已卸载, 其静态数据在sdram不可访问, 事件直接放行给app_core
-    extern int ddr_memory_is_off(void);
-    if (ddr_memory_is_off()) {
-        return 0;
-    }
-#endif
     struct touch_event *touch = (struct touch_event *)e->payload;
 
     if (!db_select("kvo")) {

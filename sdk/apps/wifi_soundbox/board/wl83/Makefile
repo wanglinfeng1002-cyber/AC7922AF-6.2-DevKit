@@ -104,9 +104,6 @@ CXXFLAGS := \
 # 宏定义
 DEFINES := \
 	-DSUPPORT_MS_EXTENSIONS \
-	-DAUDIO_SUPPORT_MS_EXTENSIONS \
-	-DVIDEO_SUPPORT_MS_EXTENSIONS \
-	-DUI_SUPPORT_MS_EXTENSIONS \
 	-DCONFIG_RELEASE_ENABLE \
 	-DCONFIG_CPU_WL83 \
 	-DMAX_AUDIO_ADC_CHANNEL_NUM=2 \
@@ -316,9 +313,6 @@ c_SRC_FILES := \
 	../../../../apps/common/lvgl_v8/demos/benchmark/assets/lv_font_bechmark_montserrat_28_compr_az.c.c \
 	../../../../apps/common/lvgl_v8/demos/benchmark/lv_demo_benchmark.c \
 	../../../../apps/common/lvgl_v8/demos/keypad_encoder/lv_demo_keypad_encoder.c \
-	../../../../apps/common/lvgl_v8/demos/map/graph_tile.c \
-	../../../../apps/common/lvgl_v8/demos/map/map_route.c \
-	../../../../apps/common/lvgl_v8/demos/map/map_tiles.c \
 	../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_corner_large.c \
 	../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause.c \
 	../../../../apps/common/lvgl_v8/demos/music/assets/img_lv_demo_music_btn_list_pause_large.c \
@@ -1015,7 +1009,6 @@ c_SRC_FILES := \
 	../../../../apps/wifi_soundbox/mode/linein_music/linein_music.c \
 	../../../../apps/wifi_soundbox/mode/local_music/local_music.c \
 	../../../../apps/wifi_soundbox/mode/local_tws/local_tws.c \
-	../../../../apps/wifi_soundbox/mode/net_music/multiple_ethernetif.c \
 	../../../../apps/wifi_soundbox/mode/net_music/net_app_cfg.c \
 	../../../../apps/wifi_soundbox/mode/net_music/net_music.c \
 	../../../../apps/wifi_soundbox/mode/net_music/wifi_app_task.c \
@@ -1062,6 +1055,7 @@ c_SRC_FILES := \
 	../../../../audio/cpu/wl83/audio_dai/audio_link.c \
 	../../../../audio/cpu/wl83/audio_dai/audio_pdm.c \
 	../../../../audio/cpu/wl83/audio_setup.c \
+	../../../../audio/cpu/wl83/media_memory_manager.c \
 	../../../../audio/effect/audio_dc_offset_remove.c \
 	../../../../audio/effect/audio_pitch_speed_api.c \
 	../../../../audio/effect/audio_voice_changer_api.c \

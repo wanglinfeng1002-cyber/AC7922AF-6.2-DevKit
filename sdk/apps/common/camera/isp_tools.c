@@ -1,6 +1,5 @@
 
 #include "system/includes.h"
-#include "video_config.h"
 #include "usb/device/msd.h"
 #include "usb/scsi.h"
 #include "usb_config.h"

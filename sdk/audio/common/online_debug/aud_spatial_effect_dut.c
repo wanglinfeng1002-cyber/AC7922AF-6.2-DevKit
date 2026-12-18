@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".aud_spatial_effect_dut.data.bss")
+#pragma data_seg(".aud_spatial_effect_dut.data")
+#pragma const_seg(".aud_spatial_effect_dut.text.const")
+#pragma code_seg(".aud_spatial_effect_dut.text")
 #endif
 #include "aud_spatial_effect_dut.h"
 #include "system/includes.h"

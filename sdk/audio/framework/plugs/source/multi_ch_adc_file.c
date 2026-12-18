@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "source_node.h"
 #include "audio_adc.h"
 #include "audio_config.h"
@@ -342,7 +336,7 @@ static void adc_mic_output_handler(void *_hdl, s16 *data, int len)
 
 static void *adc_init(void *source_node, struct stream_node *node)
 {
-    struct adc_file_hdl *hdl = media_zalloc(AUD_MODULE_ADC, sizeof(*hdl));
+    struct adc_file_hdl *hdl = zalloc(sizeof(*hdl));
     hdl->source_node = source_node;
     hdl->node = node;
     node->type |= NODE_TYPE_IRQ;
@@ -496,7 +490,7 @@ static int adc_file_ioc_start(struct adc_file_hdl *hdl)
     if (hdl->scene == STREAM_SCENE_ESCO) {
         hdl->adc_f = &esco_adc_f;
     } else if (!hdl->adc_f) {
-        hdl->adc_f = media_zalloc(AUD_MODULE_ADC, sizeof(struct adc_file_common));
+        hdl->adc_f = zalloc(sizeof(struct adc_file_common));
     }
     hdl->adc_f->hdl = hdl;
     if (!jlstream_read_node_data_new(NODE_UUID_MULTI_CH_ADC, hdl->node->subid, (void *) & (hdl->adc_f->cfg), hdl->name)) {
@@ -676,10 +670,10 @@ static void adc_release(void *_hdl)
 {
     struct adc_file_hdl *hdl = (struct adc_file_hdl *)_hdl;
     if (hdl->adc_f && hdl->scene != STREAM_SCENE_ESCO) {
-        media_free(hdl->adc_f);
+        free(hdl->adc_f);
         hdl->adc_f = NULL;
     }
-    media_free(hdl);
+    free(hdl);
     esco_adc_f.hdl = NULL;
 }
 

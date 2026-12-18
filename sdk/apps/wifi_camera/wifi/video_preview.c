@@ -1,6 +1,4 @@
 #include "sock_api/sock_api.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "os/os_api.h"
 #include "server/net_server.h"
 #include "server/server_core.h"
@@ -60,10 +58,10 @@ static void video_preview_cli_thread(void *arg)
 
     puts("\nstart  video_preview_cli_thread\n");
     os_mutex_pend(&preview_info_hander->mutex, 0);
-    cli->pinfo.data = (u8 *)net_zalloc(IMAGE_SIZE);
+    cli->pinfo.data = (u8 *)zalloc(IMAGE_SIZE);
     cli->pinfo.len = IMAGE_SIZE;
     if (!cli->pinfo.data) {
-        cli->pinfo.data = (u8 *)net_zalloc(IMAGE_SIZE / 2);
+        cli->pinfo.data = (u8 *)zalloc(IMAGE_SIZE / 2);
         cli->pinfo.len = IMAGE_SIZE / 2;
     }
     if (cli->pinfo.data == NULL) {
@@ -189,20 +187,20 @@ err2:
     /* printf("cli ip addr->%s  port:%d\n\n", inet_ntoa(cli->remote_addr.sin_addr.s_addr), ntohs(cli->remote_addr.sin_port)); */
     if (cli->filename != NULL) {
         /* puts("free cli->filename free =---------------\n\n\n\n"); */
-        net_free(cli->filename);
+        free(cli->filename);
     }
     if (cli->pinfo.info.stco_tab != NULL) {
-        net_free(cli->pinfo.info.stco_tab);
+        free(cli->pinfo.info.stco_tab);
         cli->pinfo.info.stco_tab = NULL;
     }
 
     if (cli->pinfo.info.stsz_tab != NULL) {
-        net_free(cli->pinfo.info.stsz_tab);
+        free(cli->pinfo.info.stsz_tab);
         cli->pinfo.info.stsz_tab = NULL;
     }
 
     if (cli->pinfo.info.audio_stco_tab != NULL) {
-        net_free(cli->pinfo.info.audio_stco_tab);
+        free(cli->pinfo.info.audio_stco_tab);
         cli->pinfo.info.audio_stco_tab = NULL;
     }
 
@@ -211,10 +209,10 @@ err2:
         cli->pinfo.fd = NULL;
     }
     if (cli->pinfo.data) {
-        net_free(cli->pinfo.data);
+        free(cli->pinfo.data);
     }
     if (cli->req) {
-        net_free(cli->req);
+        free(cli->req);
     }
 
     /*os_mutex_pend(&preview_info_hander->mutex, 0);*/
@@ -225,7 +223,7 @@ err2:
     /* puts("four\n"); */
     cli->pinfo.data = NULL;
     cli->kill_flag = 0;
-    net_free(cli);
+    free(cli);
     os_mutex_post(&preview_info_hander->mutex);
 
     /* video_preview_and_thus_disconnect(cli); */
@@ -362,10 +360,10 @@ static void video_thus_cli_thread(void *arg)
 
     puts("start  video_preview_cli_thread\n");
     os_mutex_pend(&preview_info_hander->mutex, 0);
-    cli->pinfo.data = (u8 *)net_zalloc(IMAGE_SIZE);
+    cli->pinfo.data = (u8 *)zalloc(IMAGE_SIZE);
     cli->pinfo.len = IMAGE_SIZE;
     if (!cli->pinfo.data) {
-        cli->pinfo.data = (u8 *)net_zalloc(IMAGE_SIZE / 2);
+        cli->pinfo.data = (u8 *)zalloc(IMAGE_SIZE / 2);
         cli->pinfo.len = IMAGE_SIZE / 2;
     }
     if (cli->pinfo.data == NULL) {
@@ -474,17 +472,17 @@ err2:
     avi_net_unpkg_exit(fd, cli->pinfo.state);
 #endif
     if (cli->pinfo.info.stco_tab != NULL) {
-        net_free(cli->pinfo.info.stco_tab);
+        free(cli->pinfo.info.stco_tab);
         cli->pinfo.info.stco_tab = NULL;
     }
 
     if (cli->pinfo.info.stsz_tab != NULL) {
-        net_free(cli->pinfo.info.stsz_tab);
+        free(cli->pinfo.info.stsz_tab);
         cli->pinfo.info.stsz_tab = NULL;
     }
 
     if (cli->pinfo.info.audio_stco_tab != NULL) {
-        net_free(cli->pinfo.info.audio_stco_tab);
+        free(cli->pinfo.info.audio_stco_tab);
         cli->pinfo.info.audio_stco_tab = NULL;
     }
 
@@ -493,10 +491,10 @@ err2:
         cli->pinfo.fd = NULL;
     }
     if (cli->pinfo.data) {
-        net_free(cli->pinfo.data);
+        free(cli->pinfo.data);
     }
     if (cli->req) {
-        net_free(cli->req);
+        free(cli->req);
     }
 
     /*os_mutex_pend(&preview_info_hander->mutex, 0);*/
@@ -508,7 +506,7 @@ err2:
     /* puts("four\n"); */
     cli->pinfo.data = NULL;
     cli->kill_flag = 0;
-    net_free(cli);
+    free(cli);
     os_mutex_post(&preview_info_hander->mutex);
 
     /* video_preview_and_thus_disconnect(NULL); */
@@ -521,7 +519,7 @@ static int create_app_thread(struct net_req	 *req, void *sock, struct sockaddr_i
     static u32 count = 0;
     int ret;
 
-    struct __preview_cli_info *cli = net_zalloc(sizeof(struct __preview_cli_info));
+    struct __preview_cli_info *cli = zalloc(sizeof(struct __preview_cli_info));
 
     if (cli == NULL) {
         goto __err1;
@@ -543,8 +541,8 @@ static int create_app_thread(struct net_req	 *req, void *sock, struct sockaddr_i
         sprintf(name, "preview_cli_%d", count++);
         ret = thread_fork(name, 19, 2048, 0, &cli->pid, video_preview_cli_thread, (void *)cli);
         if (ret != OS_NO_ERR) {
-            net_free(cli->req);
-            net_free(cli);
+            free(cli->req);
+            free(cli);
         }
         break;
 
@@ -555,14 +553,14 @@ static int create_app_thread(struct net_req	 *req, void *sock, struct sockaddr_i
         sprintf(name, "thus_cli_%d", count++);
         ret = thread_fork(name, 18, 2048, 0, &cli->pid, video_thus_cli_thread, (void *)cli);
         if (ret != OS_NO_ERR) {
-            net_free(cli->req);
-            net_free(cli);
+            free(cli->req);
+            free(cli);
         }
         break;
 
     default:
-        net_free(cli->req);
-        net_free(cli);
+        free(cli->req);
+        free(cli);
         break;
     }
     msleep(100);
@@ -611,7 +609,7 @@ int video_preview_req_handler2(void *msg)
                 CTP_CMD_COMBINED(NULL, CTP_REQUEST, "THUMBNAILS", "NOTIFY", CTP_REQUEST_MSG);
             }
 
-            net_free(req);
+            free(req);
             return -1;
 
         } else {
@@ -630,7 +628,7 @@ int video_preview_req_handler2(void *msg)
     }
 __err1:
     sock_unreg(preview_info_hander->video_preview_sock_hdl);
-    net_free(req);
+    free(req);
     return -1;
 
 }
@@ -644,7 +642,7 @@ int  video_preview_post_msg(struct net_req *_req)
     int ret = 0;
     static u32 count = 0;
     char buf[32];
-    struct net_req *req = net_zalloc(sizeof(struct net_req));
+    struct net_req *req = zalloc(sizeof(struct net_req));
 
     if (req == NULL) {
         return -1;
@@ -653,7 +651,7 @@ int  video_preview_post_msg(struct net_req *_req)
     sprintf(buf, "pre_thread%d", count++);
     ret = thread_fork(buf, 18, 0x2000, 0, 0, pre_thread, (void *)req);
     if (ret != OS_NO_ERR) {
-        net_free(req);
+        free(req);
         return -1;
     }
     return 0;

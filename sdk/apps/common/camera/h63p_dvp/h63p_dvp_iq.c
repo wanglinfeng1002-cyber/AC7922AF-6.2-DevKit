@@ -1,5 +1,4 @@
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "h63p_dvp_iq.h"
 static u8 gamma_65_65_plus_poly_40_70_192_200[256] = {
     0,   5,   9,  13,  16,  18,  21,  23,  25,  28,  30,  32,  34,  35,  37,  39,

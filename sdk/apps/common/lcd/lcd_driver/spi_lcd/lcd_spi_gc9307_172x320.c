@@ -122,7 +122,7 @@ static u8 *test_buf;
 static u8 *lcd_172x320_gc9307_test_buf_prepra(void)
 {
     static u8 *buf = NULL;
-    buf = ui_malloc(__LCD_W * __LCD_H * 2);
+    buf = malloc(__LCD_W * __LCD_H * 2);
     if (!buf) {
         printf("[LCD]test mode malloc buf error\n");
         return NULL;

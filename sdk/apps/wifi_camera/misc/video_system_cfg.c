@@ -7,7 +7,6 @@
 #include "action.h"
 /* #include "style.h" */
 #include "app_config.h"
-#include "video_config.h"
 #include "storage_device.h"
 #include "key_voice.h"
 #include "app_database.h"

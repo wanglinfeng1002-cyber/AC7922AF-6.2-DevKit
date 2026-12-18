@@ -1378,6 +1378,18 @@ static void __fb_task(void *p)
     fb_combine_task((u8)p, NULL);
 }
 
+static void fb_combine_start_task(u8 id)
+{
+    char fb_combine_task_name[20];
+    __this->combine_task_run = FB_COMBINE_TASK_RUN;
+    sprintf(fb_combine_task_name, "fb_combine_task%d", id);
+    int combine_task_priority = 25;
+#if defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) && CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
+    combine_task_priority = CONFIG_SD_VIDEO_COMBINE_TASK_PRIORITY;
+#endif
+    thread_fork(fb_combine_task_name, combine_task_priority, 4096, 0, 0, __fb_task, (void *)id);
+}
+
 /**
  * @brief   fb 合成模块初始化
  * @param:  none
@@ -1406,26 +1418,21 @@ void fb_combine_init(void)
  **/
 void fb_combine_prepare(struct fb_draw_info *info, u8 open_fb)
 {
-    char fb_combine_task_name[20];
     int id = info->out_id;
     fb_combine_mutex_enter(id);
-    if (__is_need_create_combine_task(open_fb, info)) {
+    {
+        if (__is_need_create_combine_task(open_fb, info)) {
 #if defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) && CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
-        if (__this->combine_task_run != FB_COMBINE_TASK_RUN) {
+            if (__this->combine_task_run != FB_COMBINE_TASK_RUN) {
 #else
-        if (__this->combine_task_run == FB_COMBINE_STOP) {
+            if (__this->combine_task_run == FB_COMBINE_STOP) {
 #endif
-            __this->combine_task_run = FB_COMBINE_TASK_RUN;
-            sprintf(fb_combine_task_name, "fb_combine_task%d", id);
-            int combine_task_priority = 25;
-#if defined(CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK) && CONFIG_SD_VIDEO_DEDICATED_COMBINE_TASK
-            combine_task_priority = CONFIG_SD_VIDEO_COMBINE_TASK_PRIORITY;
-#endif
-            thread_fork(fb_combine_task_name, combine_task_priority, 4096, 0, 0, __fb_task, (void *)id);
+                fb_combine_start_task(id);
+            }
         }
-    }
 
-    fb_combine_set_outbuf(id); //fb 合成输出buf配置
+        fb_combine_set_outbuf(id); //fb 合成输出buf配置
+    }
 
     if (!strcmp(info->name, "fb0")) {
         if (info->fb_num == 1) { //单buffer

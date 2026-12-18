@@ -8,7 +8,6 @@
 ********************************************************************************/
 
 #include "app_config.h"
-#include "lcd_config.h"
 #include "video/video.h"
 #include "video/videobuf.h"
 #include "pipeline_plugin.h"
@@ -63,6 +62,7 @@ struct gpu_handle {
     u8 *gpu_out_buf;
 };
 
+
 static void __sw_vertical_mirror(struct gpu_handle *hdl, uint8_t *src, int src_w, int src_h, u8 format)
 {
     uint16_t *color_p = (uint16_t *)src;
@@ -114,6 +114,7 @@ static void gpu_task(void *arg)
         return ;
     }
 
+
     u32 fcnt = 0;
     while (1) {
 
@@ -138,6 +139,7 @@ static void gpu_task(void *arg)
 
             //cpu软件垂直镜像处理
             __sw_vertical_mirror(hdl, input_data, hdl->input_width, hdl->input_height, hdl->input_format);
+
 
 #else
             //gpu硬件垂直镜像处理
@@ -251,6 +253,7 @@ static int gpu_free_read_data(buffer_t *buffer, buffer_meta_t *buffer_meta)
     return -1;
 }
 
+
 static int check_channel_legal(pipe_plugin_t *plugin, u8 channel_max)
 {
     int channel = 0;
@@ -292,16 +295,16 @@ static int gpu_start(pipe_plugin_t *plugin, int source_channel)
     thread_fork(task_name, 20, 2048, 0, &hdl->pid, gpu_task, plugin);
 #if SOFT_VER_MIRROR_EN
     if (hdl->tmp_line == NULL) {
-        hdl->tmp_line = ui_malloc(hdl->input_width * 1 * fb_get_format_bpp(hdl->input_format) / 8);
+        hdl->tmp_line = malloc(hdl->input_width * 1 * fb_get_format_bpp(hdl->input_format) / 8);
     }
 #else
     if (hdl->gpu_out_buf == NULL) {
-        hdl->gpu_out_buf = ui_malloc(hdl->output_width * hdl->output_height * fb_get_format_bpp(hdl->output_format) / 8);
+        hdl->gpu_out_buf = malloc(hdl->output_width * hdl->output_height * fb_get_format_bpp(hdl->output_format) / 8);
     }
 #endif
     if (hdl->enc_rotate) {
         if (hdl->gpu_out_buf == NULL) {
-            hdl->gpu_out_buf = ui_malloc(hdl->output_width * hdl->output_height * fb_get_format_bpp(hdl->output_format) / 8);
+            hdl->gpu_out_buf = malloc(hdl->output_width * hdl->output_height * fb_get_format_bpp(hdl->output_format) / 8);
         }
     }
 
@@ -310,6 +313,8 @@ static int gpu_start(pipe_plugin_t *plugin, int source_channel)
 
     return 0;
 }
+
+
 
 static int gpu_prepare(pipe_plugin_t *plugin, int source_channel)
 {
@@ -333,7 +338,7 @@ static int gpu_prepare(pipe_plugin_t *plugin, int source_channel)
         hdl->input_width = common->width;
         hdl->input_height = common->height;
         hdl->input_format = common->format;
-        ui_free(common);
+        free(common);
     }
     log_info("prepare input: %dx%d %d\n", hdl->input_width, hdl->input_height, hdl->input_format);
 
@@ -346,7 +351,7 @@ static int gpu_prepare(pipe_plugin_t *plugin, int source_channel)
 
         //todo 需要转换下
         hdl->output_format = common->format;
-        ui_free(common);
+        free(common);
     }
     log_info("prepare output: %dx%d %d\n", hdl->output_width, hdl->output_height, hdl->output_format);
 
@@ -354,6 +359,7 @@ static int gpu_prepare(pipe_plugin_t *plugin, int source_channel)
 
     return 0;
 }
+
 
 static int gpu_connect(pipe_plugin_t *prev_plugin, pipe_plugin_t *plugin, int source_channel)
 {
@@ -401,13 +407,15 @@ static int gpu_connect(pipe_plugin_t *prev_plugin, pipe_plugin_t *plugin, int so
     return 0;
 }
 
+
+
 static int gpu_init(pipe_plugin_t *plugin)
 {
     ASSERT(plugin);
     int channel = check_channel_legal(plugin, GPU_MAX_CHANNEL);
     struct gpu_handle *hdl = NULL;
     if (!g_gpu_used[channel]) {
-        hdl = (struct gpu_handle *)ui_zalloc(sizeof(struct gpu_handle));
+        hdl = (struct gpu_handle *)zalloc(sizeof(struct gpu_handle));
     } else {
         hdl = g_gpu_used[channel];
     }
@@ -492,22 +500,23 @@ static int gpu_reset(pipe_plugin_t *plugin, int source_channel)
 
 #if SOFT_VER_MIRROR_EN
     if (hdl->tmp_line) {
-        ui_free(hdl->tmp_line);
+        free(hdl->tmp_line);
         hdl->tmp_line = NULL;
     }
 #else
     if (hdl->gpu_out_buf) {
-        ui_free(hdl->gpu_out_buf);
+        free(hdl->gpu_out_buf);
         hdl->gpu_out_buf = NULL;
     }
 #endif
 
     os_sem_del(&hdl->task_sem, OS_DEL_ALWAYS);
 
-    ui_free(hdl);
+    free(hdl);
 
     return 0;
 }
+
 
 static int gpu_get_parameter(pipe_plugin_t *plugin, int cmd, void *arg, int source_channel)
 {
@@ -557,6 +566,7 @@ static int gpu_message_callback(pipe_plugin_t *plugin, int cmd, void *arg)
     return ret;
 
 }
+
 
 REGISTER_PLUGIN(gpu0) = {
     .name           = "gpu0",

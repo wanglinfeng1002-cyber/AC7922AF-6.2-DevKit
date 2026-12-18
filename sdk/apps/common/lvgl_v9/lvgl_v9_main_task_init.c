@@ -155,6 +155,7 @@ static void update_test_label(lv_obj_t *label)
     lv_label_set_text_fmt(label, "UI refresh ok\ncount: %04" LV_PRIu32, refresh_cnt);
 }
 
+
 static int lvgl_v9_test(void)
 {
     int lvgl_v9_main_task_init(void);
@@ -166,14 +167,10 @@ static int lvgl_v9_test(void)
 int lvgl_main_task_init(void)
 {
     int lvgl_v9_main_task_init(void);
-    return lvgl_v9_main_task_init();
+    lvgl_v9_main_task_init();
 }
 
-int lvgl_main_task_uninit(void)
-{
-    int lvgl_v9_main_task_uninit(void);
-    return lvgl_v9_main_task_uninit();
-}
 
 #endif
+
 

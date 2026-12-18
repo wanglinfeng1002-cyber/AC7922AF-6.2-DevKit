@@ -4,6 +4,13 @@
 #include "system/includes.h"
 #include "app_config.h"
 
+// #ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+// #pragma bss_seg(	".jl_kws_bss")
+// #pragma data_seg(	".jl_kws_data")
+// #pragma const_seg(	".jl_kws_const")
+// #pragma code_seg(	".jl_kws_code")
+// #endif
+
 
 #define kws_info 		printf
 

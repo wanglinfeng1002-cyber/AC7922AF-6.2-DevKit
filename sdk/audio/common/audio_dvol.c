@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_dvol.data.bss")
+#pragma data_seg(".audio_dvol.data")
+#pragma const_seg(".audio_dvol.text.const")
+#pragma code_seg(".audio_dvol.text")
 #endif
 /*
  ****************************************************************
@@ -24,6 +24,12 @@
 #define LOG_CLI_ENABLE
 #include "debug.h"
 
+
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#define __AUDIO_DIGITAL_VOL_CACHE_CODE __attribute__((section(".digital_vol.text.cache.L2.run")))
+#else
+#define __AUDIO_DIGITAL_VOL_CACHE_CODE
+#endif
 
 #define DIGITAL_FADE_EN 	1
 
@@ -149,7 +155,7 @@ dvol_handle *audio_digital_vol_open(struct audio_vol_params *params)
     log_info("dvol_open:%d-%d-%d-%d", vol, vol_max, fade_step, vol_limit);
 
     dvol_handle *dvol = NULL;
-    dvol = media_zalloc(AUD_MODULE_VOLUME, sizeof(dvol_handle));
+    dvol = zalloc(sizeof(dvol_handle));
     if (dvol) {
         u8 vol_level;
         dvol->bit_wide  = params->bit_wide;
@@ -281,7 +287,7 @@ void audio_digital_vol_close(dvol_handle  *dvol)
         }
         spin_unlock(&dvol_attr.lock);
 #endif
-        media_free(dvol);
+        free(dvol);
     }
 }
 
@@ -420,6 +426,7 @@ void audio_digital_vol_reset_fade(dvol_handle *dvol)
 *********************************************************************
 */
 //#define DIGITAL_VOLUME_SAT_ENABLE
+__AUDIO_DIGITAL_VOL_CACHE_CODE
 int audio_digital_vol_run(dvol_handle *dvol, void *data, u32 len)
 {
     u8 fade;

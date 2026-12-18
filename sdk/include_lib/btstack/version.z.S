@@ -4,4 +4,4 @@
 
 include_lib_btstack_version:
 
-.asciz "INCLUDE_BTSTACK-$d84d3d0"
+.asciz "INCLUDE_BTSTACK-$6d2961c"

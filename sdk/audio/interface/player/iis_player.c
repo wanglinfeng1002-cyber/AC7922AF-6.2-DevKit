@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "jlstream.h"
 #include "iis_player.h"
 #include "app_config.h"
@@ -53,7 +47,7 @@ int iis_player_open(void)
         return -EFAULT;
     }
 
-    player = media_malloc(AUD_MODULE_ALNK, sizeof(*player));
+    player = malloc(sizeof(*player));
     if (!player) {
         return -ENOMEM;
     }
@@ -83,7 +77,7 @@ int iis_player_open(void)
 __exit1:
     jlstream_release(player->stream);
 __exit0:
-    media_free(player);
+    free(player);
     return err;
 }
 
@@ -102,7 +96,7 @@ void iis_player_close()
     jlstream_stop(player->stream, 50);
     jlstream_release(player->stream);
 
-    media_free(player);
+    free(player);
     g_iis_player = NULL;
 
     jlstream_event_notify(STREAM_EVENT_CLOSE_PLAYER, (int)"iis");

@@ -1,19 +1,16 @@
-/******************************************************************************************
- *  File Name:  h63p_mipi_ae.c
- *  Created on: 2024/7/11
- *  Author:     xzpin
- ******************************************************************************************/
 #include "h63p_mipi_ae.h"
 #include "h63p_mipi.h"
 
 #include "asm/isp_alg.h"
 
-extern u32 h63p_mipi_calc_shutter(isp_ae_shutter_t *shutter, u32 exp_time_us, u32 gain);
-extern u32 h63p_mipi_set_shutter(isp_ae_shutter_t *shutter);
-extern void  *h63p_mipi_get_ae_curve(u32 type, u32 fps, int *min_ev, int *max_ev);
+extern u32 H63P_MIPI_calc_shutter(isp_ae_shutter_t *shutter, u32 exp_time_us, u32 gain);
+extern u32 H63P_MIPI_set_shutter(isp_ae_shutter_t *shutter);
+extern void  *H63P_MIPI_get_ae_curve(u32 type, u32 fps, int *min_ev, int *max_ev);
+
+
 
 //Anti-flicker:50Hz
-const static u32 h63p_mipi_ae_50hz_25fps[][AE_CURVE_INFO_MAX] = {
+const static u32 H63P_MIPI_ae_50hz_25fps[][AE_CURVE_INFO_MAX] = {
 
     // EV       ExpoTime    ISO     INTERPOLATE
     {9102000,     30,       100,    AE_INTERP_EXP},  // lv = 20
@@ -32,7 +29,7 @@ const static u32 h63p_mipi_ae_50hz_25fps[][AE_CURVE_INFO_MAX] = {
     {AE_CURVE_END, 0,         0,              0}
 };
 
-const static u32 h63p_mipi_ae_50hz_30fps[][AE_CURVE_INFO_MAX] = {
+const static u32 H63P_MIPI_ae_50hz_30fps[][AE_CURVE_INFO_MAX] = {
     // EV       ExpoTime    ISO     INTERPOLATE
     {9102000,     30,       100,    AE_INTERP_EXP},  // lv = 20
     {27306,    10000,       100,    AE_INTERP_GAIN}, // lv = 10.74
@@ -50,7 +47,7 @@ const static u32 h63p_mipi_ae_50hz_30fps[][AE_CURVE_INFO_MAX] = {
     {AE_CURVE_END, 0,         0,              0}
 };
 
-const static u32 h63p_mipi_ae_60hz_30fps[][AE_CURVE_INFO_MAX] = {
+const static u32 H63P_MIPI_ae_60hz_30fps[][AE_CURVE_INFO_MAX] = {
 
     // EV       ExpoTime    ISO     INTERPOLATE
     {9102000,     30,       100,    AE_INTERP_EXP},  //lv = 20
@@ -69,7 +66,7 @@ const static u32 h63p_mipi_ae_60hz_30fps[][AE_CURVE_INFO_MAX] = {
     {AE_CURVE_END, 0,         0,              0}
 };
 
-const static u32 h63p_mipi_ae_50hz_var_fps[][AE_CURVE_INFO_MAX] = {
+const static u32 H63P_MIPI_ae_50hz_var_fps[][AE_CURVE_INFO_MAX] = {
     // EV       ExpoTime    ISO     INTERPOLATE
 
     {9102000,     30,       100,    AE_INTERP_EXP},  // lv = 20
@@ -83,6 +80,8 @@ const static u32 h63p_mipi_ae_50hz_var_fps[][AE_CURVE_INFO_MAX] = {
     {213,      60000,      2133,    AE_INTERP_GAIN}, // lv = 3.73
     {0,        60000,      4267,    AE_INTERP_GAIN},
     {AE_CURVE_END, 0,         0,              0}
+
+
 };
 
 static u32 user_ev_value_table[] = {86, 98, 112, 128, 144, 162, 182}; //q7
@@ -98,7 +97,7 @@ static u8 ae_weight_cust[] = {
     1, 1, 1, 1, 1, 1, 1, 1
 };
 
-static isp_ae_params_t  h63p_mipi_ae_params = {
+static isp_ae_params_t  H63P_MIPI_ae_params = {
 
     .ae_max_ev = AE_MAX_EV,
     .ae_min_ev = AE_MIN_EV,
@@ -135,59 +134,74 @@ static isp_ae_params_t  h63p_mipi_ae_params = {
     .ae_win_cust_weights = &ae_weight_cust,
 
     .ae_ops = {
-        .calc_shutter = h63p_mipi_calc_shutter,
-        .set_shutter = h63p_mipi_set_shutter,
-        .get_ae_curve = h63p_mipi_get_ae_curve,
+        .calc_shutter = H63P_MIPI_calc_shutter,
+        .set_shutter = H63P_MIPI_set_shutter,
+        .get_ae_curve = H63P_MIPI_get_ae_curve,
     },
 };
 
 
-void h63p_mipi_ae_ev_init(u32 fps)
+void H63P_MIPI_ae_ev_init(u32 fps)
 {
     u32 time, gain;
     int minev, maxev;
     static isp_ae_shutter_t ae_shutter;
     u32(*ae_curve)[AE_CURVE_INFO_MAX];
 
-    ae_curve = h63p_mipi_get_ae_curve(AE_CURVE_TYPE, fps, &minev, &maxev);
+    ae_curve = H63P_MIPI_get_ae_curve(AE_CURVE_TYPE, fps, &minev, &maxev);
 #ifdef ISP0_EN
     isp_ae_curve_interp(ae_curve, AE_INIT_EV, &time, &gain);
 #endif
 
-    h63p_mipi_calc_shutter(&ae_shutter, time, gain);
+    H63P_MIPI_calc_shutter(&ae_shutter, time, gain);
 
-    h63p_mipi_set_shutter(&ae_shutter);
+    H63P_MIPI_set_shutter(&ae_shutter);
 }
 
-void  *h63p_mipi_get_ae_curve(u32 type, u32 fps, int *min_ev, int *max_ev)
+void  *H63P_MIPI_get_ae_curve(u32 type, u32 fps, int *min_ev, int *max_ev)
 {
     void *curve;
 
     *min_ev = AE_MIN_EV;
     *max_ev = AE_MAX_EV;
-    curve = &h63p_mipi_ae_50hz_25fps;
+    curve = &H63P_MIPI_ae_50hz_25fps;
 
     if (type == AE_CURVE_50HZ) {
+        *min_ev = AE_MIN_EV;
+        *max_ev = AE_MAX_EV;
+
         if (fps == 25) {
-            curve = &h63p_mipi_ae_50hz_25fps;
+            curve = &H63P_MIPI_ae_50hz_25fps;
             printf("\n----ppk 25fps H63P_MIPI ppk-----\n");
+            printf("csi_tval_con = %04x\n", csi_tval_con);
+            printf("csi_phy_con2 = %08x\n", (u32 *)(csi_phy_con2));
+            if (csi_tval_con) {
+
+                //csi_phy_con2->x0_hs_en = 1;
+                /* wrH63P_MIPIReg(0x12, 0x00); */
+            }
+
+
         } else if (fps == 30) {
-            curve = &h63p_mipi_ae_50hz_30fps;
-            printf("\n----ppk 30fps H63_MIPI ppk-----\n");
+            curve = &H63P_MIPI_ae_50hz_30fps;
+            printf("\n----ppk 30fps H63P_MIPI ppk-----\n");
 
         }
     } else {
-        curve = &h63p_mipi_ae_60hz_30fps;
-        printf("\n----ppk 30fps 60hz H63_MIPI ppk-----\n");
+        *min_ev = AE_MIN_EV;
+        *max_ev = AE_MAX_EV;
+
+        curve = &H63P_MIPI_ae_60hz_30fps;
+        printf("\n----ppk 30fps 60hz H63P_MIPI ppk-----\n");
+
     }
 
     return curve;
 }
 
-void *h63p_mipi_get_ae_params()
+void *H63P_MIPI_get_ae_params()
 {
-    return (void *)&h63p_mipi_ae_params;
+    return (void *)&H63P_MIPI_ae_params;
 }
-
 
 

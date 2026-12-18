@@ -92,7 +92,7 @@ void ST7789V_clear_screen(u32 color)
 {
     WriteCOM(__LCD_ID, 0x2c);
 
-    u8 *buf = ui_malloc(LCD_W * LCD_H * 2);
+    u8 *buf = malloc(LCD_W * LCD_H * 2);
     if (!buf) {
         printf("no men in %s \n", __func__);
         return;
@@ -102,7 +102,7 @@ void ST7789V_clear_screen(u32 color)
         buf[2 * i + 1] = color & 0xff;
     }
     WriteDAT_one_page(__LCD_ID, (u8 *)buf, __LCD_W * __LCD_H * 2);
-    ui_free(buf);
+    free(buf);
 }
 
 static int ST7789V_show_page(void *data)

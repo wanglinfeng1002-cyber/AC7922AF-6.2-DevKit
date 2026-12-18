@@ -71,9 +71,6 @@ extern int fb_combine_task(u8 id, void *priv);
 
 static lv_display_t *lv_disp[LV_DISP_DRV_MAX_NUM];
 #if (LV_DISP_UI_FB_NUM <= 1)
-#if (LV_DISP_UI_FB_NUM == 0)
-static uint8_t *_ui_draw_buf = NULL;
-#endif
 static volatile u8 g_ui_flush_mode = LV_DISP_UI_FB_NUM;
 static char lvgl_send_fb_combine_event_remain_cnt[2] = {0, 0};
 #endif
@@ -123,7 +120,7 @@ void lvgl_set_ui_flush_mode(u8 mode, void *buf1, void *buf2)
     if (mode) {
         if (mode == 2) {
             if (_ui_draw_buf == NULL) {
-                _ui_draw_buf = ui_zalloc(LCD_W * LCD_H * LV_COLOR_DEPTH / 8);
+                _ui_draw_buf = zalloc(LCD_W * LCD_H * LV_COLOR_DEPTH / 8);
                 printf("malloc ui draw buf %x\n", _ui_draw_buf);
                 ASSERT(_ui_draw_buf, "ui self flush mode buffer malloc err!");
             }
@@ -138,7 +135,7 @@ void lvgl_set_ui_flush_mode(u8 mode, void *buf1, void *buf2)
     } else {
         if (_ui_draw_buf) {
             printf("free ui draw buf %x\n", _ui_draw_buf);
-            ui_free(_ui_draw_buf);
+            free(_ui_draw_buf);
             _ui_draw_buf = NULL;
         }
         _lv_port_draw_buf_user_config(NULL, NULL);
@@ -438,7 +435,7 @@ static void _lv_port_disp_prepare(u8 id, u16 disp_w, u16 disp_h)
     void *buf1 = NULL;
     void *buf2 = NULL;
 
-    disp_fh = ui_zalloc(sizeof(*disp_fh));
+    disp_fh = zalloc(sizeof(*disp_fh));
     ASSERT(disp_fh, "lvgl v9 display user data malloc err");
 
     disp_fh->id = id;
@@ -586,34 +583,6 @@ static void disp_flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px_ma
 #endif
 
     lv_display_flush_ready(disp);
-}
-
-void lv_port_disp_uninit(void)
-{
-    for (int i = 0; i < LV_DISP_DRV_MAX_NUM; i++) {
-        lv_display_t *d = lv_disp[i];
-        if (d == NULL) {
-            continue;
-        }
-        struct lv_disp_user_data_t *ud = (struct lv_disp_user_data_t *)lv_display_get_user_data(d);
-        if (ud) {
-            if (ud->fb) {
-                fb_draw_close(ud->fb);
-                ud->fb = NULL;
-            }
-            ui_free(ud);
-            lv_display_set_user_data(d, NULL);
-        }
-        lv_display_delete(d);
-        lv_disp[i] = NULL;
-    }
-
-#if (LV_DISP_UI_FB_NUM == 0)
-    if (_ui_draw_buf) {
-        ui_free(_ui_draw_buf);
-        _ui_draw_buf = NULL;
-    }
-#endif
 }
 
 #endif

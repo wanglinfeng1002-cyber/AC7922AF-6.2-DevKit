@@ -4,7 +4,8 @@ ROOT := $(abspath ../../../..)
 SDK := $(ROOT)/sdk
 APP := $(ROOT)/firmware/codex_pet
 PORT := $(ROOT)/firmware/port
-TARGET := hw_test
+DEVKIT_WORKSPACE ?= 1
+TARGET := workspace
 OUT_DIR := $(ROOT)/.build/$(TARGET)
 TOOL_DIR ?= $(ROOT)/tools/pi32/bin
 BUILD_DIR ?= $(OUT_DIR)/obj
@@ -13,23 +14,18 @@ OUT_ELF ?= $(OUT_DIR)/$(TARGET).elf
 OBJ_FILE := $(BUILD_DIR)/objects.rsp
 MAP_FILE := $(OUT_DIR)/$(TARGET).map
 
+ifneq ($(OS),Windows_NT)
+$(error 本独立工程仅支持随包提供的 Windows 工具链)
+endif
 ifneq ($(abspath $(BUILD_DIR))|$(abspath $(PACK_DIR))|$(abspath $(OUT_ELF)),$(OUT_DIR)/obj|$(OUT_DIR)/pack|$(OUT_DIR)/$(TARGET).elf)
 $(error 构建产物必须位于 $(OUT_DIR) 下)
 endif
 
-ifeq ($(JL_LINUX),1)
-CC := /opt/jieli/common/bin/clang
-LD := /opt/jieli/pi32v2/bin/lto-wrapper
-MKDIR := mkdir -p
-else ifeq ($(OS),Windows_NT)
 CC := "$(TOOL_DIR)/clang.exe"
+CXX := $(CC)
 LD := "$(TOOL_DIR)/pi32v2-lto-wrapper.exe"
 # Python's mkdir accepts drive-qualified paths reliably, unlike the vendor mkdir helper.
 MKDIR := python -c "import pathlib,sys; pathlib.Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)"
-else
-$(error 请在仓库根目录运行 python3 build.py)
-endif
-CXX := $(CC)
 
 # 编译参数设置
 CFLAGS := \
@@ -40,6 +36,7 @@ CFLAGS := \
 	-Wuninitialized \
 	-Wno-invalid-noreturn \
 	-fno-common \
+	-integrated-as \
 	-Oz \
 	-g \
 	-flto \
@@ -50,6 +47,7 @@ CFLAGS := \
 	-Wframe-larger-than=2560 \
 	-mllvm -pi32v2-large-program=true \
 	-fms-extensions \
+	-w \
 	-fno-unwind-tables \
 	-ffunction-sections \
 	-fdata-sections \
@@ -81,100 +79,103 @@ DEFINES := \
 	-D_GNU_SOURCE \
 	-D__ELF__ \
 	-DUSE_LVGL_V9_UI_DEMO \
-	-DFT2_BUILD_LIBRARY \
-	-DFT_CONFIG_MODULES_H=\"ftmodule_slim.h\" \
-	-DCONFIG_LV_USE_FREETYPE=1 \
-	-DCONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT=256 \
-
-
-DEFINES += \
 	-DTCFG_WIFI_ENABLE=1 \
 	-DCONFIG_NET_ENABLE \
 	-DCONFIG_BT_ENABLE
 
+DEFINES += \
+	-DFT2_BUILD_LIBRARY \
+	-DCONFIG_LV_USE_FREETYPE=1 \
+	-DCONFIG_LV_FREETYPE_CACHE_FT_GLYPH_CNT=256
+
+
+ifeq ($(DEVKIT_WORKSPACE),1)
+DEFINES += -DCONFIG_DEVKIT_WORKSPACE=1 -DCONFIG_CHIPMOE_TF_SYNC=1 -DCONFIG_AI_LOCKED_PROVIDER=CODEX_PROVIDER_GEMINI
+endif
+
 
 # 头文件搜索路径
 INCLUDES := \
-	-I$(APP)/include \
-	-I$(APP)/board/wl83 \
 	-I$(PORT)/include \
-	-isystem $(SDK)/apps/common/lvgl_v9/src/draw/jl/jlvg \
-	-isystem $(SDK)/include_lib/c++ \
-	-isystem $(SDK)/include_lib/c++/include \
-	-isystem $(SDK)/include_lib/newlib/include \
-	-isystem $(SDK)/include_lib/c++/simple_pthread \
-	-isystem $(SDK)/include_lib \
-	-isystem $(SDK)/include_lib/driver \
-	-isystem $(SDK)/include_lib/driver/device \
-	-isystem $(SDK)/include_lib/driver/device/usb \
-	-isystem $(SDK)/include_lib/driver/device/usb/device \
-	-isystem $(SDK)/include_lib/driver/device/usb/host \
-	-isystem $(SDK)/include_lib/driver/cpu/wl83 \
-	-isystem $(SDK)/include_lib/driver/cpu/wl83/asm \
-	-isystem $(SDK)/include_lib/system \
-	-isystem $(SDK)/include_lib/system/generic \
-	-isystem $(SDK)/include_lib/btctrler \
-	-isystem $(SDK)/include_lib/btctrler/port/wl83 \
-	-isystem $(SDK)/include_lib/btstack \
-	-isystem $(SDK)/apps/common/config/include \
-	-isystem $(SDK)/include_lib/net \
-	-isystem $(SDK)/include_lib/net/mbedtls_3_4_0 \
-	-isystem $(SDK)/include_lib/net/lwip_2_2_0/lwip/src/include \
-	-isystem $(SDK)/include_lib/net/lwip_2_2_0/lwip/src/include/lwip \
-	-isystem $(SDK)/include_lib/net/lwip_2_2_0/lwip/port \
-	-isystem $(SDK)/include_lib/net/lwip_2_2_0/lwip/app \
-	-isystem $(SDK)/include_lib/update \
-	-isystem $(SDK)/include_lib/btstack/third_party/common \
-	-isystem $(SDK)/include_lib/btstack/third_party/rcsp \
-	-isystem $(SDK)/include_lib/utils \
-	-isystem $(SDK)/include_lib/utils/syscfg \
-	-isystem $(SDK)/include_lib/utils/event \
-	-isystem $(SDK)/apps \
-	-isystem $(SDK)/apps/common/include \
-	-isystem $(SDK)/apps/common \
-	-isystem $(SDK)/apps/common/usb \
-	-isystem $(SDK)/apps/common/usb/include \
-	-isystem $(SDK)/apps/common/usb/include/host \
-	-isystem $(SDK)/apps/common/usb/device \
-	-isystem $(SDK)/apps/common/usb/host \
+	-I$(SDK)/apps/common/lvgl_v9/src/draw/jl/jlvg \
+	-I$(SDK)/include_lib/c++ \
+	-I$(SDK)/include_lib/c++/include \
+	-I$(SDK)/include_lib/newlib/include \
+	-I$(SDK)/include_lib/c++/simple_pthread \
+	-I$(SDK)/include_lib \
+	-I$(SDK)/include_lib/driver \
+	-I$(SDK)/include_lib/driver/device \
+	-I$(SDK)/include_lib/driver/device/usb \
+	-I$(SDK)/include_lib/driver/device/usb/device \
+	-I$(SDK)/include_lib/driver/device/usb/host \
+	-I$(SDK)/include_lib/driver/cpu/wl83 \
+	-I$(SDK)/include_lib/driver/cpu/wl83/asm \
+	-I$(SDK)/include_lib/system \
+	-I$(SDK)/include_lib/system/generic \
+	-I$(SDK)/include_lib/btctrler \
+	-I$(SDK)/include_lib/btctrler/port/wl83 \
+	-I$(SDK)/include_lib/btstack \
+	-I$(SDK)/apps/common/config/include \
+	-I$(SDK)/include_lib/net \
+	-I$(SDK)/include_lib/net/mbedtls_3_4_0 \
+	-I$(SDK)/include_lib/net/lwip_2_2_0/lwip/src/include \
+	-I$(SDK)/include_lib/net/lwip_2_2_0/lwip/src/include/lwip \
+	-I$(SDK)/include_lib/net/lwip_2_2_0/lwip/port \
+	-I$(SDK)/include_lib/net/lwip_2_2_0/lwip/app \
+	-I$(SDK)/include_lib/btctrler/port/wl83 \
+	-I$(SDK)/include_lib/update \
+	-I$(SDK)/include_lib/btstack/third_party/common \
+	-I$(SDK)/include_lib/btstack/third_party/rcsp \
+	-I$(SDK)/include_lib/utils \
+	-I$(SDK)/include_lib/utils/syscfg \
+	-I$(SDK)/include_lib/utils/event \
+	-I$(SDK)/apps \
+	-I$(SDK)/apps/common/include \
+	-I$(SDK)/apps/common \
+	-I$(SDK)/apps/common/usb \
+	-I$(SDK)/apps/common/usb/include \
+	-I$(SDK)/apps/common/usb/include/host \
+	-I$(SDK)/apps/common/usb/device \
+	-I$(SDK)/apps/common/usb/host \
+	-I$(APP)/include \
 	-I$(APP)/components/axs15260d \
 	-I$(APP)/components/ws2812 \
 	-I$(APP)/components/codex_pet \
 	-I$(APP)/components/codex_pet/include \
-	-isystem $(SDK)/apps/common/lcd/include \
-	-isystem $(SDK)/apps/common/lvgl_v9 \
-	-isystem $(SDK)/apps/common/lvgl_v9/src \
-	-isystem $(SDK)/include_lib/net/cJSON_common \
-	-isystem $(SDK)/apps/common/lvgl_v9/examples/porting \
-	-isystem $(SDK)/apps/common/example/third_party/freetype/include \
-	-isystem $(SDK)/include_lib/system/os \
-	-isystem $(SDK)/apps/common/system \
-	-isystem $(SDK)/apps/common/system/perf_counter \
-	-isystem $(SDK)/apps/common/dev_manager \
-	-isystem $(SDK)/apps/common/file_operate \
-	-isystem $(SDK)/audio \
-	-isystem $(SDK)/audio/interface \
-	-isystem $(SDK)/audio/interface/includes \
-	-isystem $(SDK)/audio/effect \
-	-isystem $(SDK)/audio/effect/spatial_effect \
-	-isystem $(SDK)/audio/framework/include \
-	-isystem $(SDK)/audio/framework/plugs/source \
-	-isystem $(SDK)/audio/common \
-	-isystem $(SDK)/audio/common/config \
-	-isystem $(SDK)/audio/cpu/wl83 \
-	-isystem $(SDK)/audio/cpu/wl83/audio_dai \
-	-isystem $(SDK)/include_lib/server \
-	-isystem $(SDK)/include_lib/server/media \
-	-isystem $(SDK)/include_lib/media \
-	-isystem $(SDK)/include_lib/media/cpu/wl83 \
-	-isystem $(SDK)/include_lib/media/cpu/wl83/asm \
-	-isystem $(SDK)/include_lib/media/framework/include \
+	-I$(APP)/board/wl83 \
+	-I$(SDK)/apps/common/lcd/include \
+	-I$(SDK)/apps/common/lvgl_v9 \
+	-I$(SDK)/apps/common/lvgl_v9/src \
+	-I$(SDK)/include_lib/net/cJSON_common \
+	-I$(SDK)/apps/common/lvgl_v9/examples/porting \
+	-I$(SDK)/apps/common/example/third_party/freetype/include \
+	-I$(SDK)/include_lib/system/os \
+	-I$(SDK)/apps/common/system \
+	-I$(SDK)/apps/common/system/perf_counter \
+	-I$(SDK)/apps/common/dev_manager \
+	-I$(SDK)/apps/common/file_operate \
+	-I$(SDK)/audio \
+	-I$(SDK)/audio/interface \
+	-I$(SDK)/audio/interface/includes \
+	-I$(SDK)/audio/effect \
+	-I$(SDK)/audio/effect/spatial_effect \
+	-I$(SDK)/audio/framework/include \
+	-I$(SDK)/audio/framework/plugs/source \
+	-I$(SDK)/audio/common \
+	-I$(SDK)/audio/common/config \
+	-I$(SDK)/audio/cpu/wl83 \
+	-I$(SDK)/audio/cpu/wl83/audio_dai \
+	-I$(SDK)/include_lib/server \
+	-I$(SDK)/include_lib/server/media \
+	-I$(SDK)/include_lib/media \
+	-I$(SDK)/include_lib/media/cpu/wl83 \
+	-I$(SDK)/include_lib/media/cpu/wl83/asm \
+	-I$(SDK)/include_lib/media/framework/include \
 
 
 # 需要编译的 .c 文件
 c_SRC_FILES := \
 	$(SDK)/apps/common/c++/cpp_run_init.c \
-	$(SDK)/apps/common/config/log_config/app_config.c \
 	$(SDK)/apps/common/config/log_config/lib_driver_config.c \
 	$(SDK)/apps/common/config/log_config/lib_power_config.c \
 	$(SDK)/apps/common/config/log_config/lib_system_config.c \
@@ -187,25 +188,39 @@ c_SRC_FILES := \
 	$(SDK)/apps/common/debug/debug_user.c \
 	$(SDK)/apps/common/debug/dlog_config.c \
 	$(SDK)/apps/common/dma2d_gpu/dma2d_common_api.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/autofit/autofit.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftbase.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftbitmap.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftdebug.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftglyph.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftinit.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftmm.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftstroke.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/base/ftsystem.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/cache/ftcache.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/cff/cff.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/gzip/ftgzip.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/psaux/psaux.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/pshinter/pshinter.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/psnames/psnames.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/raster/raster.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/sfnt/sfnt.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/smooth/smooth.c \
-	$(SDK)/apps/common/example/third_party/freetype/src/truetype/truetype.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/autofit/autofit.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftbase.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftbitmap.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftdebug.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftglyph.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftinit.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftmm.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftstroke.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/base/ftsystem.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/bdf/bdf.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/bzip2/ftbzip2.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/cache/ftcache.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/cff/cff.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/cid/type1cid.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/dlg/dlgwrap.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/gxvalid/gxvalid.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/gzip/ftgzip.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/lzw/ftlzw.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/otvalid/otvalid.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/pcf/pcf.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/pfr/pfr.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/psaux/psaux.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/pshinter/pshinter.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/psnames/psnames.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/raster/raster.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/sdf/sdf.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/sfnt/sfnt.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/smooth/smooth.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/svg/svg.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/truetype/truetype.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/type1/type1.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/type42/type42.c \
+		$(SDK)/apps/common/example/third_party/freetype/src/winfonts/winfnt.c \
 	$(SDK)/apps/common/iic/iic.c \
 	$(SDK)/apps/common/iic/iic_api.c \
 	$(SDK)/apps/common/iic/software_iic.c \
@@ -233,8 +248,10 @@ c_SRC_FILES := \
 	$(SDK)/apps/common/system/init_expand.c \
 	$(PORT)/system/device_mount.c \
 	$(SDK)/apps/common/system/mem_mmu.c \
+	$(SDK)/apps/common/system/perf_counter/example/main.c \
 	$(SDK)/apps/common/system/perf_counter/perf_counter.c \
 	$(SDK)/apps/common/system/version.c \
+	$(if $(filter 1,$(DEVKIT_WORKSPACE)),$(PORT)/update/fs_update.c) \
 	$(PORT)/update/update.c \
 	$(PORT)/usb/descriptor.c \
 	$(PORT)/usb/printer.c \
@@ -255,6 +272,22 @@ c_SRC_FILES := \
 	$(PORT)/display/lv_port_disp.c \
 	$(PORT)/display/lv_port_indev.c \
 	$(SDK)/apps/common/lvgl_v9/examples/porting/lv_port_fs.c \
+	$(SDK)/apps/common/lvgl_v9/demos/widgets/lv_demo_widgets.c \
+	$(SDK)/apps/common/lvgl_v9/demos/widgets/assets/img_clothes.c \
+	$(SDK)/apps/common/lvgl_v9/demos/widgets/assets/img_demo_widgets_avatar.c \
+	$(SDK)/apps/common/lvgl_v9/demos/widgets/assets/img_demo_widgets_needle.c \
+	$(SDK)/apps/common/lvgl_v9/demos/widgets/assets/img_lvgl_logo.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/lv_demo_benchmark.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/img_benchmark_avatar.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/img_benchmark_lvgl_logo_argb.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/img_benchmark_lvgl_logo_rgb.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/lv_font_benchmark_montserrat_12_aligned.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/lv_font_benchmark_montserrat_14_aligned.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/lv_font_benchmark_montserrat_16_aligned.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/lv_font_benchmark_montserrat_18_aligned.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/lv_font_benchmark_montserrat_20_aligned.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/lv_font_benchmark_montserrat_24_aligned.c \
+	$(SDK)/apps/common/lvgl_v9/demos/benchmark/assets/lv_font_benchmark_montserrat_26_aligned.c \
 	$(PORT)/display/lvgl_main.c \
 	$(APP)/app_main.c \
 	$(APP)/app_lvgl_page.c \
@@ -264,13 +297,32 @@ c_SRC_FILES := \
 	$(APP)/components/codex_pet/src/fonts/font_superscript_two.c \
 	$(APP)/board/wl83/board.c \
 	$(APP)/board/wl83/sgm41542s.c \
-	$(APP)/components/codex_pet/src/codex_clock.c \
+	$(APP)/components/codex_pet/src/codex_main.c \
+	$(APP)/components/codex_pet/src/codex_theme.c \
 	$(APP)/components/codex_pet/src/codex_hw_test.c \
 	$(PORT)/net/wifi_conf.c \
+	$(APP)/components/codex_pet/src/codex_pet.c \
+	$(APP)/components/codex_pet/src/codex_gpt_mjpg.c \
+	$(APP)/components/codex_pet/src/codex_bubble.c \
+	$(APP)/components/codex_pet/src/codex_feed.c \
+	$(if $(filter 1,$(DEVKIT_WORKSPACE)),$(APP)/components/codex_pet/src/chipmoe_web_update.c) \
+	$(APP)/components/codex_pet/src/codex_link.c \
+	$(APP)/components/codex_pet/src/codex_quota_bar.c \
+	$(APP)/components/codex_pet/src/codex_pet_storage.c \
 	$(APP)/components/codex_pet/src/codex_sound_jieli.c \
+	$(APP)/components/codex_pet/src/codex_clock.c \
 	$(APP)/components/codex_pet/src/codex_audio_compat.c \
 	$(APP)/components/codex_pet/src/codex_usb_stub.c \
 	$(APP)/components/codex_pet/src/codex_usb_mic.c \
+	$(APP)/components/codex_pet/src/codex_udisk_jieli.c \
+	$(APP)/components/codex_pet/src/generated/codex_app_logo.c \
+	$(APP)/components/codex_pet/src/generated/chatgpt_logo.c \
+	$(APP)/components/codex_pet/src/generated/codebuddy_art.c \
+	$(APP)/components/codex_pet/src/generated/workbuddy_logo.c \
+	$(APP)/components/codex_pet/src/generated/provider_logos.c \
+	$(APP)/components/codex_pet/src/generated/codex_zap_icon.c \
+	$(APP)/components/codex_pet/src/generated/codex_sound_icons.c \
+	$(APP)/components/codex_pet/src/generated/codex_emoji_font.c \
 	$(SDK)/cpu/wl83/adc_api.c \
 	$(PORT)/system/debug.c \
 	$(SDK)/cpu/wl83/debug_exception.c \
@@ -296,15 +348,16 @@ c_SRC_FILES := \
 	$(SDK)/audio/cpu/wl83/audio_dai/audio_link.c \
 	$(SDK)/audio/cpu/wl83/audio_dai/audio_pdm.c \
 	$(SDK)/audio/cpu/wl83/audio_setup.c \
+	$(SDK)/audio/cpu/wl83/media_memory_manager.c \
 	$(PORT)/audio/volume_node.c \
 	$(SDK)/audio/framework/plugs/source/source_dev4_file.c \
 	$(SDK)/audio/interface/player/file_player.c \
 	$(PORT)/audio/tone_player.c \
-	$(SDK)/audio/interface/player/ring_player.c \
-	$(SDK)/audio/interface/player/tts_player.c \
 	$(SDK)/audio/interface/player/reference_time.c \
 	$(SDK)/audio/interface/player/vir_source_player.c \
 	$(SDK)/audio/log_config/lib_media_config.c \
+	$(SDK)/audio/music/audio_dec_midi_ctrl.c \
+	$(SDK)/audio/music/audio_dec_midi_file.c \
 	$(SDK)/audio/music/breakpoint.c \
 	$(SDK)/audio/music/music_decrypt.c \
 	$(SDK)/audio/music/music_id3.c \
@@ -363,6 +416,7 @@ LFLAGS := \
 	$(SDK)/cpu/wl83/liba/event.a \
 	$(SDK)/cpu/wl83/liba/btstack.a \
 	$(SDK)/cpu/wl83/liba/btctrler.a \
+	$(SDK)/cpu/wl83/liba/lib_ccm_aes.a \
 	$(SDK)/cpu/wl83/liba/system.a \
 	$(SDK)/cpu/wl83/liba/cfg_tool.a \
 	$(SDK)/cpu/wl83/liba/fs.a \
@@ -374,10 +428,45 @@ LFLAGS := \
 	$(SDK)/cpu/wl83/liba/cJSON.a \
 	$(SDK)/cpu/wl83/liba/media.a \
 	$(SDK)/cpu/wl83/liba/media/lib_mp3_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_m4a_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_mty_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_f2a_dec.a \
 	$(SDK)/cpu/wl83/liba/media/lib_wav_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_wtg_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_wtgv2_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_flac_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_ape_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_amr_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_amr_wb_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_dts_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_wma_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_sbc_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_midi_dec.a \
 	$(SDK)/cpu/wl83/liba/media/lib_bt_aac_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_ogg_opus_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_ogg_vorbis_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_ldac_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_lhdcv4_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_lhdcv5_dec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_jla_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_jla_v2_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_jla_ll_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_jla_lw_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_lc3_codec.a \
 	$(SDK)/cpu/wl83/liba/media/lib_jl_codec_common.a \
 	$(SDK)/cpu/wl83/liba/media/lib_mp3_dec_stream.a \
+	$(SDK)/cpu/wl83/liba/media/lib_msbc_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_speex_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_mp2_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_adpcm_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_adpcm_ima_codec.a \
+	$(SDK)/cpu/wl83/liba/media/lib_aac_enc.a \
+	$(SDK)/cpu/wl83/liba/media/lib_amr_enc.a \
+	$(SDK)/cpu/wl83/liba/media/lib_amr_wb_enc.a \
+	$(SDK)/cpu/wl83/liba/media/lib_mp3_enc.a \
+	$(SDK)/cpu/wl83/liba/media/lib_opus_enc.a \
+	$(SDK)/cpu/wl83/liba/media/lib_sbc_eng.a \
+	$(SDK)/cpu/wl83/liba/media/lib_bt_hash_enc.a \
 	$(SDK)/cpu/wl83/liba/media/lib_advaudio_plc.a \
 	$(SDK)/cpu/wl83/liba/media/libJLsp.a \
 	$(SDK)/cpu/wl83/liba/media/libAptFilt.a \
@@ -434,7 +523,9 @@ LFLAGS := \
 	$(SDK)/cpu/wl83/liba/media/lib_flanger.a \
 	$(SDK)/cpu/wl83/liba/media/lib_chorus_adv.a \
 	$(SDK)/cpu/wl83/liba/media/lib_pingpong_echo.a \
+	$(SDK)/cpu/wl83/liba/media/lib_wanson_asr.a \
 	$(SDK)/cpu/wl83/liba/libvad.a \
+	$(SDK)/cpu/wl83/liba/lib_sound_wave.a \
 	$(SDK)/cpu/wl83/liba/wpasupplicant.a \
 	$(SDK)/cpu/wl83/liba/libcrypto_mbedtls.a \
 	$(SDK)/cpu/wl83/liba/libmbedtls_3_4_0.a \
@@ -474,19 +565,21 @@ LVGL_V9_SRC_FILES := \
 	$(call rwildcard,$(LVGL_V9_SRC_DIR)/tick/,*.c) \
 	$(call rwildcard,$(LVGL_V9_SRC_DIR)/widgets/,*.c)
 
-# Use board JLVG overrides in place of the stock implementations, never both.
+ifeq ($(DEVKIT_WORKSPACE),1)
+c_SRC_FILES += $(APP)/workspace/workspace_tf_sync.c
+INCLUDES += -I$(APP)/workspace
+endif
+# These platform-specific LVGL units are replaced by our out-of-tree port.
 PORT_JLVG := lv_draw_jlvg.c lv_draw_jlvg_common.c lv_draw_jlvg_fill.c lv_draw_jlvg_img.c
 c_SRC_FILES += $(filter-out $(addprefix $(LVGL_V9_SRC_DIR)/draw/jl/jlvg/,$(PORT_JLVG)),$(LVGL_V9_SRC_FILES))
 c_SRC_FILES += $(addprefix $(PORT)/display/,$(PORT_JLVG))
+
 
 # Keep SDK, application, and port object paths in separate subtrees.
 SOURCES := $(c_SRC_FILES) $(S_SRC_FILES) $(cpp_SRC_FILES)
 OBJECTS := $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(patsubst $(ROOT)/%,%,$(SOURCES))))
 LINK_INPUTS := $(BUILD_DIR)/sdk.ld $(BUILD_DIR)/sdk_used_list.used $(BUILD_DIR)/section.txt
 PACK_INPUTS := $(PACK_DIR)/isd_config.ini $(PACK_DIR)/isd_config_loader.ini
-
-$(BUILD_DIR)/sdk/%.o $(BUILD_DIR)/firmware/port/%.o $(LINK_INPUTS) $(PACK_INPUTS): CFLAGS += -w
-$(BUILD_DIR)/firmware/codex_pet/%.o: CFLAGS += -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
 
 VERBOSE ?= 0
 ifneq ($(VERBOSE),1)
@@ -515,6 +608,7 @@ $(PACK_DIR)/isd_config_loader.ini: $(SDK)/cpu/wl83/tools/isd_config_rule_loader.
 $(LINK_INPUTS) $(PACK_INPUTS): Makefile
 	$(QUIET) $(MKDIR) "$(@D)"
 	$(QUIET) $(CC) $(CFLAGS) $(DEFINES) $(INCLUDES) -D__LD__ -E -P -MMD -MP -MF $@.d -MT $@ $(firstword $(filter %.c,$^)) -o $@
+
 
 $(BUILD_DIR)/%.c.o: $(ROOT)/%.c Makefile
 	$(info +CC $<)

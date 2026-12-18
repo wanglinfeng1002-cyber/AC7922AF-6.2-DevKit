@@ -1,6 +1,4 @@
 #include "wifi/wifi_connect.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "lwip/sockets.h"
 #include "lwip/netdb.h"
 #include "os/os_api.h"
@@ -43,9 +41,6 @@ extern char get_MassProduction(void);
 static void wifi_set_lan_setting_info(void);
 
 static struct server *ctp = NULL;
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-static u16 wifi_app_timer_id = 0;
-#endif
 static const struct ctp_server_info server_info = {
     .ctp_vaild = true,
     .ctp_port = CTP_CTRL_PORT,
@@ -718,10 +713,8 @@ void net_app_uninit(void)
     puts("ctp server uninit\n");
     server_close(ctp);
     puts("http server uninit\n");
-    extern int http_virfile_unreg(const char *path);
-    http_virfile_unreg(DEV_DESC_PATH); //与init的http_virfile_reg对称
     http_get_server_uninit(); //8080
-    /* stupid_ftpd_uninit(); */ //net_app_init中ftpd未开启, 对称不关闭
+    stupid_ftpd_uninit();
     video_rt_tcp_server_uninit();
     preview_uninit(); //2226
     playback_uninit();
@@ -773,11 +766,7 @@ static void wifi_app_task(void *priv)
 #endif
 
     net_app_init();
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-    wifi_app_timer_id = sys_timer_add_to_task("sys_timer", NULL, wifi_app_timer_func, 5 * 1000);
-#else
     sys_timer_add_to_task("sys_timer", NULL, wifi_app_timer_func, 5 * 1000);
-#endif
 }
 
 #ifdef CONFIG_WIFI_ENABLE
@@ -786,50 +775,6 @@ int wireless_net_init(void)//主要是create wifi 线程的
     return thread_fork(WIFI_APP_TASK_NAME, 10, 1500, 64, 0, wifi_app_task, NULL);
 }
 late_initcall(wireless_net_init);
-
-#ifdef CONFIG_EXT_MEMORY_POWEROFF_ENABLE
-/*
- * 动态开关DDR: WiFi/网络整体卸载与重建
- * wifi库和lwip协议栈的变量经段重定向放在sdram, DDR下电前必须完整关闭
- */
-void wifi_module_unload(void)
-{
-    if (wifi_app_timer_id) {
-        sys_timer_del(wifi_app_timer_id);
-        wifi_app_timer_id = 0;
-    }
-    net_app_uninit();
-    wifi_off();
-    wifi_rf_off();
-}
-
-void wifi_module_load(void)
-{
-    wifi_set_store_ssid_cnt(NETWORK_SSID_INFO_CNT);
-    wifi_set_event_callback(wifi_event_callback);
-    wifi_rf_on();
-    wifi_on();
-    wifi_set_long_retry(4);
-    wifi_set_short_retry(7);
-#if WIFI_ENTER_P2P_MODE
-    wifi_enter_p2p_mode(P2P_GO_MODE, WIFI_P2P_DEVICE_NAME);
-#endif
-    //非量产模式下的AP和ST设置
-#ifndef CONFIG_MASS_PRODUCTION_ENABLE
-    //以下在wifi启动之后可以设置模式、名称、密码，不使用则是默认AP模式、wifi_camera_wl8x_xxxx、12345678
-#ifdef CONFIG_WIFI_STA_MODE
-    wifi_enter_sta_mode(STA_WIFI_SSID, STA_WIFI_PWD);//设置wifi进入STA模式以及STA名称和密码
-    wifi_store_mode_info(STA_MODE, STA_WIFI_SSID, STA_WIFI_PWD);//保存默认模式
-#else
-    //设置WIFI模式和名称密码，注意：不同AP和STA模式需要对应的库
-    /*wifi_enter_ap_mode("test_123456", "12345678");//设置wifi进入AP模式以及AP名称和密码*/
-    /*wifi_store_mode_info(AP_MODE, "test_123456", "12345678");//保存默认模式*/
-#endif
-#endif
-    net_app_init();
-    wifi_app_timer_id = sys_timer_add_to_task("sys_timer", NULL, wifi_app_timer_func, 5 * 1000);
-}
-#endif //CONFIG_EXT_MEMORY_POWEROFF_ENABLE
 #endif
 
 const char *get_root_path(void)

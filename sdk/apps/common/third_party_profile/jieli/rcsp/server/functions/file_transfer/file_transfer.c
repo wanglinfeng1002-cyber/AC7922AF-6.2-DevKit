@@ -384,15 +384,10 @@ static void __file_transfer_download_file_check_caculate(void *priv)
             log_debug("crc check ok!!, start rename");
             file_t_fseek(ftp_d->file, ftp_d->file_size, SEEK_SET);
             //进入重命名流程
-#if TCFG_USER_TWS_ENABLE
-            if (TWS_ROLE_SLAVE != tws_api_get_role())  //只有主机才发送 BLE 命令
-#endif
-            {
-                err = JL_CMD_send(JL_OPCODE_FILE_RENAME, NULL, 0, 1, ftp_d->ble_con_handle, ftp_d->spp_remote_addr);
-                if (err) {
-                    //命令发送失败， 直接停止
-                    rcsp_file_transfer_close();
-                }
+            err = JL_CMD_send(JL_OPCODE_FILE_RENAME, NULL, 0, 1, ftp_d->ble_con_handle, ftp_d->spp_remote_addr);
+            if (err) {
+                //命令发送失败， 直接停止
+                rcsp_file_transfer_close();
             }
             /* return ; */
         } else {
@@ -444,7 +439,7 @@ static void file_transfer_download_file_check(void)
    @note	 此过程接收的数据是实际文件传输的内容
 */
 /*----------------------------------------------------------------------------*/
-static int file_rename(const char *rename, u16 len)
+static int file_rename(const char *rename)
 {
 #ifdef TONE_FILE_RESERVED_AREA_NAME
     /* if (RCSPDevMapRESERVE == ftp_d->dev_handle) { */
@@ -466,13 +461,7 @@ static int file_rename(const char *rename, u16 len)
             if (ret) {
                 log_error("rename fail");
             } else {
-#if TCFG_USER_TWS_ENABLE
-                file_trans_rename_tws_sync_to_slave(rename, len);
-                if (file_trans_rename_tws_sync_pend()) {
-                    log_error("rename ok on master, but slave rename fail");
-                }
-#endif
-                log_info("rename(%s) ok", rename);
+                log_info("rename ok");
             }
             return ret;
         } else {
@@ -942,7 +931,7 @@ void rcsp_file_transfer_file_rename(u8 status, u8 *data, u16 len, u16 ble_con_ha
             file_transfer_watch_opt(-1, 0);
 #endif
             //重命名
-            if (file_rename((const char *)data, len) == 0) {
+            if (file_rename((const char *)data) == 0) {
                 u8 reason = FTP_END_REASON_NONE;
                 int err = JL_CMD_send(JL_OPCODE_FILE_TRANSFER_END, &reason, 1, 1, ftp_d->ble_con_handle, ftp_d->spp_remote_addr);
                 if (err) {
@@ -1023,10 +1012,10 @@ static void rcsp_file_transfer_download_doing_last_packet(u8 *data, u16 len)
     log_info("get last packet ok");
     file_t_fseek(ftp_d->file, 0, SEEK_SET);
 
+#ifdef TONE_FILE_RESERVED_AREA_NAME
 #if TCFG_USER_TWS_ENABLE
     file_trans_seek_tws_sync(0, SEEK_SET);
 #endif
-#ifdef TONE_FILE_RESERVED_AREA_NAME
     if (FILE_TRANSFER_TONE_FILE == ftp_d->special_flag) {
         file_t_erase(ftp_d->file, 0, len);
     }
@@ -1240,10 +1229,7 @@ void rcsp_file_transfer_close(void)
             file_t_fclose(ftp_d->file);
             ftp_d->file = NULL;
         }
-#ifdef TONE_FILE_RESERVED_AREA_NAME
-        if ((FILE_TRANSFER_TONE_FILE != ftp_d->special_flag) && (RCSPDevMapRESERVE != ftp_d->dev_handle))
-#endif
-        {
+        if ((FILE_TRANSFER_TONE_FILE != ftp_d->special_flag) && (RCSPDevMapRESERVE != ftp_d->dev_handle)) {
 #if TCFG_DEV_MANAGER_ENABLE
             if (ftp_d->filepath) {
                 free(ftp_d->filepath);
@@ -1320,7 +1306,7 @@ void rcsp_file_transfer_init(void (*end_callback)(void), u16 ble_con_handle, u8 
 
     ftp_d->end_callback = end_callback;
     //如果在超时时间内都没有发文件传输开始命令， 退出文件传输流程
-    ftp_d->start_timerout = sys_timeout_add_to_task("app_core", NULL, file_transfer_start_timeout, 2000);
+    ftp_d->start_timerout = sys_timeout_add(NULL, file_transfer_start_timeout, 2000);
 
     ftp_d->ble_con_handle = ble_con_handle;
     ftp_d->spp_remote_addr = spp_remote_addr;

@@ -55,7 +55,7 @@ RLOTTIE_API unsigned char *lottie_image_load(char const *filename, int *x,
     FILE *file = fopen(filename, "r");
 #endif
     unsigned int img_size = flen(file);
-    unsigned char *buffer = ui_malloc(img_size);
+    unsigned char *buffer = malloc(img_size);
     if (buffer == NULL) {
         fclose(file);
         printf("LOTTIE Failed to load %s - malloc fail\r\n", filename);
@@ -64,7 +64,7 @@ RLOTTIE_API unsigned char *lottie_image_load(char const *filename, int *x,
     fread(buffer, img_size, 1, file);
     fclose(file);
     unsigned char *img = stbi_load_from_memory(buffer, img_size, x, y, comp, req_comp);
-    ui_free(buffer);
+    free(buffer);
     return img;
 #endif
 }

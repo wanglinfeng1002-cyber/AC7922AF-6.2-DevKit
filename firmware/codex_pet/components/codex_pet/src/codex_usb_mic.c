@@ -5,7 +5,8 @@
  */
 
 #include "app_config.h"
-#include "codex_link.h"
+
+/* A USB microphone interface without its capture path enumerates but stays silent. */
 
 #if TCFG_USB_SLAVE_AUDIO_ENABLE && TCFG_USB_SLAVE_AUDIO_MIC_ENABLE && TCFG_AUDIO_ADC_ENABLE
 
@@ -19,6 +20,7 @@
 #include "usb/device/usb_stack.h"
 #include "usb/device/uac_audio.h"
 #include "uac_stream.h"
+#include "codex_link.h"
 #include <string.h>
 
 #define UMIC_LOG(fmt, ...)  printf("🎤[usb_mic] " fmt "\n", ##__VA_ARGS__)
@@ -29,7 +31,6 @@
 #define UMIC_IRQ_POINTS     256
 #define UMIC_DMA_BUF_NUM    3
 #define UMIC_RING_BYTES     (16 * 1024)
-#define UMIC_AMBIENT_RATE   16000u
 
 extern struct audio_adc_hdl adc_hdl;
 extern const struct adc_platform_cfg adc_platform_cfg_table[AUDIO_ADC_MAX_NUM];
@@ -43,30 +44,13 @@ static struct {
     u8 adc_seq;
     u8 adc_stride;
     u8 started;
-    u8 uac_active;
     u32 sample_rate;
-    u32 uac_rate;
-    volatile codex_mic_pcm_cb_t ambient_cb;
 } s_umic;
 
-/* The mutex serializes task-side lifecycle changes. The spinlock synchronizes
- * ADC/USB callbacks with consumer changes without taking a task mutex in an IRQ. */
-static OS_MUTEX s_umic_mutex;
-static bool s_umic_mutex_ready;
-static DEFINE_SPINLOCK(s_umic_irq_lock);
-static u32 s_umic_blank_cbs;
 static u32 s_umic_cb_cnt = 0;
 static s16 s_umic_max_pk = 0;
 static u32 s_umic_tx_cnt = 0;
 static u32 s_umic_tx_underrun = 0;
-
-static int umic_init(void)
-{
-    const int ret = os_mutex_create(&s_umic_mutex);
-    s_umic_mutex_ready = ret == 0;
-    return ret;
-}
-late_initcall(umic_init);
 
 /* libvad.a exports the WebRTC VAD interface. Analyse a copy of native-rate
  * mono PCM away from the ADC interrupt and the USB transmit path. */
@@ -161,10 +145,7 @@ static void umic_vad_stop(void)
 static void umic_adc_output(void *priv, s16 *data, int len)
 {
     (void)priv;
-    if (!data || len <= 0) return;
-    spin_lock(&s_umic_irq_lock);
-    if (!s_umic.started) {
-        spin_unlock(&s_umic_irq_lock);
+    if (!s_umic.started || !data || len <= 0) {
         return;
     }
     int samples = len / (int)sizeof(s16);
@@ -176,9 +157,8 @@ static void umic_adc_output(void *priv, s16 *data, int len)
     DcuInvalidRegion((u32 *)data, (u32)(len * stride));
 
     /* 开麦前 ~160ms 屏蔽隔直电容充电瞬态爆音 */
-    if (s_umic_cb_cnt < s_umic_blank_cbs) {
+    if (s_umic_cb_cnt < 30) {
         s_umic_cb_cnt++;
-        spin_unlock(&s_umic_irq_lock);
         return;
     }
 
@@ -195,20 +175,16 @@ static void umic_adc_output(void *priv, s16 *data, int len)
         for (int i = 0; i < n; i++) {
             mono[i] = data[i * stride + seq];
         }
-        if (s_umic.uac_active) {
-            const u32 bytes = (u32)n * sizeof(s16);
-            /* Drop the newest samples when full so only consumers advance read pointers. */
-            if (cbuf_is_write_able(&s_umic.ring, bytes))
-                cbuf_write(&s_umic.ring, mono, bytes);
-            if (s_vad.running && cbuf_is_write_able(&s_vad.ring, bytes))
-                cbuf_write(&s_vad.ring, mono, bytes);
+        u32 bytes = (u32)n * sizeof(s16);
+        /* 仅消费者在 USB ISO 中断中推进读指针，满时丢弃最新样本避免并发破坏 ring 指针。 */
+        if (cbuf_is_write_able(&s_umic.ring, bytes)) {
+            cbuf_write(&s_umic.ring, mono, bytes);
         }
-        codex_mic_pcm_cb_t cb = s_umic.ambient_cb;
-        if (cb) cb(mono, n, s_umic.sample_rate);
+        if (s_vad.running && cbuf_is_write_able(&s_vad.ring, bytes))
+            cbuf_write(&s_vad.ring, mono, bytes);
         data += n * stride;
         samples -= n;
     }
-    spin_unlock(&s_umic_irq_lock);
 }
 
 static int umic_usb_tx_cb(void *priv, void *buf, int len)
@@ -217,37 +193,56 @@ static int umic_usb_tx_cb(void *priv, void *buf, int len)
     if (!buf || len <= 0) {
         return 0;
     }
-    spin_lock(&s_umic_irq_lock);
-    u32 read = 0;
-    if (s_umic.uac_active) {
-        s_umic_tx_cnt++;
-        const u32 avail = cbuf_get_data_len(&s_umic.ring);
-        if (avail) read = cbuf_read(&s_umic.ring, buf, avail < (u32)len ? avail : (u32)len);
-        if (read < (u32)len) s_umic_tx_underrun++;
+    s_umic_tx_cnt++;
+    u32 avail = cbuf_get_data_len(&s_umic.ring);
+    if (avail >= (u32)len) {
+        return (int)cbuf_read(&s_umic.ring, buf, (u32)len);
     }
-    spin_unlock(&s_umic_irq_lock);
-    if (read < (u32)len) memset((u8 *)buf + read, 0, (u32)len - read);
+    s_umic_tx_underrun++;
+    if (avail > 0) {
+        cbuf_read(&s_umic.ring, buf, avail);
+        memset((u8 *)buf + avail, 0, (u32)len - avail);
+    } else {
+        memset(buf, 0, (u32)len);
+    }
     return len;
 }
 
-static void umic_hw_close(void)
+static void umic_stop(usb_dev usb_id)
 {
-    spin_lock(&s_umic_irq_lock);
+    set_uac_mic_tx_handler(usb_id, NULL, NULL);
+    if (!s_umic.started) {
+        return;
+    }
     s_umic.started = 0;
-    spin_unlock(&s_umic_irq_lock);
     audio_adc_del_output_handler(&adc_hdl, &s_umic.output);
+    umic_vad_stop();
     /* audio_adc_mic_close 内部会自动调用 media_dma_free 释放 dma_buf，严禁重复释放 */
     audio_adc_mic_close(&s_umic.mic_ch);
     s_umic.dma_buf = NULL;
-    UMIC_LOG("⏹️ 板载麦克风已关闭 (cb=%u max_pk=%d tx=%u underrun=%u)",
+    codex_link_notify_usb_mic(false);
+    UMIC_LOG("⏹️ 板载 USB 麦克风已关闭 (cb=%u max_pk=%d tx=%u underrun=%u)",
              (unsigned)s_umic_cb_cnt, (int)s_umic_max_pk,
              (unsigned)s_umic_tx_cnt, (unsigned)s_umic_tx_underrun);
 }
 
-static int umic_hw_open(u32 sample_rate)
+static int umic_start(usb_dev usb_id, u32 sample_rate)
 {
     struct mic_open_param mic_param = {0};
     int ret, stride, dma_len;
+
+    if (sample_rate == 0) {
+        sample_rate = 48000;
+    }
+    if (s_umic.started) {
+        if (s_umic.sample_rate == sample_rate) {
+            set_uac_mic_tx_handler(usb_id, NULL, umic_usb_tx_cb);
+            return 0;
+        }
+        umic_stop(usb_id);
+    }
+
+    cbuf_init(&s_umic.ring, s_umic.ring_mem, sizeof(s_umic.ring_mem));
 
     if (adc_hdl.max_adc_num == 0) {
         /* 对齐 SDK audio_all_adc_file_init(): 按最大通道数注册 ADC0+ADC1，使 MIC1 落在正确的 seq=1 */
@@ -266,12 +261,7 @@ static int umic_hw_open(u32 sample_rate)
 
     audio_adc_mic_set_gain(&s_umic.mic_ch, UMIC_CHANNEL_MAP, UMIC_GAIN);
     audio_adc_mic_gain_boost(UMIC_CHANNEL_MAP, AUD_MIC_GB_6dB);
-    ret = audio_adc_mic_set_sample_rate(&s_umic.mic_ch, sample_rate);
-    if (ret < 0) {
-        UMIC_LOG("❌ 设置 MIC1 采样率失败 rate=%u ret=%d", (unsigned)sample_rate, ret);
-        audio_adc_mic_close(&s_umic.mic_ch);
-        return ret;
-    }
+    audio_adc_mic_set_sample_rate(&s_umic.mic_ch, sample_rate);
 
     dma_len = UMIC_DMA_BUF_NUM * UMIC_IRQ_POINTS * (int)sizeof(s16) * AUDIO_ADC_MAX_NUM;
     s_umic.dma_buf = (s16 *)AUD_ADC_DMA_MALLOC((unsigned long)dma_len);
@@ -293,99 +283,47 @@ static int umic_hw_open(u32 sample_rate)
         return ret;
     }
 
+    /* 先按当前已注册通道预设 stride/seq，避免启动瞬间首个中断读到 0 值。 */
+    stride = adc_hdl.max_adc_num ? adc_hdl.max_adc_num : 1;
+    s_umic.adc_stride = (u8)stride;
+    s_umic.adc_seq = get_adc_seq(&adc_hdl, UMIC_CHANNEL_MAP);
+    if (s_umic.adc_seq >= stride) {
+        s_umic.adc_seq = 0;
+    }
+
     s_umic.output.priv = &s_umic;
     s_umic.output.handler = umic_adc_output;
     audio_adc_add_output_handler(&adc_hdl, &s_umic.output);
+    s_umic.sample_rate = sample_rate;
     s_umic_cb_cnt = 0;
     s_umic_max_pk = 0;
-    s_umic_blank_cbs = (sample_rate / 1000u * 160u + UMIC_IRQ_POINTS - 1u) / UMIC_IRQ_POINTS;
+    s_umic_tx_cnt = 0;
+    s_umic_tx_underrun = 0;
+    umic_vad_start(sample_rate);
+    s_umic.started = 1;
 
     ret = audio_adc_mic_start(&s_umic.mic_ch);
     if (ret) {
         UMIC_LOG("❌ 启动 MIC1 失败 ret=%d", ret);
-        umic_hw_close();
+        umic_stop(usb_id);
         return ret;
     }
 
-    /* Publish the final frame layout only after the driver has started. */
+    /* 重新查询 start 后的实际通道数与序号，避免只开单通道时 stride 错位 */
     stride = adc_hdl.max_adc_num ? adc_hdl.max_adc_num : 1;
-    const u8 seq = get_adc_seq(&adc_hdl, UMIC_CHANNEL_MAP);
-    spin_lock(&s_umic_irq_lock);
     s_umic.adc_stride = (u8)stride;
-    s_umic.adc_seq = seq < stride ? seq : 0;
-    s_umic.sample_rate = sample_rate;
-    s_umic.started = 1;
-    spin_unlock(&s_umic_irq_lock);
-    UMIC_LOG("✅ 板载麦克风已开启 (PC10/PC11/PC12, %uHz, gain=%d, max_adc=%d, seq=%d, ADA_CON0=%x CON1=%x CON2=%x CON3=%x CON4=%x CON5=%x)",
+    s_umic.adc_seq = get_adc_seq(&adc_hdl, UMIC_CHANNEL_MAP);
+    if (s_umic.adc_seq >= stride) {
+        s_umic.adc_seq = 0;
+    }
+
+    set_uac_mic_tx_handler(usb_id, NULL, umic_usb_tx_cb);
+    codex_link_notify_usb_mic(true);
+    UMIC_LOG("✅ 板载 USB 麦克风已开启 (PC10/PC11/PC12, %uHz, gain=%d, max_adc=%d, seq=%d, ADA_CON0=%x CON1=%x CON2=%x CON3=%x CON4=%x CON5=%x)",
              (unsigned)sample_rate, UMIC_GAIN, (int)adc_hdl.max_adc_num, (int)s_umic.adc_seq,
              JL_ADDA->ADA_CON0, JL_ADDA->ADA_CON1, JL_ADDA->ADA_CON2,
              JL_ADDA->ADA_CON3, JL_ADDA->ADA_CON4, JL_ADDA->ADA_CON5);
     return 0;
-}
-
-static void umic_update_ambient_rate(void)
-{
-    if (s_umic.started && (!s_umic.ambient_cb || s_umic.sample_rate != UMIC_AMBIENT_RATE))
-        umic_hw_close();
-    if (s_umic.ambient_cb && !s_umic.started)
-        umic_hw_open(UMIC_AMBIENT_RATE);
-}
-
-void codex_usb_mic_set_ambient_listener(codex_mic_pcm_cb_t cb)
-{
-    if (!s_umic_mutex_ready || os_mutex_pend(&s_umic_mutex, 0)) return;
-    spin_lock(&s_umic_irq_lock);
-    s_umic.ambient_cb = cb;
-    spin_unlock(&s_umic_irq_lock);
-    if (!s_umic.uac_active) umic_update_ambient_rate();
-    os_mutex_post(&s_umic_mutex);
-}
-
-static void umic_stop_uac(usb_dev usb_id)
-{
-    spin_lock(&s_umic_irq_lock);
-    s_umic.uac_active = 0;
-    spin_unlock(&s_umic_irq_lock);
-    set_uac_mic_tx_handler(usb_id, NULL, NULL);
-    umic_vad_stop();
-}
-
-static void umic_stop(usb_dev usb_id)
-{
-    if (!s_umic_mutex_ready || os_mutex_pend(&s_umic_mutex, 0)) return;
-    umic_stop_uac(usb_id);
-    s_umic.uac_rate = 0;
-    codex_link_notify_usb_mic(false);
-    umic_update_ambient_rate();
-    os_mutex_post(&s_umic_mutex);
-}
-
-static void umic_start(usb_dev usb_id, u32 sample_rate)
-{
-    if (!s_umic_mutex_ready || os_mutex_pend(&s_umic_mutex, 0)) return;
-    if (!sample_rate) sample_rate = 48000;
-    if (s_umic.uac_active && s_umic.uac_rate == sample_rate) {
-        set_uac_mic_tx_handler(usb_id, NULL, umic_usb_tx_cb);
-        os_mutex_post(&s_umic_mutex);
-        return;
-    }
-    if (s_umic.uac_active) umic_stop_uac(usb_id);
-    if (s_umic.started && s_umic.sample_rate != sample_rate) umic_hw_close();
-    s_umic.uac_rate = sample_rate;
-    if (s_umic.started || umic_hw_open(sample_rate) == 0) {
-        cbuf_init(&s_umic.ring, s_umic.ring_mem, sizeof(s_umic.ring_mem));
-        s_umic_tx_cnt = s_umic_tx_underrun = 0;
-        umic_vad_start(sample_rate);
-        spin_lock(&s_umic_irq_lock);
-        s_umic.uac_active = 1;
-        spin_unlock(&s_umic_irq_lock);
-        set_uac_mic_tx_handler(usb_id, NULL, umic_usb_tx_cb);
-        codex_link_notify_usb_mic(true);
-    } else {
-        codex_link_notify_usb_mic(false);
-        umic_update_ambient_rate();
-    }
-    os_mutex_post(&s_umic_mutex);
 }
 
 static int codex_uac_event_handler(struct sys_event *e)
@@ -417,9 +355,4 @@ SYS_EVENT_STATIC_HANDLER_REGISTER(codex_usb_mic_evt, 1) = {
     .post_handler = NULL,
 };
 
-#else
-void codex_usb_mic_set_ambient_listener(codex_mic_pcm_cb_t cb)
-{
-    (void)cb;
-}
 #endif

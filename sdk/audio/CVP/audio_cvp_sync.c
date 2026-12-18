@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_cvp_sync.data.bss")
+#pragma data_seg(".audio_cvp_sync.data")
+#pragma const_seg(".audio_cvp_sync.text.const")
+#pragma code_seg(".audio_cvp_sync.text")
 #endif
 #include "system/includes.h"
 #include "media/includes.h"
@@ -73,12 +73,12 @@ static void audio_cvp_sync_det_set(void *priv)
 int audio_cvp_sync_open(u16 sr)
 {
     if (!hdl) {
-        hdl = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(audio_cvp_sync_t));
+        hdl = zalloc(sizeof(audio_cvp_sync_t));
     }
     if (!hdl) {
         return 1;
     }
-    hdl->hw_src = media_zalloc(AUD_MODULE_CVP_1MIC_RUN, sizeof(struct audio_src_handle));
+    hdl->hw_src = zalloc(sizeof(struct audio_src_handle));
     if (!hdl->hw_src) {
         return 1;
     }
@@ -160,8 +160,8 @@ int audio_cvp_sync_close()
         audio_hw_src_stop(hdl->hw_src);
         audio_hw_src_close(hdl->hw_src);
         sys_timer_del(hdl->det_time_id);
-        media_free(hdl->hw_src);
-        media_free(hdl);
+        free(hdl->hw_src);
+        free(hdl);
         hdl = NULL;
     }
     return 0;

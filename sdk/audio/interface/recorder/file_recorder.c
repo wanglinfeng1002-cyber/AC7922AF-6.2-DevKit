@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".file_recorder.data.bss")
+#pragma data_seg(".file_recorder.data")
+#pragma const_seg(".file_recorder.text.const")
+#pragma code_seg(".file_recorder.text")
 #endif
 #include "file_recorder.h"
 #include "media/includes.h"
@@ -42,14 +42,14 @@ struct file_recorder *file_recorder_open(int pipeline_uuid, int snode_uuid)
     struct file_recorder *recorder;
     struct jlstream *stream;
 
-    recorder = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(*recorder));
+    recorder = zalloc(sizeof(*recorder));
     if (!recorder) {
         return NULL;
     }
 
     stream = jlstream_pipeline_parse(pipeline_uuid, snode_uuid);
     if (!stream) {
-        media_free(recorder);
+        free(recorder);
         return NULL;
     }
     recorder->stream = stream;
@@ -217,7 +217,7 @@ int file_recorder_release(struct file_recorder *recorder)
 
     jlstream_release(recorder->stream);
     list_del(&recorder->entry);
-    media_free(recorder);
+    free(recorder);
     jlstream_event_notify(STREAM_EVENT_CLOSE_RECORDER, (int)"recorder");
     return 0;
 }
@@ -237,7 +237,7 @@ int file_recorder_close(struct file_recorder *recorder, bool close_file)
     }
 
     list_del(&recorder->entry);
-    media_free(recorder);
+    free(recorder);
     jlstream_event_notify(STREAM_EVENT_CLOSE_RECORDER, (int)"recorder");
     return err;
 }

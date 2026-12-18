@@ -30,35 +30,6 @@ typedef enum {
 } httpin_error;
 
 /**
- * @brief HTTP response status code
- */
-typedef enum {
-    HTTP_CODE_NONE                  = 0,
-    HTTP_CODE_CONTINUE              = 100,
-    HTTP_CODE_OK                    = 200,
-    HTTP_CODE_CREATED               = 201,
-    HTTP_CODE_NO_CONTENT            = 204,
-    HTTP_CODE_PARTIAL_CONTENT       = 206,
-    HTTP_CODE_MOVED_PERMANENTLY     = 301,
-    HTTP_CODE_FOUND                 = 302,
-    HTTP_CODE_SEE_OTHER             = 303,
-    HTTP_CODE_NOT_MODIFIED          = 304,
-    HTTP_CODE_TEMPORARY_REDIRECT    = 307,
-    HTTP_CODE_BAD_REQUEST           = 400,
-    HTTP_CODE_UNAUTHORIZED          = 401,
-    HTTP_CODE_FORBIDDEN             = 403,
-    HTTP_CODE_NOT_FOUND             = 404,
-    HTTP_CODE_METHOD_NOT_ALLOWED    = 405,
-    HTTP_CODE_REQUEST_TIMEOUT       = 408,
-    HTTP_CODE_PAYLOAD_TOO_LARGE     = 413,
-    HTTP_CODE_TOO_MANY_REQUESTS     = 429,
-    HTTP_CODE_INTERNAL_SERVER_ERROR = 500,
-    HTTP_CODE_BAD_GATEWAY           = 502,
-    HTTP_CODE_SERVICE_UNAVAILABLE   = 503,
-    HTTP_CODE_GATEWAY_TIMEOUT       = 504,
-} http_response_code;
-
-/**
  * @brief HTTP/HTTPS client process status
  * @note This is used in user callback function
  */
@@ -130,7 +101,6 @@ typedef struct httpcli_ctx {
     int timeout_millsec;		/*!< The timeout value of the connect, send, receive   */
     char *connection;		/*!< "close" or "keep-alive"    */
     //user get
-    http_response_code response_code;   /*!< HTTP response status code (200, 301, 404, 500...)   */
     int content_length;		/*!< The length of the content get from the server   */
     char content_type[64];		/*!< The type of the content get from the server   */
     char transfer_encoding[64];		/*!< The transfer encoding method of the content  */

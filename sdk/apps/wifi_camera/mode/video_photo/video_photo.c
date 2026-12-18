@@ -15,7 +15,6 @@
 #include "asm/gpio.h"
 #include "app_msg.h"
 #include "app_tone.h"
-#include "app_memory.h"
 
 #if !LCD_W
 #define SCREEN_W    800
@@ -58,7 +57,6 @@ static int camera_display_resume(void);
 int storage_device_available(void);
 u32 get_take_photo_num(void);
 extern int user_isp_color_switch(int channel, int mode);
-extern const int config_ext_memory_manager_enable;
 
 static int msg_handler(struct application *app, int *msg);
 
@@ -476,7 +474,7 @@ static int camera_capture_stop(void)
     union video_req req;
 
     if (__this->cap_buf) {
-        video_free(__this->cap_buf);
+        free(__this->cap_buf);
         __this->cap_buf = NULL;
     }
 
@@ -645,10 +643,10 @@ static int camera_take_photo(void)
     img_buf_size = get_cap_buf_size();
     if ((!__this->cap_buf) || (last_buf_size != img_buf_size)) {
         if (__this->cap_buf) {
-            video_free(__this->cap_buf);
+            free(__this->cap_buf);
             __this->cap_buf = NULL;
         }
-        __this->cap_buf = (u8 *)video_malloc(img_buf_size);
+        __this->cap_buf = (u8 *)malloc(img_buf_size);
     }
     last_buf_size = img_buf_size;
 
@@ -1190,14 +1188,14 @@ static int msg_handler(struct application *app, int *msg)
         it = (struct intent *)msg[1];
         printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
         set_camera_config(it);
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_PHOTO_TAKE_GET_CONFIG:
         it = (struct intent *)msg[1];
         printf("\n -[function] %s -[line] %d\n", __FUNCTION__, __LINE__);
         it->exdata = get_camera_setting_value(it->data);
-        app_free(it);
+        free(it);
         it = NULL;
         break;
     case APP_MSG_PHOTO_TAKE_SWITCH_WIN:

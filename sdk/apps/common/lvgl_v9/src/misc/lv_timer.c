@@ -52,23 +52,19 @@ static void lv_timer_handler_resume(void);
  *   GLOBAL FUNCTIONS
  **********************/
 
-static uint32_t handler_start;
-
 void lv_timer_core_init(void)
 {
-    handler_start = 0;
-
     lv_ll_init(timer_ll_p, sizeof(lv_timer_t));
 
     /*Initially enable the lv_timer handling*/
     lv_timer_enable(true);
 }
 
+static uint32_t handler_start;
 uint32_t lv_get_timer_handler_start_time_ms(void)
 {
     return handler_start;
 }
-
 LV_ATTRIBUTE_TIMER_HANDLER uint32_t lv_timer_handler(void)
 {
     LV_TRACE_TIMER("begin");

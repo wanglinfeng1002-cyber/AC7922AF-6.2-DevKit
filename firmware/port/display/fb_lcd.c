@@ -39,7 +39,7 @@
 
 struct fb_lcd_t {
     void *lcd;
-    void *next_disp;/* 下一帧待显示的next_fb地址 */
+    void *volatile next_disp;/* 下一帧待显示的next_fb地址 */
     volatile u8 lcd_kick_start;
     u8 lcd_type;
     u8 interpolation_en;
@@ -88,7 +88,7 @@ u8 *fb_combine_get_outbuf(u8 id);
 static void __fb_buf_clear(u8 *frame_buffer, u32 frame_size, u32 format)
 {
     if (format == FB_COLOR_FORMAT_YUV422) {
-        for (int i = 0; i < frame_size; i += 4) {
+        for (u32 i = 0; i < frame_size; i += 4) {
             frame_buffer[i] = 0x00;
             frame_buffer[i + 1] = 0x80;
             frame_buffer[i + 2] = 0x00;
@@ -123,9 +123,9 @@ static u16 __fb_abs(int x, int y, u8 *flag)
 
 static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
 {
-    u32 cur_line = 0;
     if (!wait_line) {
 #if 0
+        u32 cur_line = 0;
         // TODO : cur_line 计算受中断影响，不同场景会出现计算有误差,导致cur_line不准影响判断
         //只要当前dmm读的行数大于最小被追上的行,则不用等line pend
         if (g_dmm_line_period) {
@@ -151,6 +151,7 @@ static int __fb_lcd_line_done_wait(u8 id, u8 comp, u8 wait_line)
  *    os_sem_post 在本SDK中断上下文安全(参考 lcd_driver.c 的 lcd_te_interrupt)。 */
 static volatile u32 g_fb_lcd_vsync_cnt;
 static OS_SEM *g_fb_lcd_vsync_sem;
+
 
 u32 fb_lcd_get_vsync_cnt(u8 id)
 {
@@ -196,27 +197,12 @@ static int __fb_lcd_frame_swap_flush(u8 id, u8 *frame_buffer)
     return 0;
 }
 
-#ifdef CONFIG_WORKSPACE_SYNC_ROTATION
-static u8 s_workspace_ready[FB_MAX_OUT_NUM];
-static u8 s_workspace_first_frame_done;
 
-void fb_lcd_set_workspace_ready(u8 id, u8 ready)
-{
-    if (id < FB_MAX_OUT_NUM) s_workspace_ready[id] = ready;
-}
-
-int fb_lcd_workspace_first_frame_done(void)
-{
-    return s_workspace_first_frame_done;
-}
-
+#if defined(CONFIG_WORKSPACE_SYNC_ROTATION)
 /* 工作台仅有一个不透明的全屏 UI 图层。直接旋转到空闲显存，
  * 等面板在帧边界接收后再归还源图，避免异步合成读取已被 LVGL 复用的帧。 */
-int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map)
+int fb_lcd_present_single_layer(u8 id, const struct fb_map_user *map)
 {
-    if (id >= FB_MAX_OUT_NUM) return 0;
-    /* The initial putmap only advances the SDK's buffer state. */
-    if (!s_workspace_ready[id]) return 1;
     if (__this->out_buf_num != 2 || !map || !map->baddr ||
         map->width != __this->out_h || map->height != __this->out_w ||
         map->rotate || map->mirror || map->xoffset || map->yoffset ||
@@ -230,26 +216,13 @@ int fb_lcd_present_workspace(u8 id, const struct fb_map_user *map)
                                       __this->out_w, __this->out_h, 0, __this->rotate, 0, 0,
                                       map->format, __this->out_format, 0);
     if (elapsed >= 0) {
-#if WORKSPACE_DISPLAY_BENCH
-        uint32_t before_swap = get_system_us();
-#endif
         __fb_lcd_frame_swap_flush(id, (u8 *)target);
-#if WORKSPACE_DISPLAY_BENCH
-        workspace_bench_scan(elapsed, get_system_us() - before_swap, CPU_ADDR(dmm_addr_base) == target);
-#endif
         static u8 verified_slots;
         u8 slot = target == __this->out_buf[1];
         if (!(verified_slots & BIT(slot)) && CPU_ADDR(dmm_addr_base) == target) {
             verified_slots |= BIT(slot);
             printf("[workspace LCD] VSYNC slot=%u scan=%x -> %x rotate=%d us\n",
                    slot, scanning, target, elapsed);
-        }
-        if (!s_workspace_first_frame_done && CPU_ADDR(dmm_addr_base) == target) {
-            s_workspace_first_frame_done = 1;
-#if !WORKSPACE_DISPLAY_BENCH
-            extern void devkit_backlight_pwm_set(u8 on);
-            devkit_backlight_pwm_set(1);
-#endif
         }
     }
     return 1;
@@ -674,6 +647,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
             __fb_lcd_set_buf_num(1);
 #else
             __fb_lcd_set_buf_num(2);
+#if !defined(CONFIG_WORKSPACE_SYNC_ROTATION)
             if (__this->lcd_push_task_run == 0) {
                 //创建线程,用于异步等待vsync的动作
                 char async_lcd_task_name[20];
@@ -682,6 +656,7 @@ void *fb_lcd_device_open(struct fb_out_info *out_info)
                 __this->lcd_push_task_run = 1;
 
             }
+#endif
 #endif
         } else {
             if (__this->interpolation_en || __this->out_buf_x || __this->out_buf_y) {

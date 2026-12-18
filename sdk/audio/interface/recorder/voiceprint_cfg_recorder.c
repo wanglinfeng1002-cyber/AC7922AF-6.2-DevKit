@@ -1,9 +1,3 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
-#endif
 #include "app_config.h"
 #include "os/os_api.h"
 #include "jlstream.h"
@@ -402,7 +396,7 @@ int voiceprint_cfg_start(void)
         return 0;
     }
 
-    vp_cfg = media_zalloc(AUD_MODULE_AUDIO_RECORDER, sizeof(struct vp_cfg) + MultSine_Control_QuaryBufSize(17, 256));
+    vp_cfg = zalloc(sizeof(struct vp_cfg) + MultSine_Control_QuaryBufSize(17, 256));
     if (!vp_cfg) {
         return -1;
     }
@@ -436,7 +430,7 @@ void voiceprint_cfg_stop(void)
     }
 
     thread_kill(&vp_cfg->pid, KILL_WAIT);
-    media_free(vp_cfg);
+    free(vp_cfg);
     vp_cfg = NULL;
 }
 

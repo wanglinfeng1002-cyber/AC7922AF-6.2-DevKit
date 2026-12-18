@@ -11,7 +11,6 @@
 
 #include "action.h"
 /* #include "style.h" */
-#include "video_config.h"
 #include "app_config.h"
 #include "asm/debug.h"
 #include "vrec_osd.h"

@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spatial_effect_imu.data.bss")
+#pragma data_seg(".spatial_effect_imu.data")
+#pragma const_seg(".spatial_effect_imu.text.const")
+#pragma code_seg(".spatial_effect_imu.text")
 #endif
 /*****************************************************************
 >
@@ -111,7 +111,7 @@ static void space_motion_detect_timer(void *arg)
     int i;
 
     if (data_len) {
-        data = (s16 *)media_malloc(AUD_MODULE_SPATIAL_ADV, data_len);
+        data = (s16 *)malloc(data_len);
         mpu6050_fifo_read_data(data, data_len);
         swap_data_endian(data, data_len);
         printf("-- data_len : %d --\n", data_len);
@@ -119,7 +119,7 @@ static void space_motion_detect_timer(void *arg)
         for (i = 0; i < data_len; i += 3) {
             printf("[%d, %d, %d]\n", data[i], data[i + 1], data[i + 2]);
         }
-        media_free(data);
+        free(data);
     }
 #else
     s16 gyro_xout, gyro_yout, gyro_zout;
@@ -213,7 +213,7 @@ void *__mpu6050_space_motion_detect_open(void)
         return NULL;
     }
 
-    struct space_data_context *ctx = (struct space_data_context *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct space_data_context));
+    struct space_data_context *ctx = (struct space_data_context *)zalloc(sizeof(struct space_data_context));
     if (!ctx) {
         return NULL;
     }
@@ -242,7 +242,7 @@ void __mpu6050_space_motion_detect_close(void *sensor)
             sys_timer_del(ctx->timer);
             ctx->timer = 0;
         }
-        media_free(ctx);
+        free(ctx);
     }
 }
 
@@ -297,7 +297,7 @@ void *__icm42670p_space_motion_detect_open(void)
         return NULL;
     }
 
-    struct space_data_context *ctx = (struct space_data_context *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct space_data_context));
+    struct space_data_context *ctx = (struct space_data_context *)zalloc(sizeof(struct space_data_context));
     if (!ctx) {
         return NULL;
     }
@@ -325,7 +325,7 @@ void __icm42670p_space_motion_detect_close(void *sensor)
             sys_timer_del(ctx->timer);
             ctx->timer = 0;
         }
-        media_free(ctx);
+        free(ctx);
     }
 }
 #endif /*TCFG_ICM42670P_ENABLE*/
@@ -412,7 +412,7 @@ void *__mpu6887p_space_motion_detect_open(void)
         return NULL;
     }
 
-    struct space_data_context *ctx = (struct space_data_context *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct space_data_context));
+    struct space_data_context *ctx = (struct space_data_context *)zalloc(sizeof(struct space_data_context));
     if (!ctx) {
         return NULL;
     }
@@ -444,7 +444,7 @@ void __mpu6887p_space_motion_detect_close(void *sensor)
             sys_timer_del(ctx->timer);
             ctx->timer = 0;
         }
-        media_free(ctx);
+        free(ctx);
     }
 }
 #endif /*TCFG_MPU6887P_ENABLE*/
@@ -500,7 +500,7 @@ void *__qmi8658_space_motion_detect_open(void)
         return NULL;
     }
 
-    struct space_data_context *ctx = (struct space_data_context *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct space_data_context));
+    struct space_data_context *ctx = (struct space_data_context *)zalloc(sizeof(struct space_data_context));
     if (!ctx) {
         return NULL;
     }
@@ -535,7 +535,7 @@ void __qmi8658_space_motion_detect_close(void *sensor)
             sys_timer_del(ctx->timer);
             ctx->timer = 0;
         }
-        media_free(ctx);
+        free(ctx);
     }
 }
 #endif /*TCFG_QMI8658_ENABLE*/
@@ -610,7 +610,7 @@ void *__lsm6dsl_space_motion_detect_open(void)
         return NULL;
     }
 
-    struct space_data_context *ctx = (struct space_data_context *)media_zalloc(AUD_MODULE_SPATIAL_ADV, sizeof(struct space_data_context));
+    struct space_data_context *ctx = (struct space_data_context *)zalloc(sizeof(struct space_data_context));
     if (!ctx) {
         return NULL;
     }
@@ -646,7 +646,7 @@ void __lsm6dsl_space_motion_detect_close(void *sensor)
             sys_timer_del(ctx->timer);
             ctx->timer = 0;
         }
-        media_free(ctx);
+        free(ctx);
     }
 }
 #endif /*TCFG_LSM6DSL_ENABLE*/

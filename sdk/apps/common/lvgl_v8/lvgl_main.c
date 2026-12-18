@@ -7,14 +7,15 @@
 #include "list.h"
 #include "spinlock.h"
 #include "time.h"
+extern int fb_combine_output_handler(void *out, u32 in0_addr, u32 in1_addr);
 
-static char sec(.volatile_ram) lvgl_suspend_flag = 1;
+static char lvgl_suspend_flag = 1;
 static bool group_in_deal = false;
 volatile static char lvgl_timerout_msg_remain_flag = 2;
 static char lvgl_key_msg_remain_cnt;
 static char lvgl_touch_timer_status; //0:轮询定时器关闭  1:轮询定时器打开
+static int lvgl_touch_timeout_id;
 static int lvgl_task_pid;
-static u8 lvgl_task_kill_flag;
 static u16 lvgl_timeout_id = 0;
 
 typedef enum {
@@ -23,7 +24,7 @@ typedef enum {
 } gui_msg_send_status_t;
 
 extern gui_msg_send_status_t gui_msg_get_send_status();
-extern int fb_combine_output_handler(void *out, u32 in0_addr, u32 in1_addr);
+
 
 void lv_port_get_touch_x_y_status(struct touch_event *e, u16 *x, u16 *y, u8 *status)
 {
@@ -52,6 +53,7 @@ static void key_event_drop_timeout_handler(void *p)
         key_event_drop_timeout_id = 0;
     }
 }
+
 
 int lvgl_key_event_handler(struct sys_event *event)
 {
@@ -526,7 +528,7 @@ void *lvgl_module_msg_get_ptr(unsigned int msg_id, unsigned int len)
         return NULL;
     }
 
-    lvgl_module_msg_t *p = ui_malloc(sizeof(lvgl_module_msg_t) + len);
+    lvgl_module_msg_t *p = malloc(sizeof(lvgl_module_msg_t) + len);
     LV_ASSERT_MALLOC(p);
     p->msg_id = msg_id;
     p->msg_len = len;
@@ -541,7 +543,7 @@ int lvgl_module_msg_send_ptr(void *ptr, char refr_now)
 
     if (lvgl_suspend_flag) {
         printf("lvgl_module_msg_send_ptr suspended \n");
-        ui_free(ptr);
+        free(ptr);
         return -1;
     }
 
@@ -554,7 +556,7 @@ int lvgl_module_msg_send_ptr(void *ptr, char refr_now)
                 printf("%s[%d] gui msg_id[%d] had unsubscribe\r\n", __func__, __LINE__, p->msg_id);
                 error = -1;
             }
-            ui_free(p);
+            free(p);
             return error;
         }
     }
@@ -582,7 +584,7 @@ int lvgl_module_msg_send_ptr(void *ptr, char refr_now)
             if (oldp && oldp->msg_id == p->msg_id) {
                 list_del(&oldp->entry);
                 spin_unlock(&list_spinlock);
-                ui_free(oldp);
+                free(oldp);
                 find = 1;
                 break;
             }
@@ -600,10 +602,11 @@ int lvgl_module_msg_send_ptr(void *ptr, char refr_now)
         spin_lock(&list_spinlock);
         list_del(&p->entry);
         spin_unlock(&list_spinlock);
-        ui_free(p);
+        free(p);
     }
     return err;
 }
+
 
 void *lvgl_module_group_create(unsigned int group_id)
 {
@@ -612,7 +615,7 @@ void *lvgl_module_group_create(unsigned int group_id)
         return NULL;
     }
 
-    lvgl_module_msg_group_t *pgroup = ui_malloc(sizeof(lvgl_module_msg_group_t));
+    lvgl_module_msg_group_t *pgroup = malloc(sizeof(lvgl_module_msg_group_t));
     LV_ASSERT_MALLOC(pgroup);
 
     spin_lock_init(&pgroup->spinlock);
@@ -624,6 +627,7 @@ void *lvgl_module_group_create(unsigned int group_id)
     spin_unlock(&group_list_spinlock);
 
     return pgroup;
+
 }
 
 int lvgl_module_msg_group_add_global_ptr(void *group, unsigned int msg_id, const void *ptr, unsigned int len)
@@ -639,10 +643,7 @@ int lvgl_module_msg_group_add_global_ptr(void *group, unsigned int msg_id, const
 
     lvgl_module_msg_group_t *pgroup = group;
 
-    lvgl_module_msg_t *p = ui_malloc(sizeof(lvgl_module_msg_t) + 4);
-    if (!p) {
-        return -1;
-    }
+    lvgl_module_msg_t *p = malloc(sizeof(lvgl_module_msg_t) + 4);
     LV_ASSERT_MALLOC(p);
     p->msg_type = LVGL_MODULE_MSG_CONST_OR_VALUE;
     p->msg_id = msg_id;
@@ -655,7 +656,6 @@ int lvgl_module_msg_group_add_global_ptr(void *group, unsigned int msg_id, const
 
     return 0;
 }
-
 int lvgl_module_msg_group_add_value(void *group, unsigned int msg_id, unsigned int value)
 {
     return lvgl_module_msg_group_add_global_ptr(group, msg_id, value, 4);
@@ -679,7 +679,7 @@ void *lvgl_module_msg_group_add_ptr(void *group, unsigned int msg_id, unsigned i
 
     lvgl_module_msg_group_t *pgroup = group;
 
-    lvgl_module_msg_t *p = ui_malloc(sizeof(lvgl_module_msg_t) + len);
+    lvgl_module_msg_t *p = malloc(sizeof(lvgl_module_msg_t) + len);
     LV_ASSERT_MALLOC(p);
     p->msg_type = LVGL_MODULE_MSG_PTR;
     p->msg_id = msg_id;
@@ -709,10 +709,10 @@ int lvgl_module_msg_group_send(void *group, char refr_now)
 
         lvgl_module_msg_t *p, *n;
         list_for_each_entry_safe(p, n, &pgroup->head, entry) {
-            ui_free(p);
+            free(p);
         }
 
-        ui_free(pgroup);
+        free(pgroup);
 
         return -1;
     }
@@ -738,13 +738,14 @@ int lvgl_module_msg_group_send(void *group, char refr_now)
                         error = -1;
                     }
                 }
-                ui_free(p);
+                free(p);
             }
-            ui_free(pgroup);
+            free(pgroup);
             group_in_deal = false;
             return error;
         }
     }
+
 
     int err;
     int msg[3];
@@ -772,10 +773,10 @@ int lvgl_module_msg_group_send(void *group, char refr_now)
                 list_for_each_safe(pos, node, &oldg->head) {
                     oldp = list_entry(pos, lvgl_module_msg_t, entry);
                     list_del(&oldp->entry);
-                    ui_free(oldp);
+                    free(oldp);
                 }
 
-                ui_free(oldg);
+                free(oldg);
                 find = 1;
                 break;
             }
@@ -784,6 +785,7 @@ int lvgl_module_msg_group_send(void *group, char refr_now)
         if (!find) {
             spin_unlock(&group_list_spinlock);
         }
+
     }
     err =  os_taskq_post_type(LVGL_TASK_NAME, Q_MSG | LVGL_MODULE_MSG_GROUP | pgroup->group_id, ARRAY_SIZE(msg), msg);
     if (err) {
@@ -795,10 +797,10 @@ int lvgl_module_msg_group_send(void *group, char refr_now)
 
         lvgl_module_msg_t *p, *n;
         list_for_each_entry_safe(p, n, &pgroup->head, entry) {
-            ui_free(p);
+            free(p);
         }
 
-        ui_free(pgroup);
+        free(pgroup);
     }
     return err;
 }
@@ -811,8 +813,8 @@ int lvgl_module_varable_reg_send(unsigned int msg_id, char refr_now)
             break;
         }
     }
-    return 0;
 }
+
 
 int lvgl_module_varable_reg_group_add(void *group, unsigned int msg_id)
 {
@@ -822,9 +824,7 @@ int lvgl_module_varable_reg_group_add(void *group, unsigned int msg_id)
             break;
         }
     }
-    return 0;
 }
-
 int lvgl_module_varable_reg_group_send(void *group, char refr_now)
 {
     return lvgl_module_msg_group_send(group, refr_now);
@@ -845,7 +845,7 @@ static void lvgl_module_msg_deal(int *msg)
         spin_lock(&list_spinlock);
         list_del(&p->entry);
         spin_unlock(&list_spinlock);
-        ui_free(p);
+        free(p);
     } else if (msg[1] == LVGL_MODULE_MSG_GROUP) {
         lvgl_module_msg_group_t *pgroup = (lvgl_module_msg_group_t *)msg[2];
 
@@ -864,14 +864,15 @@ static void lvgl_module_msg_deal(int *msg)
                     printf("gui msg_id[%d] had unsubscribe\r\n", p->msg_id);
                 }
             }
-            ui_free(p);
+            free(p);
         }
-        ui_free(pgroup);
+        free(pgroup);
     }
 }
 
 static void lvgl_rpc_post_func_deal(int msg[])
 {
+
     if (msg[1] == 0) {
         ((void (*)(void))msg[2])();
     } else if (msg[1] == 1) {
@@ -885,6 +886,7 @@ static void lvgl_rpc_post_func_deal(int msg[])
     } else if (msg[1] == 5) {
         ((void (*)(int, int, int, int, int))msg[2])(msg[3], msg[4], msg[5], msg[6], msg[7]);
     }
+
 }
 
 int lvgl_rpc_post_func(void (*rpc_func)(void *, ...), int argc, ...)
@@ -910,6 +912,7 @@ int lvgl_rpc_post_func(void (*rpc_func)(void *, ...), int argc, ...)
         msg[i + 3] = va_arg(argptr, int);
     }
     va_end(argptr);
+
 
 _RETRY:
 
@@ -944,6 +947,7 @@ void _lvgl_ui_task_suspend_resume(uint8_t state, void *cb)
         is_need_wait = 0;
         msg[3] = 0;
     }
+
 
     os_sem_create(&sem_wait, 0);
     err =  os_taskq_post_type(LVGL_TASK_NAME, Q_MSG, ARRAY_SIZE(msg), msg);
@@ -998,6 +1002,8 @@ _WEAK_ void jl_gui_init(void)
     puts("\r\n\r\n LVGL APP NOT DEFINE...");
 #endif
 }
+
+
 
 static void lvgl_v8_main_task(void *priv)
 {
@@ -1098,10 +1104,6 @@ static void lvgl_v8_main_task(void *priv)
                 os_sem_post((OS_SEM *)msg[4]);
             }
 
-            if (lvgl_task_kill_flag) {
-                return;
-            }
-
             continue;
         } else if (msg[1] == UI_MSG_RESUME) {
             timeout = 3;
@@ -1118,9 +1120,11 @@ static void lvgl_v8_main_task(void *priv)
             lvgl_rpc_post_func_deal(&msg[1]);
         }
 
+
         if (lvgl_suspend_flag) {
             time_till_next = 0xFFFFFFFF;
         } else {
+
             if (lvgl_get_flush_mode()) {
                 time_till_next = lv_timer_handler();
             }
@@ -1151,79 +1155,19 @@ static void lvgl_v8_main_task(void *priv)
                 }
             }
         }
-    }
+
+    }//while(1)
 }
 
 int lvgl_main_task_init(void)
 {
     puts("lvgl_v8_main_task_init \n\n");
-    lvgl_task_kill_flag = 0;
+
     return thread_fork(LVGL_TASK_NAME, 18, 8 * 1024, 1024, &lvgl_task_pid, lvgl_v8_main_task, NULL);
 }
 
 int *lvgl_get_task_pid(void)
 {
     return &lvgl_task_pid;
-}
-
-int lvgl_main_task_uninit(void)
-{
-    lvgl_task_kill_flag = 1;
-
-    void lvgl_ui_suspend(void);
-    lvgl_ui_suspend();
-
-    thread_kill(&lvgl_task_pid, KILL_WAIT);
-
-    if (lvgl_timeout_id) {
-        sys_timer_del(lvgl_timeout_id);
-        lvgl_timeout_id = 0;
-    }
-
-    if (key_event_drop_timeout_id) {
-        sys_timer_del(key_event_drop_timeout_id);
-        key_event_drop_timeout_id = 0;
-    }
-
-    void lv_port_disp_uninit(void);
-    lv_port_disp_uninit();
-
-    spin_lock(&list_spinlock);
-    struct list_head *pos, *n;
-    list_for_each_safe(pos, n, &list_head) {
-        lvgl_module_msg_t *p = list_entry(pos, lvgl_module_msg_t, entry);
-        list_del(pos);
-        ui_free(p);
-    }
-    spin_unlock(&list_spinlock);
-
-    spin_lock(&group_list_spinlock);
-    list_for_each_safe(pos, n, &group_list_head) {
-        lvgl_module_msg_group_t *pgroup = list_entry(pos, lvgl_module_msg_group_t, entry);
-        struct list_head *cpos, *cn;
-        list_for_each_safe(cpos, cn, &pgroup->head) {
-            lvgl_module_msg_t *cp = list_entry(cpos, lvgl_module_msg_t, entry);
-            list_del(cpos);
-            ui_free(cp);
-        }
-        list_del(pos);
-        ui_free(pgroup);
-    }
-    spin_unlock(&group_list_spinlock);
-
-#if LV_USE_GPU_JL
-    lv_draw_jl_deinit();
-#endif
-
-#if LV_USE_FREETYPE
-    void lv_freetype_destroy(void);
-    lv_freetype_destroy();
-#endif
-
-#if LV_ENABLE_GC || !LV_MEM_CUSTOM
-    lv_deinit();
-#endif
-
-    return 0;
 }
 

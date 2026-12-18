@@ -614,6 +614,7 @@ struct video_device {
 
 int video_subdevice_register(struct video_subdevice *dev);
 
+
 u32 video_buf_free_space(struct video_device *);
 
 void *video_buf_malloc(struct video_device *, u32 size);
@@ -646,16 +647,7 @@ void video_dev_reset_frame_interval_timer(struct video_device *);
 
 int video_force_skip_frame(struct video_device *device);
 
-// video memory wrappers
-void *video_malloc(size_t size);
 
-void *video_zalloc(size_t size);
-
-void *video_calloc(size_t nmemb, size_t size);
-
-void *video_realloc(void *ptr, size_t size);
-
-void  video_free(void *ptr);
 
 #endif
 

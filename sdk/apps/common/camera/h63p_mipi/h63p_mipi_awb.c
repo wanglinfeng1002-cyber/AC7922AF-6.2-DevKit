@@ -1,11 +1,6 @@
-/******************************************************************************************
- *  File Name:  h63p_mipi_awb.c
- *  Created on: 2024/7/11
- *  Author:     xzpin
- ******************************************************************************************/
-
 #include "asm/isp_alg.h"
 #include "h63p_mipi_awb.h"
+
 
 static u8 awb_weight_cust[] = {
     1, 1, 1, 1, 1, 1, 1, 1,
@@ -104,6 +99,7 @@ static isp_awb_zone_t uhct_zone = {
     .desc = &awb_zone_uhct_desc,
 };
 
+
 static isp_awb_zone_t hct_zone = {
     .type = ISP_AWB_ZONE_HCT,
 
@@ -192,7 +188,9 @@ static isp_awb_ct2_params_t awb_ct2_params = {
     .skylight_low_ev_th = (1 << 15) * 16,
 };
 
-static isp_awb_params_t h63p_mipi_awb_params = {
+
+
+static isp_awb_params_t H63P_MIPI_awb_params = {
     .awb_alg_type = AWB_ALG_TYPE,
     .awb_scene_type = AWB_SCENE_TYPE,
     .awb_win_type = AWB_WIN_TYPE,
@@ -220,9 +218,11 @@ static isp_awb_params_t h63p_mipi_awb_params = {
 
 };
 
-void *h63p_mipi_get_awb_params()
+
+
+void *H63P_MIPI_get_awb_params()
 {
-    return (void *)&h63p_mipi_awb_params;
+    return (void *)&H63P_MIPI_awb_params;
 }
 
 

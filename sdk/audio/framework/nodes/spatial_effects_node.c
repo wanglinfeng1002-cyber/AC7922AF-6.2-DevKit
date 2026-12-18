@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".spatial_effects_node.data.bss")
+#pragma data_seg(".spatial_effects_node.data")
+#pragma const_seg(".spatial_effects_node.text.const")
+#pragma code_seg(".spatial_effects_node.text")
 #endif
 #include "app_config.h"
 
@@ -395,7 +395,7 @@ static void spatial_effects_ioc_start(struct spatial_effects_node_hdl *hdl)
         if (CONFIG_SPATIAL_EFFECT_VERSION == SPATIAL_EFFECT_V3) {
             u8 points_offset = hdl->data_wide.iport_data_wide ? 2 : 1;
             hdl->frame_len = (spatial_imp_run_points * 2) << points_offset; //*2 固定双声道输入
-            hdl->remain_buf = media_malloc(AUD_MODULE_FRAMEWORK_NODE, hdl->frame_len);
+            hdl->remain_buf = zalloc(hdl->frame_len);
         }
         audio_effect_process_start();
     }
@@ -407,7 +407,7 @@ static void spatial_effects_ioc_stop(struct spatial_effects_node_hdl *hdl)
     if (hdl) {
         log_info("spatial_effects_ioc_stop");
         if (hdl->remain_buf) {
-            media_free(hdl->remain_buf);
+            free(hdl->remain_buf);
             hdl->remain_buf = NULL;
         }
         hdl->remain_len = 0;

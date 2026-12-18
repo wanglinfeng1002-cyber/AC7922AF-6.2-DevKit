@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".audio_capture.data.bss")
+#pragma data_seg(".audio_capture.data")
+#pragma const_seg(".audio_capture.text.const")
+#pragma code_seg(".audio_capture.text")
 #endif
 /*
  ****************************************************************************
@@ -563,7 +563,7 @@ REGISTER_LP_TARGET(dual_mic_lp_target) = {
 int audio_mic_init(u16 sr)
 {
     AC_LOG("[dm]audio_mic_init\n");
-    adc_dm = media_zalloc(AUD_MODULE_DEFAULT, sizeof(*adc_dm));
+    adc_dm = zalloc(sizeof(*adc_dm));
 
     if (adc_dm) {
         u8 ch = TCFG_SPP_DATA_EXPORT_ADC_MIC_CHA;
@@ -594,7 +594,7 @@ void audio_mic_close(void)
     if (adc_dm) {
         audio_adc_mic_close(&adc_dm->mic_ch);
         audio_adc_del_output_handler(&adc_hdl, &adc_dm->adc_output);
-        media_free(adc_dm);
+        free(adc_dm);
         adc_dm = NULL;
     }
 }
@@ -682,7 +682,7 @@ static int audio_pdm_mic_init(u16 sr)
 {
     AC_LOG("[dm]audio_pdm_mic_init:%d\n", sr);
 
-    pdm_mic = media_zalloc(AUD_MODULE_DEFAULT, sizeof(PLNK_PARM));
+    pdm_mic = zalloc(sizeof(PLNK_PARM));
 
     if (pdm_mic) {
         pdm_mic->sr = sr;
@@ -700,7 +700,7 @@ static int audio_pdm_mic_exit()
 {
     if (pdm_mic) {
         plnk_uninit(pdm_mic);
-        media_free(pdm_mic);
+        free(pdm_mic);
         pdm_mic = NULL;
     }
     return 0;
@@ -921,7 +921,7 @@ static int audio_ns_open(u16 sr)
     extern u32 aec_addr[], aec_begin[], aec_size[];
     memcpy(aec_addr, aec_begin, (u32)aec_size) ;
 
-    audio_ns = media_zalloc(AUD_MODULE_DEFAULT, sizeof(audio_ns_t));
+    audio_ns = zalloc(sizeof(audio_ns_t));
     if (!audio_ns) {
         return -1;
     }
@@ -934,7 +934,7 @@ static int audio_ns_open(u16 sr)
     audio_ns->param.NoiseLevel = 2.2e4f;
     audio_ns->ns = noise_suppress_open(&audio_ns->param);
     if (!audio_ns->ns) {
-        media_free(audio_ns);
+        free(audio_ns);
         audio_ns = NULL;
         return -1;
     }
@@ -949,7 +949,7 @@ static void audio_ns_close(void)
         if (audio_ns->ns) {
             noise_suppress_close(audio_ns->ns);
         }
-        media_free(audio_ns);
+        free(audio_ns);
         audio_ns = NULL;
     }
 }

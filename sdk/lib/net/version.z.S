@@ -4,4 +4,4 @@
 
 lib_net_version:
 
-.asciz "NET-$ce2928ca"
+.asciz "NET-$dbe16397"

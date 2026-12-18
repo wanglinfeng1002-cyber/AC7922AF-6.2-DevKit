@@ -1,8 +1,8 @@
-#ifdef AUDIO_SUPPORT_MS_EXTENSIONS
-#pragma bss_seg(".audio.data.bss")
-#pragma data_seg(".audio.data")
-#pragma const_seg(".audio.text.const")
-#pragma code_seg(".audio.text")
+#ifdef MEDIA_SUPPORT_MS_EXTENSIONS
+#pragma bss_seg(".cvp_develop_node.data.bss")
+#pragma data_seg(".cvp_develop_node.data")
+#pragma const_seg(".cvp_develop_node.text.const")
+#pragma code_seg(".cvp_develop_node.text")
 #endif
 #include "jlstream.h"
 #include "media/audio_base.h"
@@ -167,12 +167,12 @@ static int cvp_adapter_bind(struct stream_node *node, u16 uuid)
     cvp_node_param_cfg_read(hdl, 0);
 
     //根据算法单麦/双麦分配对应的空间
-    hdl->buf = (s16 *)media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE << 1);
+    hdl->buf = (s16 *)malloc(CVP_INPUT_SIZE << 1);
     if (hdl->cfg.mic_num == 2) {
-        hdl->buf_ref = (s16 *)media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE << 1);
+        hdl->buf_ref = (s16 *)malloc(CVP_INPUT_SIZE << 1);
     } else if (hdl->cfg.mic_num == 3) {
-        hdl->buf_ref = (s16 *)media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE << 1);
-        hdl->buf_ref_1 = (s16 *)media_malloc(AUD_MODULE_FRAMEWORK_NODE, CVP_INPUT_SIZE << 1);
+        hdl->buf_ref = (s16 *)malloc(CVP_INPUT_SIZE << 1);
+        hdl->buf_ref_1 = (s16 *)malloc(CVP_INPUT_SIZE << 1);
     }
     g_cvp_hdl = hdl;
 
@@ -262,16 +262,16 @@ static void cvp_adapter_release(struct stream_node *node)
     struct cvp_node_hdl *hdl = (struct cvp_node_hdl *)node->private_data;
     //根据算法单麦/双麦释放对应的空间
     if (hdl->buf) {
-        media_free(hdl->buf);
+        free(hdl->buf);
         hdl->buf = NULL;
     }
     if (hdl->cfg.mic_num == 2) {
-        media_free(hdl->buf_ref);
+        free(hdl->buf_ref);
         hdl->buf_ref = NULL;
     } else if (hdl->cfg.mic_num == 3) {
-        media_free(hdl->buf_ref);
+        free(hdl->buf_ref);
         hdl->buf_ref = NULL;
-        media_free(hdl->buf_ref_1);
+        free(hdl->buf_ref_1);
         hdl->buf_ref_1 = NULL;
     }
     g_cvp_hdl = NULL;

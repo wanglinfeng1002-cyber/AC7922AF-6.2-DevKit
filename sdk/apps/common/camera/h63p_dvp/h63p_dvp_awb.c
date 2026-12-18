@@ -1,6 +1,5 @@
 
 #include "asm/isp_alg.h"
-#include "video_config.h"
 #include "h63p_dvp_awb.h"
 
 

@@ -18,11 +18,6 @@
 #if (THIRD_PARTY_PROTOCOLS_SEL & MULTI_BOX_ADV_EN)
 #include "multi_box_adv/multi_box_adv.h"
 #endif
-#if TCFG_SMART_VOICE_ENABLE
-#include "asr/jl_kws.h"
-#include "smart_voice.h"
-#endif
-
 
 /*中断列表 */
 const struct irq_info irq_info_table[] = {
@@ -337,9 +332,6 @@ static int poweron_tone_play_end_callback(void *priv, enum stream_event event)
 {
     if (event == STREAM_EVENT_STOP) {
         app_mode_change(APP_MODE_BT);
-#if TCFG_SMART_VOICE_ENABLE
-        audio_smart_voice_detect_init(JL_KWS_COMMAND_KEYWORD);
-#endif
     }
 
     return 0;

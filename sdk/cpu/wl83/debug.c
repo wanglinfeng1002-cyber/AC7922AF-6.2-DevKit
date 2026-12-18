@@ -868,10 +868,16 @@ void debug_init(void)
     return;
 #endif
 
+#if defined CONFIG_TRUSTZONE_ENABLE
+    //该步骤应该在跳转到SDK前实现
+    trustzone_init();
+    trustzone_exit();
+#endif
+
     if (cpu_id == 0) {
 #if defined CONFIG_MPU_DEBUG_ENABLE
         //保护ram code不被篡改，只允许CPU执行
-#if TEE_ENABLE
+#if defined CONFIG_TRUSTZONE_ENABLE
         mpu_enable_by_index(7, (u32)&ram_text_code_begin, (u32)&ram_text_code_end - 1, 0, "Crxn");
 #else
         mpu_enable_by_index(7, (u32)&ram_text_code_begin, (u32)&ram_text_code_end - 1, 0, "Crx");
@@ -879,7 +885,7 @@ void debug_init(void)
 #if !defined CONFIG_NO_SDRAM_ENABLE
 #if defined CONFIG_SFC_ENABLE
         //保护sdram code不被外设篡改，但没办法捕捉CPU读写，因为CPU经过cache没有覆盖MPU功能
-#if TEE_ENABLE
+#if defined CONFIG_TRUSTZONE_ENABLE
         mpu_enable_by_index(6, (u32)&sdram_text_code_begin, (u32)&sdram_text_code_end - 1, 0, "Crxn");
         tzasc_enable_by_index(3, NO_CACHE_ADDR((u32)&sdram_text_code_begin), NO_CACHE_ADDR((u32)&sdram_text_code_end - 1), "0rn1rn", AXI_MASTER_ICACHE, AXI_MASTER_DCACHE);
 #else

@@ -3,9 +3,10 @@
 
 #include "typedef.h"
 
-#define AURACAST_SINK_API_VERSION    (20260509)
+#define AURACAST_SINK_API_VERSION    (20250926)
 
 // max config
+#define MAX_NUM_BIS 1
 #define NO_PAST_MAX_BASS_NUM_SOURCES 5
 
 typedef struct {
@@ -21,35 +22,27 @@ typedef struct {
     uint8_t source_mac_addr[6];
     uint8_t broadcast_name[33];
     uint8_t Address_Type;
-
     uint8_t Advertising_SID;
     uint8_t feature;
     uint16_t con_handle;
-
     uint32_t broadcast_id;
     s16 sdu_period;
     s16 frame_len;
-
     uint8_t enc;
-    uint8_t RSSI;
-    uint8_t Tx_Power;
-    uint8_t bn;
-
     int sample_rate;
     int bit_rate;
-
     uint8_t frame_duration;
     uint8_t BIG_Handle;
     uint8_t Num_BIS;
-    uint8_t BIS_id;
-
     uint8_t BIS[8];
     uint8_t BIS_CODEC_TRACK[8];
+    uint8_t BIS_id;
     uint16_t Connection_Handle[2];
     uint32_t presentation_delay_us;
-    uint8_t broadcast_code[16];
+    uint8_t *adv_data;
     uint16_t adv_data_len;
-    uint8_t adv_data[0];
+    uint8_t bn;
+    uint8_t broadcast_code[16];
 } auracast_sink_source_info_t;
 
 typedef enum {

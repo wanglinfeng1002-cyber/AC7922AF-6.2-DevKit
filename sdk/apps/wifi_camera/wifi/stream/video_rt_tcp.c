@@ -1,6 +1,4 @@
 #include "sys_common.h"
-#include "video_config.h"
-#include "net_memory.h"
 #include "server/rt_stream_pkg.h"
 #include "lwip.h"
 #include "stream_core.h"
@@ -76,7 +74,7 @@ static void *video_rt_tcp_init(const char *path, const char *mode)
 {
     int ret = 0;
     puts("video_rt_tcp_init\n");
-    struct rt_stream_info *r_info = net_calloc(1, sizeof(struct rt_stream_info));
+    struct rt_stream_info *r_info = calloc(1, sizeof(struct rt_stream_info));
 
     if (r_info == NULL) {
         printf("%s malloc fail\n", __FILE__);
@@ -89,7 +87,7 @@ static void *video_rt_tcp_init(const char *path, const char *mode)
     struct cli_info *info = get_tcp_net_info();
     if (info == NULL) {
         printf("%s get_tcp_net_info\n", __FILE__);
-        net_free(r_info);
+        free(r_info);
         return NULL;
     }
 
@@ -106,7 +104,7 @@ static void *video_rt_tcp_init(const char *path, const char *mode)
 
 exit:
     if (r_info) {
-        net_free(r_info);
+        free(r_info);
     }
     return NULL;
 
@@ -234,7 +232,7 @@ void video_rt_tcp_uninit(void *hdr)
 
     /*aux_frame_cnt = 0;*/
     /*struct rt_stream_info *r_info = (struct rt_stream_info *)hdr;*/
-    /*net_free(r_info);*/
+    /*free(r_info);*/
     /*puts("video_rt_tcp_uninit\n\n\n\n\n\n");*/
 
     struct rt_stream_info *r_info = (struct rt_stream_info *)hdr;
@@ -242,7 +240,7 @@ void video_rt_tcp_uninit(void *hdr)
     aux_frame_cnt = 0;
     os_mutex_del(&r_info->mutex, 1);
     if (r_info) {
-        net_free(r_info);
+        free(r_info);
         r_info = NULL;
     }
 }
@@ -296,7 +294,7 @@ static struct cli_info *get_tcp_net_info()
         sock_set_quit(old_cli->fd);
         sock_unreg(old_cli->fd);
         old_cli->fd = NULL;
-        net_free(old_cli);
+        free(old_cli);
     }
 #endif
 
@@ -316,7 +314,7 @@ static void __do_sock_accpet(void *arg)
     struct cli_info *cli = NULL;
     while (1) {
 
-        struct cli_info *__cli = net_calloc(1, sizeof(sizeof(struct cli_info)));
+        struct cli_info *__cli = calloc(1, sizeof(sizeof(struct cli_info)));
         if (__cli == NULL) {
             printf("malloc fail\n");
             while (1);
@@ -338,7 +336,7 @@ static void __do_sock_accpet(void *arg)
                 list_del(&cli->entry);
                 sock_set_quit(cli->fd);
                 sock_unreg(cli->fd);
-                net_free(cli);
+                free(cli);
             }
         }
 
