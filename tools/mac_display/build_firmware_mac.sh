@@ -3,8 +3,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-TOOLCHAIN_DIR="${AC792_TOOLCHAIN_DIR:?Set AC792_TOOLCHAIN_DIR to your JieLi Linux toolchain directory}"
-ISD_DOWNLOAD="${AC792_ISD_DOWNLOAD:?Set AC792_ISD_DOWNLOAD to your Linux isd_download binary path}"
+TOOLCHAIN_DIR="${AC792_TOOLCHAIN_DIR:-/Users/sila/Embedded/AC792/AC792N-SoundBox/toolchain/linux}"
+ISD_DOWNLOAD="${AC792_ISD_DOWNLOAD:-/Users/sila/JeiLi/AC7922AF-AIGallery/sdk/cpu/wl83/tools/isd_download}"
 IMAGE="${AC792_BUILD_IMAGE:-jieli-ac792}"
 JOBS="${JOBS:-8}"
 

@@ -1,4 +1,4 @@
-"""Mac USB 副屏协议、固件安全守卫与上位机模块回归测试。"""
+"""Mac USB 副屏协议、固件安全守卫与烧录工具回归测试。"""
 
 from pathlib import Path
 import importlib.util
@@ -12,7 +12,6 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MAC_FW = ROOT / "firmware" / "mac_display"
-MAC_TOOL = ROOT / "tools" / "mac_display"
 
 
 class MacDisplayFirmwareGuardTests(unittest.TestCase):
@@ -373,47 +372,6 @@ int main(void)
             self.assertIn("PWR_TUNER_TEST_OK", res.stdout)
 
 
-class MacDisplayHostModuleTests(unittest.TestCase):
-    def test_host_module_loads_and_defaults_valid(self):
-        spec = importlib.util.spec_from_file_location("mac_display_host", MAC_TOOL / "mac_display_host.py")
-        self.assertIsNotNone(spec)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        self.assertEqual(mod.MAC_DISPLAY_DEFAULTS["mac_display_fps"], 60)
-        self.assertEqual(mod.MAC_DISPLAY_DEFAULTS["mac_display_orientation"], 0)
-        self.assertEqual(mod.MAC_DISPLAY_DEFAULTS["mac_display_transport"], "wifi")
-        self.assertEqual(mod.MAC_DISPLAY_DEFAULTS["mac_display_host"], "")
-        self.assertEqual(mod.MAC_DISPLAY_DEFAULTS["mac_display_wifi_ssid"], "")
-        if sys.platform == "darwin" and mod.find_bridge_binary() is not None:
-            devices = mod.list_mac_display_devices()
-            self.assertIsInstance(devices, list)
-
-    @unittest.skipUnless(sys.platform == "darwin", "native macOS bridge")
-    def test_release_bridge_usb_enumeration(self):
-        binary = MAC_TOOL / ".build/release/MacDisplayBridge"
-        if not binary.is_file():
-            self.skipTest("Release bridge has not been built")
-        # Use the actual build, not the installed version or the UI's empty-list fallback.
-        for _ in range(3):
-            output = subprocess.check_output([binary, "--list-devices"], timeout=4, text=True)
-            result = json.loads(output)
-            self.assertEqual(result["event"], "devices")
-            self.assertIsInstance(result["devices"], list)
-
-    def test_native_bridge_guards_against_libusb_and_queue_deadlocks(self):
-        native_m = (MAC_TOOL / "Sources" / "CVirtualDisplay" / "MacDisplayNative.m").read_text(encoding="utf-8")
-        native_code = re.sub(r"/\*.*?\*/", "", native_m, flags=re.S)
-        native_code = re.sub(r"//.*", "", native_code)
-        self.assertIn("md_usb_shared_context", native_code)
-        self.assertNotIn("libusb_exit(", native_code, "Must not call libusb_exit() on reconnect/close (macOS Darwin deadlock)")
-
-        main_swift = (MAC_TOOL / "Sources" / "MacDisplayBridge" / "main.swift").read_text(encoding="utf-8")
-        self.assertIn("didWakeNotification", main_swift)
-        self.assertIn("ensureDisplayAndCaptureHealthy", main_swift)
-        self.assertIn("lifecycleQueue", main_swift)
-        self.assertIn("usbReadGroup", main_swift)
-        self.assertNotIn("handleUsbDisconnected", main_swift)
-
     def test_firmware_present_and_standby(self):
         cc = shutil.which("clang") or shutil.which("cc")
         if not cc:
@@ -434,56 +392,6 @@ class MacDisplayHostModuleTests(unittest.TestCase):
                             str(ROOT / "tests/mac_display_frames.c"), str(MAC_FW / "smdp_parser.c"),
                             "-o", str(path / "frames")], check=True)
             self.assertIn("FRAME_PATH_OK", subprocess.check_output([path / "frames"], text=True))
-
-    @unittest.skipUnless(sys.platform == "darwin", "native macOS encoder")
-    def test_batch_encoder_to_firmware_parser(self):
-        native = MAC_TOOL / "Sources/CVirtualDisplay"
-        local = MAC_TOOL / ".build/compat13"
-        flags = ["-framework", "Foundation", "-framework", "CoreGraphics",
-                 "-framework", "IOKit", "-framework", "Security", "-framework", "CoreFoundation"]
-        if (local / "lib/libturbojpeg.a").exists() and (local / "lib/libusb-1.0.a").exists():
-            flags += [f"-I{local}/include", f"-I{local}/include/libusb-1.0",
-                      str(local / "lib/libturbojpeg.a"), str(local / "lib/libusb-1.0.a")]
-        else:
-            for formula, lib, include in (("libusb", "usb-1.0", "/libusb-1.0"), ("jpeg-turbo", "turbojpeg", "")):
-                prefix = next((Path(a) / formula for a in ("/opt/homebrew/opt", "/usr/local/opt")
-                               if (Path(a) / formula).is_dir()), None)
-                if not prefix:
-                    self.skipTest(f"{formula} unavailable")
-                flags += [f"-I{prefix}/include{include}", f"-L{prefix}/lib", f"-l{lib}"]
-        with tempfile.TemporaryDirectory() as tmp:
-            binary = Path(tmp) / "encoder"
-            subprocess.run(["clang", "-O2", "-fobjc-arc", f"-I{native}/include", f"-I{MAC_FW}",
-                            str(ROOT / "tests/mac_display_encoder.c"), str(native / "MacDisplayNative.m"),
-                            str(MAC_FW / "smdp_parser.c"), *flags, "-o", str(binary)], check=True)
-            result = subprocess.check_output([binary], text=True)
-            self.assertIn("ENCODER_OK", result)
-            self.assertIn("batch=56", result)
-
-    def test_manual_serial_survives_disconnect_and_other_boards(self):
-        spec = importlib.util.spec_from_file_location("mac_display_host", MAC_TOOL / "mac_display_host.py")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        selected = "A"
-        for serials in (["A", "B"], [], ["B"], ["B", "A"]):
-            choices, label = mod.device_choices([{"serial": s} for s in serials], selected)
-            selected = choices[label]
-            self.assertEqual(selected, "A")
-        choices, label = mod.device_choices([{"serial": "B"}], "")
-        self.assertEqual(choices[label], "")
-
-    def test_device_choices_formats_wifi_and_usb(self):
-        spec = importlib.util.spec_from_file_location("mac_display_host", MAC_TOOL / "mac_display_host.py")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        devices = [
-            {"transport": "usb", "serial": "5003177910636E1C", "location": 0x02114320},
-            {"transport": "wifi", "serial": "5003177910636E1C", "ip": "192.168.1.88", "rssi": -48},
-        ]
-        choices, label = mod.device_choices(devices, "")
-        self.assertEqual(choices[label], "")
-        self.assertTrue(any("Wi-Fi 192.168.1.88 -48dBm" in k for k in choices))
-        self.assertTrue(any("Sila Mac Display [5003177910636E1C]" in k for k in choices))
 
     def test_offline_single_exe_flasher_packaging_and_trailer(self):
         import hashlib

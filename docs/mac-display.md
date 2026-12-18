@@ -1,6 +1,6 @@
 # Mac USB / Wi-Fi 双模无线副屏方案（`mac_display`）
 
-本分支（`mac-display`）在 AC7922AF 6.2 英寸 DevKit（`1280×452` 横屏 / 物理 `452×1280`）上实现了 **USB 2.0 High-Speed + 2.4GHz Wi-Fi 局域网双模原生 macOS 扩展副屏 + 触摸回传**，并与本机 AI 助手上位机（`~/.codex_pet_host/macos/codex_host_ui.py`）集成在同一界面中。
+本分支（`productivity/mac-wireless-extended-display`）在 AC7922AF 6.2 英寸 DevKit（`1280×452` 横屏 / 物理 `452×1280`）上实现了 **USB 2.0 High-Speed + 2.4GHz Wi-Fi 局域网双模原生 macOS 扩展副屏 + 触摸回传**，并与本机 AI 助手上位机（`~/.codex_pet_host/macos/codex_host_ui.py`）集成在同一界面中。
 
 ## 架构概览
 
@@ -18,7 +18,7 @@
     - 小区域变化（光标、打字、局部 UI）走无损 `RGB565` 脏矩形直写，主机按 32×32 像素分块，最多合并为 8 个矩形，板端按上次变化区域同步前后缓冲。全屏更新后首次局部刷新使用 DMA2D 整帧同步；
     - 大区域/全屏变化按 16px MCU 对齐走 `libturbojpeg` Baseline YUV420 JPEG，固件端调用 WL83 硬件 JPEG 解码 + UYVY 交织 + DMA2D `YUV422_BT601 → RGB565` 双缓冲 VSYNC 零撕裂刷新。
   - 所有缓存同步严格 32B 对齐调用 `DcuFlushRegion` / `DcuFlushinvRegion`（禁用 `DcuInvalidRegion`）。
-- **macOS 原生引擎（`tools/mac_display/`）**
+- **macOS 原生引擎（独立分发）**
   - `MacDisplayBridge`（Swift + Objective-C + `libusb-1.0` + `libturbojpeg`）：使用 `CGVirtualDisplay` 创建系统原生扩展显示器（自动解除镜像并支持在「系统设置 → 显示器 → 排列…」中自由拖拽持久化），`ScreenCaptureKit` 60 FPS 抓帧，空闲 2 秒 `PING` 保活防止静态桌面退回待机。
   - **全四向旋转（`0° / 90° / 180° / 270°`）**：监听 macOS「系统设置 → 显示器 → 旋转」变化并自动在 `1280×452` 横屏与 `452×1280` 竖屏间切换，AXS15260 触摸坐标实时四向映射到全局 `CGEvent` 左键点击/拖拽。
   - 检测到 USB 拔出时自动销毁虚拟显示器，窗口安全回到主屏。
@@ -47,38 +47,16 @@ bash tools/mac_display/build_firmware_mac.sh
 
 输出镜像：`output/AC7922AF_DevKit_MacDisplay_full.bin`。
 
-### 2. 编译/更新 macOS 副屏引擎
+### 2. 下载 macOS 客户端
 
-默认使用 Homebrew 的 libusb 和 jpeg-turbo。若本机的库要求高于 macOS 13 的系统版本，可先运行 `bash tools/mac_display/build_compat_deps.sh`。脚本需要 Xcode、CMake 和网络，下载并校验固定版本源码，在本项目的 `.build/compat13` 编译本地静态库。清理该目录后需要重新生成。分发静态链接版本前须核查第三方许可证和重新链接要求。
+从[官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers)获取副屏客户端。按系统提示允许屏幕录制，选择对应的设备和 USB 或 Wi-Fi 传输。
 
-仅构建和运行主机回归测试时，在仓库根目录执行
-
-```bash
-swift build --package-path tools/mac_display -c release
-python3 -B -m unittest discover -s tests -v
-```
-
-需要更新已安装的引擎时执行
-
-```bash
-bash tools/mac_display/build_bridge.sh
-```
-
-会自动编译 Release 二进制并安装到 `~/.codex_pet_host/bin/MacDisplayBridge`。
-
-### 3. 启动统一上位机（AI 助手 + Mac 副屏）
-
-双击 `tools/mac_display/启动上位机.command`，在「Mac 副屏 (USB/Wi-Fi)」标签页中：
-1. **无线配网（首次）**：插 USB 线，填写 2.4GHz Wi-Fi 名称（可点「读本机Wi-Fi」）与密码，点击「写入开发板」，待屏幕状态显示 `WIFI 192.168.x.x`。
-2. **双模运行**：连接模式默认「自动 (USB优先 → Wi-Fi)」，拔掉 USB 仅供电即可自动无线连接；也可手动切为「仅 Wi-Fi (无线)」或填写指定 IP。
-3. **显示与触摸**：自由调节亮度、`0° / 90° / 180° / 270°` 旋转角度、扩展排列位置、帧率、画质与触摸开关。首次使用需在「系统设置 → 隐私与安全性」中授予「录屏与系统录音」与「辅助功能」（用于触摸回传点击）权限。
-
-### 4. 编译 Windows 单文件离线烧录包（`MacDisplayFlasher.exe`）
+### 3. 编译 Windows 单文件离线烧录包（`MacDisplayFlasher.exe`）
 
 `tools/mac_display_flasher/` 同步了远端仓库的单文件离线烧录包机制：
 
-- **单文件打包原理**（同步自 `origin/cover-desk` 的 `tools/workspace_flasher/`）：使用 `.NET 8 WPF`（`PublishSingleFile=true`、`SelfContained=true`、`win-x64`、`EnableCompressionInSingleFile=true`）编译独立基础程序，再将无压缩（`ZIP_STORED`）的 `payload.zip` 与 24 字节尾标 `[offset:u64][length:u64]["MDFL1PK!"]` 追加到 `.exe` 末尾；运行时直接通过 `ReadOnlySubStream` O(1) 随机读取，无需解压临时大文件。
-- **纯 C# WL83 直通安全烧录**（同步自 `origin/cover-desk` 的 `tools/cover_desk_flasher/`）：内置 `Wl83Flasher.cs` + `BootDisk.cs` + `UsbProbe.cs` 与固定 SHA-256 的 `wl83loader.bin`，经 Windows SCSI SPTD 直接烧录完整 `.bin`（兼容 `VID_3654&PID_4D44` 发送 `JL_AUTO_BOOT` 自动进 Boot、可选内嵌 `autoflash_cli.exe` 同 Hub `#USB(1)/#USB(2)` 切换、以及直连 `WL83UBOOT1.00`），强制执行 16 MiB 写前备份落盘校验、差异扇区写入、全片逐字节回读校验（`FLASH_VERIFY_OK`）后软重启。
+- **单文件打包原理**（沿用早期桌面屏的 `tools/workspace_flasher/`）：使用 `.NET 8 WPF`（`PublishSingleFile=true`、`SelfContained=true`、`win-x64`、`EnableCompressionInSingleFile=true`）编译独立基础程序，再将无压缩（`ZIP_STORED`）的 `payload.zip` 与 24 字节尾标 `[offset:u64][length:u64]["MDFL1PK!"]` 追加到 `.exe` 末尾；运行时直接通过 `ReadOnlySubStream` O(1) 随机读取，无需解压临时大文件。
+- **纯 C# WL83 直通安全烧录**（沿用早期桌面屏的 `tools/cover_desk_flasher/`）：内置 `Wl83Flasher.cs` + `BootDisk.cs` + `UsbProbe.cs` 与固定 SHA-256 的 `wl83loader.bin`，经 Windows SCSI SPTD 直接烧录完整 `.bin`（兼容 `VID_3654&PID_4D44` 发送 `JL_AUTO_BOOT` 自动进 Boot、可选内嵌 `autoflash_cli.exe` 同 Hub `#USB(1)/#USB(2)` 切换、以及直连 `WL83UBOOT1.00`），强制执行 16 MiB 写前备份落盘校验、差异扇区写入、全片逐字节回读校验（`FLASH_VERIFY_OK`）后软重启。
 
 **Windows（需安装 .NET 8 SDK）一键编译单文件 EXE：**
 

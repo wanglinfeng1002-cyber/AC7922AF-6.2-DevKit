@@ -1,5 +1,4 @@
 /.build/
-/tools/mac_display/.build/
 /output/
 /__pycache__/
 *.pyc

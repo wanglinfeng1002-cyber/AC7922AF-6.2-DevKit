@@ -277,8 +277,8 @@ def main():
     parser.add_argument(
         "--target",
         choices=("hw_test", "test", "mac_display"),
-        default="hw_test",
-        help="构建目标：hw_test（默认硬件全功能产测固件）、test（最小彩条/触摸点亮测试）、mac_display（Mac USB 2.0 副屏固件）",
+        default="mac_display",
+        help="构建目标：hw_test（硬件全功能产测固件）、test（最小彩条/触摸点亮测试）、mac_display（默认Mac USB 2.0 副屏固件）",
     )
     parser.add_argument("--tool-dir", type=Path, default=default_tool_dir(), help="PI32 编译工具链 bin 目录")
     parser.add_argument("-j", "--jobs", type=int, default=8, help="并行编译线程数")

@@ -20,7 +20,7 @@ python --version
 已有源码可直接在项目根目录执行最后一条命令。首次克隆时使用单次 Git 参数保留原始换行，不改变其他仓库的设置。
 
 ```powershell
-git -c core.autocrlf=false clone https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
+git -c core.autocrlf=false clone --branch productivity/mac-wireless-extended-display https://gitee.com/Ergou-/AC7922AF-6.2-DevKit.git
 cd AC7922AF-6.2-DevKit
 python build.py --check-sdk
 ```
@@ -31,13 +31,15 @@ python build.py --check-sdk
 
 | 目标 | 命令 |
 | --- | --- |
-| 带 LVGL 的硬件测试页 | `python build.py` 或 `.\build.bat` |
+| Mac 无线扩展副屏（默认） | `python build.py` |
+| 带 LVGL 的硬件测试页 | `python build.py --target hw_test` |
 | 最小屏幕与触摸示例 | `python build.py --target test` |
 
 生成的镜像按目标分别保存，以下路径均相对仓库根目录。
 
 ```text
 output/
+├── AC7922AF_DevKit_MacDisplay_full.bin   # mac_display
 ├── AC7922AF_DevKit_HWTest_full.bin           # hw_test
 └── AC7922AF_DevKit_AXS15260D_v0.2_full.bin   # test
 ```

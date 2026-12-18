@@ -584,7 +584,7 @@ static void render_scan_modal(const mac_display_wifi_ui_t *ui,
     /* Header */
     draw_text_n(fb, ori, 50, 34, 4, title, "WIFI SETUP", 12);
 
-    char st_txt[52];
+    char st_txt[sizeof("CONNECTED:  ()") + sizeof(wifi->ssid) + sizeof(wifi->ip)];
     uint16_t st_col = muted;
     if (wifi && wifi->connected) {
         snprintf(st_txt, sizeof(st_txt), "CONNECTED: %s (%s)", wifi->ssid, wifi->ip);
