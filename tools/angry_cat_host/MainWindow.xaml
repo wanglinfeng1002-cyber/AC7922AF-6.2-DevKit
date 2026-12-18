@@ -1,0 +1,154 @@
+<Window x:Class="AngryCatHost.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="黑猫工位 · USB 同步助手"
+        Width="780" Height="442"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        Foreground="#2E221D"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#3A2A22"/>
+            <Setter Property="Background" Value="#EFE4D4"/>
+            <Setter Property="BorderBrush" Value="#DFCFB9"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" CornerRadius="12"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="12,0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.52"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Margin="10" CornerRadius="26" Background="#FFF8EE" BorderBrush="#E5D5BE" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.22" Color="#2E221D"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.Clip>
+                <RectangleGeometry Rect="0,0,760,422" RadiusX="25" RadiusY="25"/>
+            </Grid.Clip>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="336"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Illustrated Artwork Panel -->
+            <Border Grid.Column="0" Background="#F6EBDC">
+                <Grid>
+                    <Image Source="pack://application:,,,/Assets/CardArt.png"
+                           Stretch="UniformToFill"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"/>
+                    <!-- Soft bottom badge -->
+                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                            Margin="18,0,0,18" CornerRadius="11" Padding="10,5"
+                            Background="#D9FFF8EE" BorderBrush="#E2D0B8" BorderThickness="1">
+                        <TextBlock Text="CAT 4  ·  全配置均在副屏操作" FontSize="12" FontWeight="SemiBold" Foreground="#5A4539"/>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Right Minimal USB Companion Content (Zero Config Menus) -->
+            <Grid Grid.Column="1" Margin="28,22,26,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Top-right Close / Hide Button -->
+                <Button x:Name="DismissBtn" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Width="36" Height="32" Margin="0,-6,-8,0"
+                        Content="×" FontSize="26" Foreground="#7A6557"
+                        Background="Transparent" BorderThickness="0"
+                        ToolTip="隐藏到托盘（未同步时直接退出）"
+                        Click="DismissBtn_Click"/>
+
+                <!-- Headline & Subtitle -->
+                <StackPanel Grid.Row="0" Margin="0,12,34,0">
+                    <TextBlock Text="连接你的黑猫工位" FontSize="30" FontWeight="Bold" Foreground="#2E221D"/>
+                    <TextBlock Text="同步电脑时间与键鼠动作，角色和键盘请在副屏直接点选。"
+                               FontSize="14" Foreground="#756154" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
+
+                <!-- USB Status Plate -->
+                <Border Grid.Row="1" Margin="0,20,0,0" CornerRadius="18" Padding="16,14"
+                        Background="#F4EADC" BorderBrush="#E6D7C2" BorderThickness="1">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="USB 副屏连接" FontSize="17" FontWeight="Bold" Foreground="#2E221D"/>
+                            <Border DockPanel.Dock="Right" CornerRadius="8" Padding="8,2"
+                                    Background="#E9DAC5" VerticalAlignment="Center">
+                                <TextBlock Text="仅传动作 · 不录文本" FontSize="11" Foreground="#6A5547"/>
+                            </Border>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,6">
+                            <Ellipse x:Name="StatusDot" Width="11" Height="11" Fill="#B4A495"
+                                     VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="StatusText" Text="正在检测黑猫工位…" FontSize="15"
+                                       FontWeight="Medium" Foreground="#3A2B23" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="MetricsText" Text="手速 0 KPM   ·   敲键 0   ·   点击 0"
+                                   FontSize="14" Foreground="#6D594B"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Startup Toggle -->
+                <CheckBox x:Name="StartupCheck" Grid.Row="2" Margin="2,18,0,0"
+                          FontSize="14" Foreground="#3B2C24" VerticalContentAlignment="Center"
+                          Content="登录 Windows 时自动在托盘启动同步"
+                          Checked="StartupCheck_Changed" Unchecked="StartupCheck_Changed"/>
+
+                <!-- Hint / Message -->
+                <TextBlock x:Name="HintText" Grid.Row="3" Margin="2,10,0,0"
+                           FontSize="12" Foreground="#826E60" TextWrapping="Wrap"
+                           Text="输入密码等敏感内容前可点“暂停同步”；关闭窗口将自动收进系统托盘。"/>
+
+                <!-- Minimal Two-Button Action Row -->
+                <Grid Grid.Row="5" Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.35*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="1*"/>
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="PrimaryBtn" Grid.Column="0" Height="44"
+                            Background="#D95D24" BorderBrush="#C24E1A" Foreground="White"
+                            FontWeight="SemiBold" FontSize="16"
+                            Content="开启键鼠同步" Click="PrimaryBtn_Click"/>
+                    <Button x:Name="SecondaryBtn" Grid.Column="2" Height="44"
+                            Content="释放串口" Click="SecondaryBtn_Click"/>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

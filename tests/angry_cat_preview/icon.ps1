@@ -1,0 +1,32 @@
+# 从已确认的猫脸生成同一程序的多尺寸 Windows 图标资源
+Add-Type -AssemblyName System.Drawing
+$src = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot "desk.png"))
+$sizes = @(16,24,32,48,64,128,256)
+$out = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $PSScriptRoot 'cat.ico')))
+$out.Write([uint16]0)
+$out.Write([uint16]1)
+$out.Write([uint16]$sizes.Count)
+$payload=[IO.MemoryStream]::new()
+foreach($s in $sizes){
+    $bmp=[Drawing.Bitmap]::new($s,$s)
+    $g=[Drawing.Graphics]::FromImage($bmp)
+    $g.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.DrawImage($src,[Drawing.Rectangle]::new(0,0,$s,$s),[Drawing.Rectangle]::new(883,4,743,540),[Drawing.GraphicsUnit]::Pixel)
+    $g.Dispose()
+    $png=[IO.MemoryStream]::new()
+    $bmp.Save($png,[Drawing.Imaging.ImageFormat]::Png)
+    $out.Write([byte]($s%256))
+    $out.Write([byte]($s%256))
+    $out.Write([uint16]0)
+    $out.Write([uint16]1)
+    $out.Write([uint16]32)
+    $out.Write([uint32]$png.Length)
+    $out.Write([uint32](6+16*$sizes.Count+$payload.Length))
+    $png.WriteTo($payload)
+    $png.Dispose()
+    $bmp.Dispose()
+}
+$out.Write($payload.ToArray())
+$out.Close()
+$payload.Dispose()
+$src.Dispose()
