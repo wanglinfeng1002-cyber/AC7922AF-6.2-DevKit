@@ -1,6 +1,6 @@
 # Cover Desk AI SDK 1.0
 
-把任意 AI 的工作状态发送到 6.2 英寸 AI 工作台。Python 3.10+，基础调用只用标准库。需要在本机运行 [Windows 整合驱动](https://frenix.cn/products/chipmoe-62/plays/#drivers) 1.8.0.26 或更高版本并开启同步。无需 API 密钥。使用本机文件队列，不监听网络端口，不接收固件写入、设备控制或任意原始串口命令。
+把任意 AI 的工作状态发送到 6.2 英寸 AI 工作台。Python 3.10+，基础调用只用标准库。**当前仅支持 Windows**，需要在本机运行 [Windows 整合驱动](https://frenix.cn/products/chipmoe-62/plays/#drivers) 1.8.0.26 或更高版本并开启同步（暂不支持 macOS，待 macOS 整合驱动确定 `AI-v1` 文件队列目录后再补充适配）。无需 API 密钥。使用本机文件队列，不监听网络端口，不接收固件写入、设备控制或任意原始串口命令。
 
 ## 快速试用
 
