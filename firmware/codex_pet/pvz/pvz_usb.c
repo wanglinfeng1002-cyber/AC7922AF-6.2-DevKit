@@ -5,6 +5,7 @@
 #include "usb/device/cdc.h"
 #include "crypto_toolbox/sha256.h"
 #include "pvz.h"
+#include "../components/codex_pet/src/chipmoe_web_update.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -20,6 +21,8 @@ enum {
     PVZ_USB_IDLE_MS = 60,
     PVZ_USB_ACTIVE_MS = 4,
     PVZ_USB_RX_MS = 1,
+    /* fw_write carries up to 4096 bytes in hexadecimal plus the JSON header. */
+    PVZ_USB_LINE_CAP = 2 * 4096 + 512,
     PVZ_USB_CHUNK = 32768,
     PVZ_SHA_CHUNK = 32768,
     PVZ_SHA_YIELD_BYTES = 524288,
@@ -35,7 +38,7 @@ static const char *const k_allowed[] = {
 };
 
 typedef struct {
-    char line[256];
+    char line[PVZ_USB_LINE_CAP];
     size_t line_len;
     bool discard_line;
 
@@ -56,6 +59,7 @@ typedef struct {
 } pvz_usb_t;
 
 static pvz_usb_t g_usb;
+static uint32_t fw_generation, fw_last_rx;
 
 static void usb_reply(const char *text)
 {
@@ -68,6 +72,22 @@ static void usb_reply(const char *text)
         if (!sent) break;
         off += sent;
     }
+}
+
+void chipmoe_web_reply(const char *line, unsigned len)
+{
+    if (len) usb_reply(line);
+}
+
+static void cancel_firmware(void)
+{
+    if (!chipmoe_web_staging()) return;
+    if (!codex_sd0_font_lock(fw_generation)) {
+        chipmoe_web_forget();
+        return;
+    }
+    web_abort();
+    codex_sd0_font_unlock();
 }
 
 static bool name_allowed(const char *name)
@@ -271,9 +291,52 @@ static bool finalize_upload(char *err_out, size_t err_cap)
     return ok;
 }
 
+static void handle_firmware(const char *cmd)
+{
+    /* This protocol only uses flat objects. Bound recursion on the UI task. */
+    if (strpbrk(cmd + 1, "{[")) { usb_reply("PVZERR json\n"); return; }
+    cJSON *root = cJSON_ParseWithOpts(cmd, NULL, 1);
+    const cJSON *type = root ? cJSON_GetObjectItemCaseSensitive(root, "type") : NULL;
+    const char *op = cJSON_IsString(type) ? type->valuestring : NULL;
+    if (!op || strncmp(op, "fw_", 3)) {
+        usb_reply("PVZERR cmd\n");
+    } else if (!strcmp(op, "fw_info") || chipmoe_web_installing()) {
+        web_command(op, root);
+    } else {
+        const cJSON *id = cJSON_GetObjectItemCaseSensitive(root, "id");
+        const char *err = NULL;
+        if (g_usb.rx_active) err = "busy";
+        else if (!storage_device_ready() || !codex_sd_root_path() || strcmp(codex_sd_root_path(), CONFIG_ROOT_PATH))
+            err = "sd_unavailable";
+        else {
+            if (!chipmoe_web_staging()) fw_generation = codex_sd0_generation();
+            if (codex_sd0_font_lock(fw_generation)) {
+                web_command(op, root);
+                codex_sd0_font_unlock();
+                fw_last_rx = lv_tick_get();
+            } else {
+                chipmoe_web_forget();
+                err = "sd_unavailable";
+            }
+        }
+        if (err && cJSON_IsNumber(id) && id->valueint >= 1 && id->valuedouble == id->valueint) {
+            chipmoe_web_send_ack(id->valueint, err);
+        }
+    }
+    cJSON_Delete(root);
+}
+
 static void handle_cmd(const char *cmd)
 {
     char resp[192];
+    if (*cmd == '{') {
+        handle_firmware(cmd);
+        return;
+    }
+    if (chipmoe_web_staging() || chipmoe_web_installing()) {
+        usb_reply("PVZERR busy\n");
+        return;
+    }
     if (!strcmp(cmd, "PVZPING")) {
         pvz_stats_t st;
         pvz_get_stats(&st);
@@ -542,14 +605,19 @@ static void poll_usb(lv_timer_t *timer)
     static unsigned cur_period = PVZ_USB_IDLE_MS;
     unsigned now_session = cdc_get_session(pvz_usb_id);
     if (now_session != prev_session) {
+        cancel_firmware();
         abort_upload();
         g_usb.line_len = 0;
         g_usb.discard_line = false;
         prev_session = now_session;
     }
+    if (chipmoe_web_staging() && (lv_tick_elaps(fw_last_rx) > 30000u ||
+        fw_generation != codex_sd0_generation())) {
+        cancel_firmware();
+    }
     if (now_session & 1u) {
         uint8_t pkt[512];
-        unsigned max_pkts = g_usb.rx_active ? 128u : 16u;
+        unsigned max_pkts = (g_usb.rx_active || chipmoe_web_staging()) ? 128u : 16u;
         /* Binary memcpy drains the 2x512B USB double-buffer faster than the
          * host submits the next HS microframe or Win32 WriteFile IRP. Bridge
          * short inter-packet gaps mid-chunk with a bounded per-tick budget so
@@ -583,7 +651,7 @@ static void poll_usb(lv_timer_t *timer)
     }
 }
 
-bool pvz_usb_busy(void) { return g_usb.rx_active; }
+bool pvz_usb_busy(void) { return g_usb.rx_active || chipmoe_web_staging() || chipmoe_web_installing(); }
 
 void pvz_usb_start(void)
 {

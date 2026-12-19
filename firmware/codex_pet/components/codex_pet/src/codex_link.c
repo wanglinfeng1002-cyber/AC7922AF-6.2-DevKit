@@ -1389,7 +1389,7 @@ static void play_quota_alert_if_needed(codex_provider_t provider,
 
 #ifdef CONFIG_CHIPMOE_WEB_UPDATE
 #include "chipmoe_web_update.h"
-#if !defined(CONFIG_AQUARIUM)
+#if !defined(CONFIG_AQUARIUM) && !defined(CONFIG_PVZ)
 void chipmoe_web_reply(const char *line,unsigned len) { enqueue_tx_line(line,len); }
 #endif
 #endif
