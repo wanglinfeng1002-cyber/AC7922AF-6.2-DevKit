@@ -1,11 +1,23 @@
 """Build the Cover Desk variant of the Windows AutoFlash CLI in isolation."""
 import argparse
+import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-GCC = Path(r"D:\Embedded\tools\lvgl-preview\w64devkit\bin\gcc.exe")
+
+
+def default_gcc() -> Path:
+    env_cc = os.environ.get("CC")
+    if env_cc:
+        return Path(env_cc)
+    found = shutil.which("gcc") or shutil.which("cc")
+    return Path(found) if found else Path("gcc")
+
+
+GCC = default_gcc()
 
 
 def build_bridge(sdk, output, gcc=GCC):
