@@ -4,11 +4,21 @@ from pathlib import Path
 import struct
 
 ROOT = Path(__file__).resolve().parents[2]
-FONT_CANDIDATES = (
-    ROOT / "firmware/codex_pet/shared_fonts/MiSans-Medium.ttf",
-    Path("D:/Embedded/字体库/免费字体/简体/MiSans/小米MiSans-Medium.ttf"),
-    Path("E:/字体库/免费字体/简体/MiSans/小米MiSans-Medium.ttf"),
-)
+def _font_candidates(weight: str) -> tuple[Path, ...]:
+    env_dir = os.environ.get("COVERDESK_FONT_DIR")
+    names = (f"MiSans-{weight}.ttf", f"小米MiSans-{weight}.ttf")
+    dirs = [ROOT / "firmware/codex_pet/shared_fonts"]
+    if env_dir:
+        dirs.insert(0, Path(env_dir))
+    local_app = os.environ.get("LOCALAPPDATA")
+    if local_app:
+        dirs.append(Path(local_app) / "Microsoft/Windows/Fonts")
+    windir = os.environ.get("WINDIR", r"C:\Windows")
+    dirs.append(Path(windir) / "Fonts")
+    return tuple(d / name for d in dirs for name in names)
+
+
+FONT_CANDIDATES = _font_candidates("Medium")
 
 
 def resolve_font_path():
