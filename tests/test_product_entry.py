@@ -37,3 +37,10 @@ class ProductEntryTests(unittest.TestCase):
         win32 = (root / "tools/angry_cat_flasher/src/Win32Serial.cs").read_text(encoding="utf-8")
         self.assertNotIn("&MI_02", win32)
         self.assertIn("TryReadPort(rootId)", win32)
+
+    def test_cdc_guards_unready_bulk_endpoints(self):
+        root = Path(__file__).resolve().parents[1]
+        cdc = (root / "firmware/port/usb/cdc.c").read_text(encoding="utf-8")
+        self.assertIn("static volatile bool cdc_endpoints_ready[USB_MAX_HW_NUM];", cdc)
+        self.assertIn("if (cdc_hdl[usb_id] == NULL || !cdc_endpoints_ready[usb_id] ||\n        cdc_hdl[usb_id]->maxp_size_bulkout == 0)", cdc)
+        self.assertIn("if (cdc_hdl[usb_id] == NULL || !cdc_endpoints_ready[usb_id] ||\n        cdc_hdl[usb_id]->maxp_size_bulkin == 0)", cdc)

@@ -132,7 +132,7 @@ static void cdc_endpoint_init(struct usb_device_t *usb_device, u32 itf);
 static u32 cdc_setup_rx(struct usb_device_t *usb_device, struct usb_ctrlrequest *ctrl_req);
 
 static volatile u32 cdc_session[USB_MAX_HW_NUM];
-static bool cdc_endpoints_ready[USB_MAX_HW_NUM];
+static volatile bool cdc_endpoints_ready[USB_MAX_HW_NUM];
 /* RX 任务与 USB 卸载任务共享句柄，生命周期锁覆盖检查、读写及释放。 */
 static OS_MUTEX cdc_lifetime_mutex[USB_MAX_HW_NUM];
 static bool cdc_lifetime_ready[USB_MAX_HW_NUM];
@@ -384,17 +384,23 @@ static void cdc_endpoint_init(struct usb_device_t *usb_device, u32 itf)
                     0, cdc_hdl[usb_id]->intr_ep_in_buffer, MAXP_SIZE_CDC_INTRIN);
     usb_enable_ep(usb_id, usb_id ? CDC_INTR_HUSB_EP_IN : CDC_INTR_FUSB_EP_IN);
 #endif
+    __asm__ volatile("" ::: "memory");
     cdc_endpoints_ready[usb_id] = true;
 }
 
 static u32 cdc_read_data_locked(const usb_dev usb_id, u8 *buf, u32 len)
 {
     u32 rxlen;
-    if (cdc_hdl[usb_id] == NULL) {
+    if (cdc_hdl[usb_id] == NULL || !cdc_endpoints_ready[usb_id] ||
+        cdc_hdl[usb_id]->maxp_size_bulkout == 0) {
         return 0;
     }
     u8 *cdc_rx_buf = cdc_hdl[usb_id]->cdc_buffer;
     os_mutex_pend(&cdc_hdl[usb_id]->mutex_data, 0);
+    if (!cdc_endpoints_ready[usb_id] || cdc_hdl[usb_id]->maxp_size_bulkout == 0) {
+        os_mutex_post(&cdc_hdl[usb_id]->mutex_data);
+        return 0;
+    }
     //由于bulk传输使用双缓冲，无法用usb_get_ep_buffer()知道是哪一个buffer，需要外部buffer接收数据
     rxlen = usb_g_bulk_read(usb_id, CDC_DATA_EP_OUT, cdc_rx_buf, cdc_hdl[usb_id]->maxp_size_bulkout, 0);
     rxlen = rxlen > len ? len : rxlen;
@@ -408,7 +414,8 @@ static u32 cdc_read_data_locked(const usb_dev usb_id, u8 *buf, u32 len)
 static u32 cdc_write_data_locked(const usb_dev usb_id, u8 *buf, u32 len)
 {
     u32 txlen, offset;
-    if (cdc_hdl[usb_id] == NULL) {
+    if (cdc_hdl[usb_id] == NULL || !cdc_endpoints_ready[usb_id] ||
+        cdc_hdl[usb_id]->maxp_size_bulkin == 0) {
         return 0;
     }
     if (!(cdc_get_session(usb_id) & 1u) ||
