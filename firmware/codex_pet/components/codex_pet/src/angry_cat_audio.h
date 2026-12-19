@@ -123,10 +123,17 @@ static void sfx_task(void *unused)
             audio_dac_channel_start(NULL);
             audio_dac_set_analog_vol(&dac_hdl,6);
             audio_dac_set_digital_vol(&dac_hdl,16384);
+            // 先预填 1 块静音 PCM 再解除功放静音，降低 Class-D 上电冲击电流。
+            memset(mono,0,sizeof(mono));
+            for(int off=0;off<(int)sizeof(mono);){
+                int n=audio_dac_write(&dac_hdl,(uint8_t *)mono+off,sizeof(mono)-off);
+                if(n<=0)break;
+                off+=n;
+            }
             gpio_direction_output(TCFG_AUDIO_DAC_PA_MUTE_PORT,!TCFG_AUDIO_DAC_PA_MUTE_LEVEL);
             // 连打期间复用 DAC，所有等待都在本任务。相同 10 ms 内的同类音合并。
             unsigned quiet=0,bytes=0;
-            while(quiet<110&&!failed){
+            while(quiet<300&&!failed){
                 os_mutex_pend(&sfx_lock,0);
                 unsigned events=sfx_pending;
                 sfx_take(events);

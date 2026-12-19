@@ -264,6 +264,8 @@ static void refresh(lv_timer_t *timer)
     uint32_t begin=get_system_us(),rotate=0,swap=0;
     now=lv_tick_get();
     save_choice();
+    extern void devkit_cat_power_apply(void);
+    devkit_cat_power_apply();
     if(snapshot&&now-snapshot_at>1500){free(snapshot);snapshot=NULL;}
     if(s_host_online&&now-last_host>5000){release_all();s_host_online=false;}
     lv_image_dsc_t *img=images+(frames&1);
