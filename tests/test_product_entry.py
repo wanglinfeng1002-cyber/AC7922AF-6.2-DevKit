@@ -33,3 +33,8 @@ class ProductEntryTests(unittest.TestCase):
         self.assertEqual(set(build.BUILD_TARGETS), set(build.IMAGE_NAMES) | set(build.TARGET_ALIASES))
         self.assertLessEqual(set(build.TARGET_ALIASES.values()), set(build.IMAGE_NAMES))
         self.assertIn("test", build.BUILD_TARGETS)
+
+    def test_lwip_auto_ntp_disabled(self):
+        wifi_conf = (Path(__file__).resolve().parents[1] / "firmware/port/net/wifi_conf.c").read_text(encoding="utf-8")
+        self.assertIn("const u8 ntp_get_time_init = 0;", wifi_conf)
+        self.assertNotIn("const u8 ntp_get_time_init = 1;", wifi_conf)

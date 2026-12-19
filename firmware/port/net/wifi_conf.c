@@ -129,7 +129,7 @@ const u8 IPV4_ADDR_CONFLICT_DETECT = 1;  //开启静态ip冲突检测
 const u8 IPV4_ADDR_CONFLICT_DETECT = 0;
 #endif
 
-const u8 ntp_get_time_init = 1;	//连上网后调用ntp向ntp_host列表所有服务器获取时间, 0为关闭, 1为开启
+const u8 ntp_get_time_init = 0; // 默认关闭底层内置 NTP 列表，由 network_config.h 配置后在应用层校时
 const u32 rtc_update_interval = 0; //每经过设置的时间间隔后会通过ntp对rtc进行校准, 单位毫秒
 
 const u8 CONFIG_SDIO_SLAVE_MODE = 0; //wifi模块作为sdio从机

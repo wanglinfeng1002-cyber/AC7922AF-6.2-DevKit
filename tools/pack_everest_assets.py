@@ -26,16 +26,22 @@ TERRAIN_H = 256
 CLOUD_W = 256
 CLOUD_H = 128
 
-MEDIUM_CANDIDATES = (
-    ROOT / "firmware/codex_pet/shared_fonts/MiSans-Medium.ttf",
-    Path("E:/字体库/免费字体/简体/MiSans/小米MiSans-Medium.ttf"),
-    Path("D:/Embedded/字体库/免费字体/简体/MiSans/小米MiSans-Medium.ttf"),
-)
-BOLD_CANDIDATES = (
-    ROOT / "firmware/codex_pet/shared_fonts/MiSans-Bold.ttf",
-    Path("E:/字体库/免费字体/简体/MiSans/小米MiSans-Bold.ttf"),
-    Path("D:/Embedded/字体库/免费字体/简体/MiSans/小米MiSans-Bold.ttf"),
-)
+def _font_candidates(weight: str) -> tuple[Path, ...]:
+    env_dir = os.environ.get("COVERDESK_FONT_DIR")
+    names = (f"MiSans-{weight}.ttf", f"小米MiSans-{weight}.ttf")
+    dirs = [ROOT / "firmware/codex_pet/shared_fonts"]
+    if env_dir:
+        dirs.insert(0, Path(env_dir))
+    local_app = os.environ.get("LOCALAPPDATA")
+    if local_app:
+        dirs.append(Path(local_app) / "Microsoft/Windows/Fonts")
+    windir = os.environ.get("WINDIR", r"C:\Windows")
+    dirs.append(Path(windir) / "Fonts")
+    return tuple(d / name for d in dirs for name in names)
+
+
+MEDIUM_CANDIDATES = _font_candidates("Medium")
+BOLD_CANDIDATES = _font_candidates("Bold")
 
 UI_ZH_CHARS = (
     "珠穆朗玛峰赛博世界最高峰海拔气温气压风速云量"
