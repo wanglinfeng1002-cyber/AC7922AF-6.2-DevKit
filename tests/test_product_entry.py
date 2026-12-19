@@ -38,3 +38,9 @@ class ProductEntryTests(unittest.TestCase):
         wifi_conf = (Path(__file__).resolve().parents[1] / "firmware/port/net/wifi_conf.c").read_text(encoding="utf-8")
         self.assertIn("const u8 ntp_get_time_init = 0;", wifi_conf)
         self.assertNotIn("const u8 ntp_get_time_init = 1;", wifi_conf)
+
+    def test_usb_mic_disabled(self):
+        board = (Path(__file__).resolve().parents[1] / "firmware/codex_pet/board/wl83/board_ac7923af.h").read_text(encoding="utf-8")
+        self.assertIn("#define TCFG_USB_SLAVE_AUDIO_ENABLE         0", board)
+        self.assertIn("#define TCFG_USB_SLAVE_AUDIO_MIC_ENABLE     0", board)
+        self.assertNotIn("MIC_CLASS", board)

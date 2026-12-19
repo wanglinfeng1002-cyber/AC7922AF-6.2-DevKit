@@ -402,14 +402,14 @@
 #define TCFG_USB_SLAVE_MSD_ENABLE           1
 /* 驱动 U 盘只读: MSD 在 MODE SENSE 里置 WP 位, WRITE(10) 以 DATA PROTECT 拒绝。 */
 #define USB_MSD_WRITE_PROTECT_ENABLE        1
-#define TCFG_USB_SLAVE_AUDIO_ENABLE         1
-/* 桌面屏的媒体控制走 CDC，不需要向电脑注册键盘。 */
+#define TCFG_USB_SLAVE_AUDIO_ENABLE         0
+/* 全景天气时钟的媒体与素材同步走 CDC，不需要向电脑注册键盘或 USB 麦克风。 */
 #if defined(CONFIG_EVEREST)
 #define CONFIG_CODEX_HID_KEYBOARD           0
-#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MASSSTORAGE_CLASS | MIC_CLASS)
+#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MASSSTORAGE_CLASS)
 #else
 #define CONFIG_CODEX_HID_KEYBOARD           1
-#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MASSSTORAGE_CLASS | MIC_CLASS | HID_CLASS)
+#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MASSSTORAGE_CLASS | HID_CLASS)
 #endif
 /* 避开 MSD(EP1)、CDC(EP2)、MIC(EP3)，HID 键盘独立使用 EP4 */
 #define HID_EP_IN                           4
@@ -434,7 +434,7 @@
 #include "usb_common_def.h"
 
 #define TCFG_USB_SLAVE_AUDIO_SPK_ENABLE     0
-#define TCFG_USB_SLAVE_AUDIO_MIC_ENABLE     1
+#define TCFG_USB_SLAVE_AUDIO_MIC_ENABLE     0
 #define TCFG_EXTFLASH_ENABLE                TCFG_EXTFLASH_UDISK_ENABLE
 #define TCFG_USB_DEBUG_ID                   1
 
