@@ -33,3 +33,9 @@ class ProductEntryTests(unittest.TestCase):
         self.assertEqual(set(build.BUILD_TARGETS), set(build.IMAGE_NAMES) | set(build.TARGET_ALIASES))
         self.assertLessEqual(set(build.TARGET_ALIASES.values()), set(build.IMAGE_NAMES))
         self.assertIn("test", build.BUILD_TARGETS)
+
+    def test_usb_mic_disabled(self):
+        board = (Path(__file__).resolve().parents[1] / "firmware/codex_pet/board/wl83/board_ac7923af.h").read_text(encoding="utf-8")
+        self.assertIn("#define TCFG_USB_SLAVE_AUDIO_ENABLE         0", board)
+        self.assertIn("#define TCFG_USB_SLAVE_AUDIO_MIC_ENABLE     0", board)
+        self.assertNotIn("MIC_CLASS", board)
