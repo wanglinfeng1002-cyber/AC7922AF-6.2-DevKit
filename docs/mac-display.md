@@ -1,6 +1,6 @@
 # Mac USB / Wi-Fi 双模无线副屏方案（`mac_display`）
 
-本分支（`productivity/mac-wireless-extended-display`）在 AC7922AF 6.2 英寸 DevKit（`1280×452` 横屏 / 物理 `452×1280`）上实现了 **USB 2.0 High-Speed + 2.4GHz Wi-Fi 局域网双模原生 macOS 扩展副屏 + 触摸回传**，并与本机 AI 助手上位机（`~/.codex_pet_host/macos/codex_host_ui.py`）集成在同一界面中。
+本分支（`productivity/mac-wireless-extended-display`）在 AC7922AF 6.2 英寸 DevKit（`1280×452` 横屏 / 物理 `452×1280`）上实现了 **USB 2.0 High-Speed + 2.4GHz Wi-Fi 局域网双模原生 macOS 扩展副屏 + 触摸回传**。电脑端副屏客户端已从本仓库分离，统一由[官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers)分发。
 
 ## 架构概览
 
@@ -18,16 +18,14 @@
     - 小区域变化（光标、打字、局部 UI）走无损 `RGB565` 脏矩形直写，主机按 32×32 像素分块，最多合并为 8 个矩形，板端按上次变化区域同步前后缓冲。全屏更新后首次局部刷新使用 DMA2D 整帧同步；
     - 大区域/全屏变化按 16px MCU 对齐走 `libturbojpeg` Baseline YUV420 JPEG，固件端调用 WL83 硬件 JPEG 解码 + UYVY 交织 + DMA2D `YUV422_BT601 → RGB565` 双缓冲 VSYNC 零撕裂刷新。
   - 所有缓存同步严格 32B 对齐调用 `DcuFlushRegion` / `DcuFlushinvRegion`（禁用 `DcuInvalidRegion`）。
-- **macOS 原生引擎（独立分发）**
-  - `MacDisplayBridge`（Swift + Objective-C + `libusb-1.0` + `libturbojpeg`）：使用 `CGVirtualDisplay` 创建系统原生扩展显示器（自动解除镜像并支持在「系统设置 → 显示器 → 排列…」中自由拖拽持久化），`ScreenCaptureKit` 60 FPS 抓帧，空闲 2 秒 `PING` 保活防止静态桌面退回待机。
-  - **全四向旋转（`0° / 90° / 180° / 270°`）**：监听 macOS「系统设置 → 显示器 → 旋转」变化并自动在 `1280×452` 横屏与 `452×1280` 竖屏间切换，AXS15260 触摸坐标实时四向映射到全局 `CGEvent` 左键点击/拖拽。
-  - 检测到 USB 拔出时自动销毁虚拟显示器，窗口安全回到主屏。
+- **macOS 配套客户端（官网整合驱动包独立分发）**
+  - 本仓库仅保留板端固件、烧录工具与通信协议实现；macOS 副屏客户端由[官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers)提供，负责虚拟扩展屏创建、四向旋转适配、屏幕采集编码以及触摸坐标回传。
 
 ## 传输与恢复
 
-主机发送配置后等待有效的 HELLO。HELLO.x 的 bit 0 表示支持批量 RGB565（`SMDP_CAP_BATCH_RGB565`），bit 1 表示支持 Wi-Fi 无线副屏与配网（`SMDP_CAP_WIFI`），旧固件返回零时沿用单矩形模式。批量传输只在最后一包设置 COMMIT。每次 VSYNC 成功换帧后，固件才发送 ACK。解码或换帧失败、待机收到 PING 时，固件发送 RESYNC（0x05），新主机从最近的采集画面补发完整帧。
+主机发送配置后等待有效的 HELLO。HELLO.x 的 bit 0 表示支持批量 RGB565（`SMDP_CAP_BATCH_RGB565`），bit 1 表示支持 Wi-Fi 无线副屏与配网（`SMDP_CAP_WIFI`），旧固件返回零时沿用单矩形模式。批量传输只在最后一包设置 COMMIT。每次 VSYNC 成功换帧后，固件才发送 ACK。解码或换帧失败、待机收到 PING 时，固件发送 RESYNC（0x05），主机从最近的采集画面补发完整帧。
 
-`MacDisplayBridge` 支持 `--transport wifi|auto|usb`（默认 `wifi` 强制纯无线模式，自动经 UDP 45200 发现并连接 TCP 45201）和 `--host <IP>` 直连，以及 `--set-wifi-ssid` / `--set-wifi-password` 一键配网。主机状态中 `encode_ms` 包含像素旋转、差异计算和编码，`send_ms` 表示 USB/TCP 发送耗时。为兼容旧界面保留 `device_decode_ms`，该值包含最后一包的板端处理及等待换帧时间。选择特定序列号后，即使暂时离线也保留选择，切换目标要重新启动副屏。
+无线模式通过 UDP `45200` 局域网发现并连接 TCP `45201`，有线模式经 USB Vendor Bulk（`VID 0x3654 / PID 0x4D44`）直连，均复用同一套 `SMDP v1` 协议；Wi-Fi 配网可通过设备触摸屏弹窗或 USB CDC 串口命令（`WIFI_SET` / `WIFI_CLEAR`）完成。
 
 ## 构建与使用
 
