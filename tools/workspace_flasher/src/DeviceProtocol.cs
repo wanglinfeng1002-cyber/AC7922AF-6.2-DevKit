@@ -821,7 +821,7 @@ internal static class DeviceProtocol
                 _handle.Dispose();
                 if (err is not (5 or 32)) throw new Win32Exception(err);
                 if (timer.ElapsedMilliseconds >= openTimeoutMs)
-                    throw new IOException($"串口 {comName} 被占用，请先关闭 CoverDesk 桌面助手或其他串口程序后重试。");
+                    throw new IOException($"串口 {comName} 被占用，请先关闭其他串口程序后重试（本工具已尝试自动暂停整合驱动）。");
                 Thread.Sleep(250);
             }
 

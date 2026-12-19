@@ -48,7 +48,7 @@
         <Button x:Name="RefreshBtn" Grid.Row="0" Grid.Column="2" Content="刷新设备" Height="32" Padding="14,0" Margin="10,0,0,0"
                 Background="#F1F5F9" BorderBrush="#CBD5E1" Foreground="#0F172A" Click="RefreshBtn_Click"/>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,8,0,0" FontSize="12" Foreground="#64748B" TextWrapping="Wrap"
-                   Text="提示：请使用 USB-C 数据线直连设备，先退出占用串口的 CoverDesk 桌面助手；设备内需插入 FAT32 格式 TF 卡（剩余空间 ≥ 420 MB）。已有相同素材会自动跳过，中途断开可随时续传。"/>
+                   Text="提示：请使用 USB-C 数据线直连设备，开始时会自动暂停本机整合驱动并在完成后恢复；设备内需插入 FAT32 格式 TF 卡（剩余空间 ≥ 420 MB）。已有相同素材会自动跳过，中途断开可随时续传。"/>
       </Grid>
     </Border>
 

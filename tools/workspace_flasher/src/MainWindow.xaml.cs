@@ -50,7 +50,7 @@ public partial class MainWindow : Window
         }
         if (Process.GetProcessesByName("CoverDesk").Length > 0)
         {
-            AppendLog("⚠️ 检测到 CoverDesk 桌面助手正在后台运行，可能占用设备串口；开始前建议先退出托盘中的 CoverDesk。");
+            AppendLog("检测到整合驱动正在后台运行；开始烧录或同步时将自动暂停并在完成后恢复。");
         }
         UpdateButtons();
     }
@@ -118,37 +118,6 @@ public partial class MainWindow : Window
     {
         if (_busy || _pkg is null || DeviceCombo.SelectedItem is not DiscoveredDevice selected) return;
 
-        var conflicting = Process.GetProcessesByName("CoverDesk");
-        if (conflicting.Length > 0)
-        {
-            var answer = MessageBox.Show(
-                "检测到 CoverDesk 桌面助手正在后台运行，它会自动占用设备串口（尤其是固件重启后），导致烧录或素材同步失败。\n\n是否先关闭 CoverDesk 桌面助手并继续？",
-                "检测到串口占用风险",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-            if (answer != MessageBoxResult.Yes)
-            {
-                AppendLog("已取消：请先手动退出 CoverDesk 桌面助手后再重试。");
-                foreach (var p in conflicting) p.Dispose();
-                return;
-            }
-            foreach (var p in conflicting)
-            {
-                try
-                {
-                    if (!p.HasExited)
-                    {
-                        p.CloseMainWindow();
-                        if (!p.WaitForExit(1500)) p.Kill();
-                    }
-                }
-                catch { }
-                finally { p.Dispose(); }
-            }
-            AppendLog("已关闭后台 CoverDesk 桌面助手以释放设备串口。");
-            await Task.Delay(800);
-        }
-
         _busy = true;
         _cts = new CancellationTokenSource();
         UpdateButtons();
@@ -161,19 +130,29 @@ public partial class MainWindow : Window
             string activePort = selected.ComPort;
             await Task.Run(() =>
             {
-                if (installFirmware)
+                SerialLease? lease = SerialLease.Acquire(AppendLog);
+                try
                 {
-                    AppendLog($"开始在 {activePort} 上执行离线固件升级（目标 {_pkg.ShortBuild}）…");
-                    var updated = DeviceProtocol.InstallFirmware(activePort, _pkg, progress, AppendLog, _cts.Token);
-                    // Re-locate COM port after reboot in case Windows assigned a different port number
-                    var latest = UsbDiscovery.ListDevices()
-                        .FirstOrDefault(d => updated.Unit.StartsWith(d.Serial, StringComparison.OrdinalIgnoreCase));
-                    if (latest is not null) activePort = latest.ComPort;
-                }
+                    if (installFirmware)
+                    {
+                        AppendLog($"开始在 {activePort} 上执行离线固件升级（目标 {_pkg.ShortBuild}）…");
+                        var updated = DeviceProtocol.InstallFirmware(activePort, _pkg, progress, AppendLog, _cts.Token);
+                        // Re-locate COM port after reboot in case Windows assigned a different port number
+                        var latest = UsbDiscovery.ListDevices()
+                            .FirstOrDefault(d => updated.Unit.StartsWith(d.Serial, StringComparison.OrdinalIgnoreCase));
+                        if (latest is not null) activePort = latest.ComPort;
+                    }
 
-                AppendLog($"开始在 {activePort} 上校验并同步全部 {_pkg.Assets.Length} 个离线 TF 卡素材…");
-                var res = DeviceProtocol.SyncAssets(activePort, _pkg, progress, AppendLog, _cts.Token);
-                AppendLog($"✅ 全部完成！本次新写入 {res.Uploaded} 个，跳过已有 {res.Skipped} 个，合计 {res.Total}/{res.Total} 校验一致。");
+                    AppendLog($"开始在 {activePort} 上校验并同步全部 {_pkg.Assets.Length} 个离线 TF 卡素材…");
+                    var res = DeviceProtocol.SyncAssets(activePort, _pkg, progress, AppendLog, _cts.Token);
+                    AppendLog($"✅ 全部完成！本次新写入 {res.Uploaded} 个，跳过已有 {res.Skipped} 个，合计 {res.Total}/{res.Total} 校验一致。");
+                }
+                finally
+                {
+                    lease?.Dispose();
+                    if (lease?.ReleaseWarning is { Length: > 0 } warn)
+                        AppendLog("⚠️ " + warn);
+                }
             }, _cts.Token);
 
             MessageBox.Show("AI 工作台固件与全部 145 个 TF 卡素材已完成离线安装与校验！", "完成",
