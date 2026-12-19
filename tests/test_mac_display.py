@@ -181,7 +181,7 @@ int main(void)
     return 0;
 }
 """
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             tmp_dir = Path(tmp)
             test_c = tmp_dir / "test_smdp.c"
             out_bin = tmp_dir / "test_smdp"
@@ -287,7 +287,7 @@ int main(void)
     return 0;
 }
 """
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             tmp_dir = Path(tmp)
             test_c = tmp_dir / "test_wifi_ui.c"
             out_bin = tmp_dir / "test_wifi_ui"
@@ -357,7 +357,7 @@ int main(void)
     return 0;
 }
 """
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             tmp_dir = Path(tmp)
             test_c = tmp_dir / "test_pwr_tuner.c"
             out_bin = tmp_dir / "test_pwr_tuner"
@@ -376,11 +376,11 @@ int main(void)
         cc = shutil.which("clang") or shutil.which("cc")
         if not cc:
             self.skipTest("C compiler unavailable")
-        source = (MAC_FW / "app_main.c").read_text()
+        source = (MAC_FW / "app_main.c").read_text(encoding="utf-8")
         def section(begin, end):
             start = source.index(begin)
             return source[start:source.index(end, start)]
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             path = Path(tmp)
             (path / "frame_path.inc").write_text(
                 section("/* Dual 452x1280", "/* ---------------- USB hooks") +
@@ -435,7 +435,7 @@ int main(void)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             t = Path(tmp)
             mock_fw = bytearray(8192)
             mock_fw[4:8] = b"0.01"

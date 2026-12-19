@@ -3,15 +3,15 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-TOOLCHAIN_DIR="${AC792_TOOLCHAIN_DIR:-/Users/sila/Embedded/AC792/AC792N-SoundBox/toolchain/linux}"
-ISD_DOWNLOAD="${AC792_ISD_DOWNLOAD:-/Users/sila/JeiLi/AC7922AF-AIGallery/sdk/cpu/wl83/tools/isd_download}"
+TOOLCHAIN_DIR="${AC792_TOOLCHAIN_DIR:-}"
+ISD_DOWNLOAD="${AC792_ISD_DOWNLOAD:-}"
 IMAGE="${AC792_BUILD_IMAGE:-jieli-ac792}"
 JOBS="${JOBS:-8}"
 
-[[ -x "$TOOLCHAIN_DIR/common/bin/clang" ]] || { echo "Missing clang in $TOOLCHAIN_DIR" >&2; exit 1; }
+[[ -n "$TOOLCHAIN_DIR" && -x "$TOOLCHAIN_DIR/common/bin/clang" ]] || { echo "Please set AC792_TOOLCHAIN_DIR to the Linux PI32 toolchain root (missing clang)" >&2; exit 1; }
 [[ -x "$TOOLCHAIN_DIR/pi32v2/bin/lto-wrapper" ]] || { echo "Missing lto-wrapper in $TOOLCHAIN_DIR" >&2; exit 1; }
 [[ -x "$TOOLCHAIN_DIR/pi32v2/bin/objcopy" ]] || { echo "Missing objcopy in $TOOLCHAIN_DIR" >&2; exit 1; }
-[[ -x "$ISD_DOWNLOAD" ]] || { echo "Missing Linux isd_download: $ISD_DOWNLOAD" >&2; exit 1; }
+[[ -n "$ISD_DOWNLOAD" && -x "$ISD_DOWNLOAD" ]] || { echo "Please set AC792_ISD_DOWNLOAD to the Linux isd_download binary" >&2; exit 1; }
 
 python3 "$ROOT/build.py" --check-sdk
 trap 'python3 "$ROOT/build.py" --check-sdk' EXIT
