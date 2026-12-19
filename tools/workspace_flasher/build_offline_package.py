@@ -42,9 +42,10 @@ def make_readme(version: str, short_build: str, asset_count: int, total_mib: flo
         "3. 设备内请预先插入 FAT32 格式 TF 卡，并确保剩余空间 ≥ 420 MB。\r\n\r\n"
         "二、使用步骤\r\n"
         "1. 用 USB-C 数据线将 Cover Desk 直连 Windows 电脑。\r\n"
-        "2. 若电脑正在运行 CoverDesk 桌面助手，请先在右下角托盘退出（以免占用串口）。\r\n"
+        "2. 开始烧录或同步时，工具会自动暂停本机整合驱动并在完成后恢复；请勿同时打开其他串口工具。\r\n"
         "3. 双击 AIWorkspaceFlasher.exe，确认设备已识别后点击「一键安装固件并同步全部素材」。\r\n"
         "4. 中途断开或停止后，再次运行会自动跳过已有文件并从断点续传。\r\n"
+        "5. 本工具仅负责固件与资源，不安装电脑端驱动。电脑端请从官网下载整合驱动包：https://frenix.cn/products/chipmoe-62/plays/#drivers\r\n"
     )
 
 

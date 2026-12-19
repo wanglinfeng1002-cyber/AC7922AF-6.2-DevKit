@@ -75,24 +75,34 @@ public partial class App : Application
                     }
                 });
                 string activePort = targetPort;
-                if (installFw)
+                SerialLease? lease = SerialLease.Acquire(WriteLog);
+                try
                 {
-                    var updated = DeviceProtocol.InstallFirmware(activePort, pkg, progress, WriteLog, CancellationToken.None);
-                    var latest = UsbDiscovery.ListDevices()
-                        .FirstOrDefault(d => updated.Unit.StartsWith(d.Serial, StringComparison.OrdinalIgnoreCase));
-                    if (latest is not null) activePort = latest.ComPort;
+                    if (installFw)
+                    {
+                        var updated = DeviceProtocol.InstallFirmware(activePort, pkg, progress, WriteLog, CancellationToken.None);
+                        var latest = UsbDiscovery.ListDevices()
+                            .FirstOrDefault(d => updated.Unit.StartsWith(d.Serial, StringComparison.OrdinalIgnoreCase));
+                        if (latest is not null) activePort = latest.ComPort;
+                    }
+                    if (wipeFirst)
+                    {
+                        WriteLog("正在清空 TF 卡全部旧素材以进行全量冷重拷测速…");
+                        DeviceProtocol.WipeAssets(activePort, pkg, WriteLog, CancellationToken.None);
+                    }
+                    var syncSw = System.Diagnostics.Stopwatch.StartNew();
+                    var res = DeviceProtocol.SyncAssets(activePort, pkg, progress, WriteLog, CancellationToken.None);
+                    syncSw.Stop();
+                    double sec = syncSw.Elapsed.TotalSeconds;
+                    double mbps = sec > 0.1 ? (pkg.TotalAssetBytes / 1048576.0) / sec : 0;
+                    WriteLog($"CLI_DONE uploaded={res.Uploaded} skipped={res.Skipped} total={res.Total} elapsed_sec={sec:F1} avg_mbps={mbps:F2}");
                 }
-                if (wipeFirst)
+                finally
                 {
-                    WriteLog("正在清空 TF 卡全部旧素材以进行全量冷重拷测速…");
-                    DeviceProtocol.WipeAssets(activePort, pkg, WriteLog, CancellationToken.None);
+                    lease?.Dispose();
+                    if (lease?.ReleaseWarning is { Length: > 0 } warn)
+                        WriteLog("WARN: " + warn);
                 }
-                var syncSw = System.Diagnostics.Stopwatch.StartNew();
-                var res = DeviceProtocol.SyncAssets(activePort, pkg, progress, WriteLog, CancellationToken.None);
-                syncSw.Stop();
-                double sec = syncSw.Elapsed.TotalSeconds;
-                double mbps = sec > 0.1 ? (pkg.TotalAssetBytes / 1048576.0) / sec : 0;
-                WriteLog($"CLI_DONE uploaded={res.Uploaded} skipped={res.Skipped} total={res.Total} elapsed_sec={sec:F1} avg_mbps={mbps:F2}");
                 Shutdown(0);
             }
             catch (Exception ex)
