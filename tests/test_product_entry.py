@@ -27,3 +27,13 @@ class ProductEntryTests(unittest.TestCase):
         readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
         self.assertIn(name, readme)
         self.assertIn("interactive/angry-cat-desk-companion", readme)
+
+    def test_angry_cat_usb_mic_disabled(self):
+        root = Path(__file__).resolve().parents[1]
+        board = (root / "firmware/codex_pet/board/wl83/board_ac7923af.h").read_text(encoding="utf-8")
+        self.assertIn("#ifdef CONFIG_ANGRY_CAT_APP\n#define TCFG_USB_SLAVE_AUDIO_ENABLE         0", board)
+        self.assertIn("#ifdef CONFIG_ANGRY_CAT_APP\n#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS)\n#define USB_DEVICE_CLASS_CONFIG_2_0         (CDC_CLASS)", board)
+        self.assertIn("#define TCFG_USB_SLAVE_AUDIO_MIC_ENABLE     TCFG_USB_SLAVE_AUDIO_ENABLE", board)
+        win32 = (root / "tools/angry_cat_flasher/src/Win32Serial.cs").read_text(encoding="utf-8")
+        self.assertNotIn("&MI_02", win32)
+        self.assertIn("TryReadPort(rootId)", win32)

@@ -99,33 +99,44 @@ internal static class UsbProbe
         return live;
     }
 
+    private static string? TryReadSerialPort(string deviceId, HashSet<string> livePorts)
+    {
+        // Windows 11 usbser.inf populates ClassGUID + Service=usbser (without Class="Ports"),
+        // while switching firmware modes can leave a stale PortName on a non-Ports interface.
+        using var devKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + deviceId);
+        string? classGuid = devKey?.GetValue("ClassGUID") as string;
+        string? service = devKey?.GetValue("Service") as string;
+        string? devClass = devKey?.GetValue("Class") as string;
+        bool isSerialPort =
+            string.Equals(classGuid, PortsClassGuid, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(service, "usbser", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(devClass, "Ports", StringComparison.OrdinalIgnoreCase);
+        if (!isSerialPort) return null;
+        using var key = devKey?.OpenSubKey("Device Parameters");
+        if (key?.GetValue("PortName") is string name &&
+            System.Text.RegularExpressions.Regex.IsMatch(name, @"\ACOM[0-9]+\z") &&
+            (livePorts.Count == 0 || livePorts.Contains(name)))
+        {
+            return name;
+        }
+        return null;
+    }
+
     public static string? FindRuntimeComPort(string runtimeDeviceId)
     {
         if (!runtimeDeviceId.StartsWith(Runtime, StringComparison.OrdinalIgnoreCase) ||
-            CM_Locate_DevNodeW(out uint root, runtimeDeviceId, 0) != 0 ||
-            CM_Get_Child(out uint child, root, 0) != 0) return null;
+            CM_Locate_DevNodeW(out uint root, runtimeDeviceId, 0) != 0) return null;
         var livePorts = ActiveSerialPorts();
+        if (TryReadSerialPort(runtimeDeviceId, livePorts) is { } directPort)
+            return directPort;
+        if (CM_Get_Child(out uint child, root, 0) != 0) return null;
         string? port = null;
         do
         {
             var id = new StringBuilder(256);
             if (CM_Get_Device_IDW(child, id, 256, 0) != 0 ||
                 !id.ToString().StartsWith(@"USB\VID_303A&PID_4001&MI_", StringComparison.OrdinalIgnoreCase)) continue;
-            // Windows 11 usbser.inf populates ClassGUID + Service=usbser (without Class="Ports"),
-            // while switching firmware modes can leave a stale PortName on a non-Ports interface.
-            using var devKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + id);
-            string? classGuid = devKey?.GetValue("ClassGUID") as string;
-            string? service = devKey?.GetValue("Service") as string;
-            string? devClass = devKey?.GetValue("Class") as string;
-            bool isSerialPort =
-                string.Equals(classGuid, PortsClassGuid, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(service, "usbser", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(devClass, "Ports", StringComparison.OrdinalIgnoreCase);
-            if (!isSerialPort) continue;
-            using var key = devKey?.OpenSubKey("Device Parameters");
-            if (key?.GetValue("PortName") is string name &&
-                System.Text.RegularExpressions.Regex.IsMatch(name, @"\ACOM[0-9]+\z") &&
-                (livePorts.Count == 0 || livePorts.Contains(name)))
+            if (TryReadSerialPort(id.ToString(), livePorts) is { } name)
             {
                 if (port is not null) return null;
                 port = name;

@@ -399,7 +399,11 @@
 #define TCFG_USB_SLAVE_PRINTER_ENABLE       1
 #define TCFG_USB_SLAVE_MSD_ENABLE           0
 #define USB_MSD_WRITE_PROTECT_ENABLE        1
+#ifdef CONFIG_ANGRY_CAT_APP
+#define TCFG_USB_SLAVE_AUDIO_ENABLE         0
+#else
 #define TCFG_USB_SLAVE_AUDIO_ENABLE         1
+#endif
 #define TCFG_USB_SLAVE_HID_ENABLE           0
 #define CONFIG_CODEX_HID_KEYBOARD           0
 #define HID_EP_IN                           4
@@ -408,9 +412,14 @@
 #define TCFG_USB_SLAVE_UVC_ENABLE           0
 #define TCFG_USB_SLAVE_RNDIS_ENABLE         0
 #undef USB_DEVICE_CLASS_CONFIG
-#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MIC_CLASS)
 #undef USB_DEVICE_CLASS_CONFIG_2_0
+#ifdef CONFIG_ANGRY_CAT_APP
+#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS)
+#define USB_DEVICE_CLASS_CONFIG_2_0         (CDC_CLASS)
+#else
+#define USB_DEVICE_CLASS_CONFIG             (CDC_CLASS | MIC_CLASS)
 #define USB_DEVICE_CLASS_CONFIG_2_0         (CDC_CLASS | MIC_CLASS)
+#endif
 
 /* 关掉 xfz1986 副屏伪装 (VID:PID=303A:2987), 启用 Codex Pet 伪装 (VID:PID=303A:4001) */
 #undef CONFIG_USB_SUBSCREEN_XFZ1986_ENABLE
@@ -427,7 +436,7 @@
 #include "usb_common_def.h"
 
 #define TCFG_USB_SLAVE_AUDIO_SPK_ENABLE     0
-#define TCFG_USB_SLAVE_AUDIO_MIC_ENABLE     1
+#define TCFG_USB_SLAVE_AUDIO_MIC_ENABLE     TCFG_USB_SLAVE_AUDIO_ENABLE
 #define TCFG_EXTFLASH_ENABLE                TCFG_EXTFLASH_UDISK_ENABLE
 #define TCFG_USB_DEBUG_ID                   1
 

@@ -133,27 +133,45 @@ internal sealed class Win32Serial : IDisposable
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     private static extern int CM_Locate_DevNodeW(out uint node, string instance, uint flags);
     [DllImport("cfgmgr32.dll")]
-    private static extern int CM_Get_Parent(out uint parent, uint child, uint flags);
+    private static extern int CM_Get_Child(out uint child, uint parent, uint flags);
+    [DllImport("cfgmgr32.dll")]
+    private static extern int CM_Get_Sibling(out uint sibling, uint node, uint flags);
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     private static extern int CM_Get_Device_IDW(uint node, StringBuilder id, int length, uint flags);
 
-    // 只认当前枚举的串口及其真实复合设备父节点，避免旧的 COM 号被其他设备复用。
+    private const string PortsClassGuid = "{4d36e978-e325-11ce-bfc1-08002be10318}";
+
+    private static string? TryReadPort(string deviceId)
+    {
+        using var devKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + deviceId);
+        string? classGuid = devKey?.GetValue("ClassGUID") as string;
+        string? service = devKey?.GetValue("Service") as string;
+        string? devClass = devKey?.GetValue("Class") as string;
+        bool isSerialPort =
+            string.Equals(classGuid, PortsClassGuid, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(service, "usbser", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(devClass, "Ports", StringComparison.OrdinalIgnoreCase);
+        if (!isSerialPort) return null;
+        using var parms = devKey?.OpenSubKey("Device Parameters");
+        if (parms?.GetValue("PortName") is string com && com.StartsWith("COM") &&
+            int.TryParse(com.AsSpan(3), out int n) && n > 0) return com;
+        return null;
+    }
+
+    // 只认当前枚举的串口及其真实设备节点（兼容单 CDC 及复合设备任意 MI_xx 接口），避免旧 COM 号串台。
     public static string? FindPort(string serial)
     {
-        const string usb = @"USB\VID_303A&PID_4001";
-        using var group = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + usb + "&MI_02");
-        if (group == null) return null;
-        foreach (string instance in group.GetSubKeyNames())
+        string rootId = @"USB\VID_303A&PID_4001\" + serial;
+        if (CM_Locate_DevNodeW(out uint root, rootId, 0) != 0) return null;
+        if (TryReadPort(rootId) is { } directCom) return directCom;
+        if (CM_Get_Child(out uint child, root, 0) != 0) return null;
+        do
         {
             var id = new StringBuilder(512);
-            if (CM_Locate_DevNodeW(out uint node, usb + @"&MI_02\" + instance, 0) != 0 ||
-                CM_Get_Parent(out uint parent, node, 0) != 0 ||
-                CM_Get_Device_IDW(parent, id, id.Capacity, 0) != 0 ||
-                !string.Equals(id.ToString(), usb + @"\" + serial, StringComparison.OrdinalIgnoreCase)) continue;
-            using var parms = group.OpenSubKey(instance + @"\Device Parameters");
-            if (parms?.GetValue("PortName") is string com && com.StartsWith("COM") &&
-                int.TryParse(com.AsSpan(3), out int n) && n > 0) return com;
-        }
+            if (CM_Get_Device_IDW(child, id, id.Capacity, 0) != 0 ||
+                !id.ToString().StartsWith(@"USB\VID_303A&PID_4001&MI_", StringComparison.OrdinalIgnoreCase)) continue;
+            if (TryReadPort(id.ToString()) is { } com) return com;
+        } while (CM_Get_Sibling(out child, child, 0) == 0);
         return null;
     }
 
