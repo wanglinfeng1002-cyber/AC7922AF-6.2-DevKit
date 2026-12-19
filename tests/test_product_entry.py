@@ -37,3 +37,21 @@ class ProductEntryTests(unittest.TestCase):
     def test_offline_input_matches_firmware(self):
         from tools.workspace_flasher.build_offline_package import DEFAULT_FXU
         self.assertEqual(DEFAULT_FXU.name, Path(build.IMAGE_NAMES["workspace"]).with_suffix(".fxu").name)
+
+    def test_workspace_flasher_uses_serial_lease(self):
+        root = Path(__file__).resolve().parents[1] / "tools" / "workspace_flasher"
+        src = root / "src"
+        self.assertTrue((src / "SerialLease.cs").is_file())
+        self.assertTrue((src / "SerialLease.ps1").is_file())
+        csproj = (src / "AIWorkspaceFlasher.csproj").read_text(encoding="utf-8")
+        self.assertIn('Include="SerialLease.ps1" LogicalName="SerialLease.ps1"', csproj)
+        main_cs = (src / "MainWindow.xaml.cs").read_text(encoding="utf-8")
+        app_cs = (src / "App.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn("SerialLease.Acquire(", main_cs)
+        self.assertIn("SerialLease.Acquire(", app_cs)
+        self.assertNotIn("CloseMainWindow(", main_cs)
+        self.assertNotIn("CoverDesk 桌面助手", main_cs)
+        from tools.workspace_flasher.build_offline_package import make_readme
+        readme = make_readme("1.0.0", "0123456789abcdef0123", 145, 100.0, "0" * 64)
+        self.assertIn("https://frenix.cn/products/chipmoe-62/plays/#drivers", readme)
+        self.assertNotIn("CoverDesk 桌面助手", readme)
