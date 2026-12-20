@@ -1,8 +1,14 @@
-# AC7922AF 6.2 英寸 · 3D 双缸鱼缸
+# 3D 鱼缸 · AC7922AF
+
+**简体中文** · [English](README.en.md)　 / 　[联系作者](#联系作者)　 / 　全部分支 · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/main)
+
+**6.2″　·　1280 × 452　·　`interactive/cyber-aquarium-3d-dual-tank`**
+
+单屏可以投喂，双屏可以联动。图中是七组场景之一，鱼群在荷叶下游动。
+
+![3D 鱼缸 屏幕预览](docs/images/cyber.webp)
 
 > **源码公开，仅限非商业使用。** 欢迎学习、DIY、修改和免费分享。未经权利人另行书面授权，禁止商用，包括销售预装设备、集成到商业产品或提供收费服务。第三方内容按各自条款使用。详见[许可全文](LICENSE)。
->
-> **Source available for noncommercial use only.** Commercial use requires separate written permission. See the [license](LICENSE).
 
 [官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers) · 按系统下载一次，切换玩法无需重新安装。烧录工具只负责固件与资源，不安装电脑端助手。
 
@@ -18,7 +24,7 @@ python -X utf8 build.py --target aquarium
 python -X utf8 -m unittest discover -s tests -p "test*.py"
 ```
 
-省略 `--target` 也会构建 `aquarium`。完整镜像为 `output/AC7922AF_DevKit_Aquarium_full.bin`，烧录地址 `0x000000`。默认只编译。最小彩条与触摸测试另用 `--target test`。 需要生成网页升级包时，在构建命令后追加 `--web-package`，生成同名 `.fxu`。
+省略 `--target` 也会构建 `aquarium`。完整镜像为 `output/AC7922AF_DevKit_Aquarium_full.bin`，烧录地址 `0x000000`。默认只编译。最小彩条与触摸测试另用 `--target test`。需要生成网页升级包时，在构建命令后追加 `--web-package`，生成同名 `.fxu`。
 
 写入前备份，核对配对身份、同一 USB Hub 和唯一下载口。重启后按本次版本、首帧和至少 30 秒的运行日志验收。
 
@@ -43,3 +49,13 @@ $env:AQUARIUM_CHECK_MOTION = "1"
 Push-Location .build/host
 try { .\aquarium_preview.exe } finally { Pop-Location }
 ```
+
+## 联系作者
+
+**SILA**
+
+[654955321@qq.com](mailto:654955321@qq.com) · [微信二维码](docs/images/sila-wechat.jpg) · [官网与下载](https://frenix.cn/products/chipmoe-62/plays/)
+
+反馈问题时，请附上分支名、固件版本和复现步骤。
+
+[<img src="docs/images/sila-wechat.jpg" width="180" alt="SILA 微信二维码">](docs/images/sila-wechat.jpg)
