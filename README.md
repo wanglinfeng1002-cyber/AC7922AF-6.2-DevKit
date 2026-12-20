@@ -1,5 +1,9 @@
 # AC7922AF 6.2 英寸 · 暴躁猫猫
 
+> **源码公开，仅限非商业使用。** 欢迎学习、DIY、修改和免费分享。未经权利人另行书面授权，禁止商用，包括销售预装设备、集成到商业产品或提供收费服务。第三方内容按各自条款使用。详见[许可全文](LICENSE)。
+>
+> **Source available for noncommercial use only.** Commercial use requires separate written permission. See the [license](LICENSE).
+
 [官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers) · 按系统下载一次，切换玩法无需重新安装。烧录工具只负责固件与资源，不安装电脑端助手。
 
 当前分支为 `interactive/angry-cat-desk-companion`，默认目标为 `angry_cat`。对应 1280×452 横屏，沿用 WL83 SDK 3.2.0 Beta。[全部分支与 SDK](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) · [变更记录](CHANGELOG.md)
@@ -96,6 +100,6 @@ python -X utf8 -m unittest discover -s tests -v
 
 ## 许可
 
-Copyright © 2026 Sila。原创板级配置、硬件测试代码、构建与测试脚本及文档采用 [木兰宽松许可证，第 2 版（MulanPSL-2.0）](LICENSE)。
+Copyright © 2026 Sila。项目原创部分适用[非商业使用许可](LICENSE)。分享源码或固件须附许可全文、保留原有声明并标明修改。此前按[木兰宽松许可证第 2 版](LICENSES/MulanPSL-2.0.txt)已取得的权利继续有效。
 
-杰理 SDK 及其中的 LVGL、FreeType、lwIP、mbedTLS 等组件沿用各自的许可。PI32 编译工具链遵循原厂条款。随板提供的 macOS 预编译烧录与探针程序按原样分发，用于开发板烧录和调试。上述第三方组件与预编译程序均不在本仓库木兰许可的覆盖范围内。
+杰理 SDK 及其中的 LVGL、FreeType、lwIP、mbedTLS 等组件沿用各自的许可。PI32 编译工具链遵循原厂条款。随板提供的 macOS 预编译烧录与探针程序按原样分发，用于开发板烧录和调试。上述第三方组件与预编译程序均不在本项目非商业使用许可的覆盖范围内。
