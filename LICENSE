@@ -1,0 +1,93 @@
+AC7922AF-6.2-DevKit 非商业使用许可（第 1 版）
+AC7922AF-6.2-DevKit Noncommercial License v1.0
+
+Copyright (c) 2026 Sila
+
+1. 适用范围
+本许可仅适用于权利人有权按本许可提供的本项目原创部分，包括源代码、Demo、
+驱动接口示例（driver-sdk）、构建与测试脚本、文档和原创资源。由这些内容
+编译生成的固件、二进制文件及其修改版中的相应部分同样适用本许可。
+
+2. 非商业使用
+在遵守本许可的前提下，权利人授予您全球性、免费、非独占的许可，允许您仅为
+非商业目的使用、复制、修改、编译、烧录、展示和分发上述内容。例如，您可以
+学习代码、开展非商业研究、为自己的设备制作和烧录固件，或免费分享 DIY 改版。
+
+3. 禁止商用
+未经相关权利人事先另行书面授权，禁止以获取商业利益或报酬为目的使用上述内容。
+禁止的用途包括但不限于以下情形。
+
+- 销售或出租源码、固件、修改版，或预装、集成这些内容的设备。
+- 将这些内容用于商业产品的研发、生产、交付、运营或推广，包括企业内部经营使用。
+- 使用这些内容提供有偿定制、代烧录、技术支持、托管、订阅或其他收费服务。
+
+修改、改名、重新编译、免费附赠或与其他产品捆绑，均不使商业用途获得许可。
+
+4. 分享条件
+分发源码或二进制时，须随附本许可全文，保留原有版权、署名和免责声明，
+并清楚标明所作修改。分发本许可覆盖的部分时须沿用本许可，不得向他人授予
+其商业使用权。独立创作且未包含本许可覆盖内容的作品不因本条受限。
+
+5. 第三方和既有权利
+杰理原厂 SDK、第三方库、工具链、另行许可的预编译工具、第三方字体、商标、
+角色、美术、音频及其他第三方内容均不在本许可范围内。使用这些内容时须分别
+遵守其适用条款，必要时另行取得授权。本许可不授予任何商标权或专利权。
+本许可自包含本许可的版本起适用，不撤销此前依据木兰宽松许可证第 2 版
+（MulanPSL-2.0）或其他许可已经取得的权利，也不限制适用法律规定的例外。
+
+6. 终止与免责
+违反本许可时，本许可授予您的权利自动终止。未明确授予的权利由相应权利人保留。
+在适用法律允许的范围内，相关内容按现状提供，不提供任何担保，权利人不对因
+使用这些内容产生的损失承担责任。
+
+以下为英文译文。如有歧义，以中文为准。
+
+1. Scope
+This license covers only original project material the rights holders are
+entitled to license under these terms, including source code, demos, driver
+interface examples (driver-sdk), build and test scripts, documentation and
+original assets. It also covers that material as incorporated in firmware,
+binaries and modified versions.
+
+2. Noncommercial use
+Subject to these terms, the rights holders grant you a worldwide, royalty-free,
+nonexclusive license to use, copy, modify, compile, flash, display and distribute
+the covered material solely for noncommercial purposes. Examples include
+studying the code, noncommercial research, making and flashing firmware for your
+own devices, and sharing DIY modifications free of charge for noncommercial use.
+
+3. No commercial use
+Use for commercial advantage or compensation requires separate prior written
+permission from the relevant rights holders. Prohibited uses include the following.
+
+- Selling or renting source code, firmware, modified versions, or devices that
+  contain or integrate the covered material.
+- Using the material to develop, manufacture, deliver, operate or promote
+  commercial products, or for internal business operations.
+- Using the material for paid customization, flashing, technical support,
+  hosting, subscriptions or other paid services.
+
+Modifying, renaming, recompiling, giving away or bundling the material does
+not authorize commercial use.
+
+4. Sharing
+When distributing source or binaries, include this license in full, retain all
+original copyright, attribution and disclaimer notices, and clearly identify
+your changes. Distribute covered portions under these terms and do not grant
+others commercial rights to them. These conditions do not extend to independent
+works containing no covered material.
+
+5. Third parties and existing rights
+The original Jieli SDK, third-party libraries, toolchains, separately licensed
+prebuilt tools, third-party fonts, trademarks, characters, artwork, audio and
+other third-party materials are excluded. Follow their applicable terms and
+obtain separate permissions where needed. No trademark or patent rights are
+granted here. This license applies starting with versions that include it.
+It does not revoke rights already granted under MulanPSL-2.0 or any other
+license or limit statutory exceptions.
+
+6. Termination and disclaimer
+Your rights under this license terminate automatically upon breach. All rights
+not expressly granted are reserved by their respective holders. To the extent
+permitted by applicable law, the material is provided as is, without warranty,
+and the rights holders are not liable for losses resulting from its use.
