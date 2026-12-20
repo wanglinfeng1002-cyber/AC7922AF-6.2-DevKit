@@ -1,5 +1,9 @@
 # AC7922AF 6.2 英寸 · CodeBuddy 助手
 
+> **源码公开，仅限非商业使用。** 欢迎学习、DIY、修改和免费分享。未经权利人另行书面授权，禁止商用，包括销售预装设备、集成到商业产品或提供收费服务。第三方内容按各自条款使用。详见[许可全文](LICENSE)。
+>
+> **Source available for noncommercial use only.** Commercial use requires separate written permission. See the [license](LICENSE).
+
 [官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers) · 按系统下载一次，切换玩法无需重新安装。烧录工具只负责固件与资源，不安装电脑端助手。 第三方 AI 可通过主干 driver-sdk 接入。
 
 当前分支为 `ai/codebuddy-assistant`，默认目标为 `workspace`。对应 1280×452 横屏，沿用 WL83 SDK 3.1.9。[全部分支与 SDK](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) · [变更记录](CHANGELOG.md)
