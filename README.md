@@ -1,8 +1,14 @@
-# AC7922AF 6.2 英寸 · 暴躁猫猫
+# 暴躁猫猫 · AC7922AF
+
+**简体中文** · [English](README.en.md)　 / 　[联系作者](#联系作者)　 / 　全部分支 · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/main)
+
+**6.2″　·　1280 × 452　·　`interactive/angry-cat-desk-companion`**
+
+在五个角色间切换，看桌宠跟着键盘和鼠标做动作。轻点喇叭可静音，长按可换音效。
+
+![暴躁猫猫 屏幕预览](docs/images/angry-cat.png)
 
 > **源码公开，仅限非商业使用。** 欢迎学习、DIY、修改和免费分享。未经权利人另行书面授权，禁止商用，包括销售预装设备、集成到商业产品或提供收费服务。第三方内容按各自条款使用。详见[许可全文](LICENSE)。
->
-> **Source available for noncommercial use only.** Commercial use requires separate written permission. See the [license](LICENSE).
 
 [官网整合驱动包](https://frenix.cn/products/chipmoe-62/plays/#drivers) · 按系统下载一次，切换玩法无需重新安装。烧录工具只负责固件与资源，不安装电脑端助手。
 
@@ -37,9 +43,9 @@ python -X utf8 -m unittest discover -s tests -p "test*.py"
 | 目标与源码 | 烧录后能看到什么 |
 | --- | --- |
 | **[硬件测试](firmware/codex_pet/components/codex_pet/src/codex_hw_test.c)** `hw_test` | LVGL 横屏界面，可调亮度和音量、扫描 Wi-Fi、查看频谱和倾角 |
-| **[彩条示例](firmware/app_main.c)** `test` | 八色彩条、白色边框和跟随触点的十字，效果见页首示意图 |
+| **[彩条示例](firmware/app_main.c)** `test` | 八色彩条、白色边框和跟随触点的十字，效果见本节示意图 |
 
-## 快速开始
+## 板级测试快速开始
 
 仓库包含杰理 **WL83 SDK V3.2.0 Beta**（`39b494862`）和 Windows PI32 工具链。准备好 Git、Python 3 和一根支持数据传输的 USB-C 线。只编译时无需接板。
 
@@ -103,3 +109,13 @@ python -X utf8 -m unittest discover -s tests -v
 Copyright © 2026 Sila。项目原创部分适用[非商业使用许可](LICENSE)。分享源码或固件须附许可全文、保留原有声明并标明修改。此前按[木兰宽松许可证第 2 版](LICENSES/MulanPSL-2.0.txt)已取得的权利继续有效。
 
 杰理 SDK 及其中的 LVGL、FreeType、lwIP、mbedTLS 等组件沿用各自的许可。PI32 编译工具链遵循原厂条款。随板提供的 macOS 预编译烧录与探针程序按原样分发，用于开发板烧录和调试。上述第三方组件与预编译程序均不在本项目非商业使用许可的覆盖范围内。
+
+## 联系作者
+
+**SILA**
+
+[654955321@qq.com](mailto:654955321@qq.com) · [微信二维码](docs/images/sila-wechat.jpg) · [官网与下载](https://frenix.cn/products/chipmoe-62/plays/)
+
+反馈问题时，请附上分支名、固件版本和复现步骤。
+
+[<img src="docs/images/sila-wechat.jpg" width="180" alt="SILA 微信二维码">](docs/images/sila-wechat.jpg)
