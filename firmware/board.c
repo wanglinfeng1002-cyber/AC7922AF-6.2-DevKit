@@ -9,7 +9,6 @@
 #include "asm/power/power_reset.h"
 #include "board.h"
 #include "lcd_driver.h"
-#include "sgm41542s.h"
 
 UART0_PLATFORM_DATA_BEGIN(debug_uart)
     .disable_tx_irq = 1,
@@ -88,94 +87,23 @@ static const power_pdata_t power_pdata = {
     .power_param = &power_param,
 };
 
-#define CHARGER_IIC_WRITE (0x6b << 1)
-static void *charger_iic;
-
-static int charger_select(u8 reg)
-{
-    int ret = dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, CHARGER_IIC_WRITE);
-    return ret ? ret : dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE, reg);
-}
-
-static int charger_read(u8 reg, u8 *value)
-{
-    dev_ioctl(charger_iic, IOCTL_IIC_START, 0);
-    int ret = charger_select(reg);
-    if (!ret) {
-        ret = dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, CHARGER_IIC_WRITE | 1);
-    }
-    if (!ret) {
-        ret = dev_ioctl(charger_iic, IOCTL_IIC_RX_BYTE_WITH_NACK, (u32)value);
-    }
-    dev_ioctl(charger_iic, IOCTL_IIC_TX_STOP_BIT, 0);
-    dev_ioctl(charger_iic, IOCTL_IIC_STOP, 0);
-    return ret;
-}
-
-static int charger_write(u8 reg, u8 value)
-{
-    dev_ioctl(charger_iic, IOCTL_IIC_START, 0);
-    int ret = charger_select(reg);
-    if (!ret) {
-        ret = dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE, value);
-    }
-    dev_ioctl(charger_iic, IOCTL_IIC_TX_STOP_BIT, 0);
-    dev_ioctl(charger_iic, IOCTL_IIC_STOP, 0);
-    return ret;
-}
+#include "devkit_power.inc"
 
 void board_prepare_display_power(void)
 {
-    static const sgm41542s_bus bus = { charger_read, charger_write };
-    charger_iic = dev_open("iic1", NULL);
-    if (!charger_iic) {
-        printf("[POWER] 打开 SGM41542S 总线失败\n");
-        return;
-    }
-    int ret;
-    sgm41542s_usb_prep prep;
-    unsigned probes = 0;
-    /* 本测试无射频校准，使用 AIGallery 稳态的 1 A 供电目标。 */
-    do {
-        ret = sgm41542s_prepare_usb_input(&bus, 1000, 4100, &prep);
-        if (ret || !prep.bc12_pending) {
-            break;
-        }
-        msleep(20);
-    } while (++probes < 30);
-    printf("[POWER] SGM41542S id=%02x ret=%d VBUS=%d BC12=%d PG=%d IIN=%u->%u mA\n",
-           prep.id, ret, prep.vbus_present, prep.bc12_pending, !!(prep.status & 0x04),
-           prep.before_ma, prep.after_ma);
-    printf("[POWER] REG01=%02x->%02x PFM_DIS=%d SYS_MIN=%u VINDPM=%u mV\n",
-           prep.reg01_before, prep.reg01_after, prep.pfm_dis_after,
-           prep.after_sys_min_mv, prep.after_vindpm_mv);
-    dev_close(charger_iic);
-    charger_iic = NULL;
+    devkit_power_start("iic1");
 }
 
 int board_start_backlight(void)
 {
-    void *pwm = dev_open("pwm1", NULL);
-    if (!pwm) {
-        return -1;
+    const u8 steps[] = { 10, 30, 60, DEVKIT_MAX_DUTY };
+    for (unsigned i = 0; i < sizeof(steps); ++i) {
+        int ret = lamp_update(steps[i], -1);
+        if (ret) return ret;
+        printf("[LCD] PB1 背光 PWM 1 kHz，占空比 %u%%\n", lamp_applied);
+        msleep(150);
     }
-    pwm_config_t config = { .pwm_ch = PWM_TIMER2_OPCH, .point_bit = 1 };
-    const unsigned levels[] = { 10, 20, 30 };
-    config.duty = levels[0];
-    int ret = dev_ioctl(pwm, IOCTL_PWM_SET_RUN, (u32)&config);
-    for (unsigned i = 0; !ret && i < ARRAY_SIZE(levels); ++i) {
-        config.duty = levels[i];
-        ret = dev_ioctl(pwm, IOCTL_PWM_SET_DUTY, (u32)&config);
-        if (!ret) {
-            printf("[LCD] PB1 背光 PWM 1 kHz，占空比 %u%%\n", levels[i]);
-            msleep(150);
-        }
-    }
-    if (ret) {
-        dev_close(pwm);
-        gpio_direction_output(DEVKIT_LCD_BACKLIGHT_IO, 0);
-    }
-    return ret;
+    return 0;
 }
 
 void debug_uart_init(void)
