@@ -460,7 +460,7 @@ everest_state_t *everest_engine_create(void)
     st->auto_parallax = false;
     st->hud_visible = false;
     st->hud_alpha = 0;
-    st->brightness = 75;
+    st->brightness = EVEREST_MAX_BRIGHTNESS;
 
     /* Sensible Himalayan summit defaults until Open-Meteo responds */
     st->weather.temp_c = -43.4f;
@@ -636,7 +636,7 @@ void everest_engine_set_brightness(everest_state_t *st, int pct)
 
 int everest_engine_get_brightness(const everest_state_t *st)
 {
-    return st ? st->brightness : 75;
+    return st ? st->brightness : EVEREST_MAX_BRIGHTNESS;
 }
 
 bool everest_engine_consume_brightness_dirty(everest_state_t *st)
