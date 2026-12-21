@@ -273,5 +273,19 @@ class PerformanceOptTests(unittest.TestCase):
         self.assertLess(flush.index('_lv_lcd_swap_fb(disp, px_map);'), flush.index('lv_display_flush_ready(disp);'))
 
 
+class PowerTests(unittest.TestCase):
+    def test_power_runs_independently_of_ui(self):
+        root = Path(__file__).resolve().parents[1]
+        board = (root / "firmware/codex_pet/board/wl83/board.c").read_text(encoding="utf-8")
+        self.assertIn('devkit_power_start("iic3");', board)
+        self.assertIn('lamp_update(pct, -1);', board)
+        gate = board.split("#define DEVKIT_GATE_FIRST_FRAME")[0].splitlines()[-1]
+        self.assertNotIn("CONFIG_DEVKIT_WORKSPACE", gate)
+        self.assertNotIn("CONFIG_ANGRY_CAT_APP", gate)
+        power = (root / "firmware/devkit_power.inc").read_text(encoding="utf-8")
+        self.assertIn('thread_fork("devkit_power"', power)
+        self.assertIn("devkit_supply_poll(", power)
+
+
 if __name__ == "__main__":
     unittest.main()
