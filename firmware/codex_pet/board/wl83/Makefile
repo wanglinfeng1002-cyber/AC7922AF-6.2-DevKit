@@ -316,7 +316,7 @@ c_SRC_FILES := \
 	$(if $(LEAN_UI),,$(APP)/components/codex_pet/src/fonts/font_dingtalk_40.c) \
 	$(if $(LEAN_UI),,$(APP)/components/codex_pet/src/fonts/font_superscript_two.c) \
 	$(APP)/board/wl83/board.c \
-	$(APP)/board/wl83/sgm41542s.c \
+	$(ROOT)/firmware/sgm41542s.c \
 	$(APP)/components/codex_pet/src/codex_main.c \
 	$(APP)/components/codex_pet/src/codex_theme.c \
 	$(APP)/components/codex_pet/src/codex_hw_test.c \

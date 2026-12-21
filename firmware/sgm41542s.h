@@ -8,7 +8,7 @@ typedef struct {
 
 typedef struct {
     int id_ok, vbus_present, bc12_pending, hiz, otg;
-    int iindpm_updated, vindpm_updated, reg01_updated, error;
+    int iindpm_updated, reg01_updated, error;
     unsigned char id, status, status2;
     unsigned char reg00_before, reg00_after;
     unsigned char reg01_before, reg01_after;
@@ -20,12 +20,22 @@ typedef struct {
     int pfm_dis_before, pfm_dis_after;
 } sgm41542s_usb_prep;
 
-/* Dual-scenario boot/runtime power conditioner:
- * - When VBUS is present (and not HIZ/OTG), ensures IINDPM >= min_input_ma,
- *   target VINDPM (with VINDPM_OS=0), PFM_DIS=1 and SYS_MIN=3700mV.
- * - On pure-battery cold startup (!vbus_present), performs 0 register writes.
- * - On USB hot-unplug (!vbus_present with residual PFM_DIS=1/SYS_MIN=3700mV),
- *   restores PFM_DIS=0/SYS_MIN=3500mV once while preserving CHG/OTG/MIN_BAT_SEL. */
-int sgm41542s_prepare_usb_input(const sgm41542s_bus *bus, unsigned min_input_ma,
-                                unsigned target_vindpm_mv, sgm41542s_usb_prep *out);
+/* Batteryless DevKit only. Never change HIZ, OTG or an absent supply. */
+int sgm41542s_prepare_usb_input(const sgm41542s_bus *bus, sgm41542s_usb_prep *out);
+
+#include <stdint.h>
+enum { DEVKIT_SAFE_DUTY = 30, DEVKIT_MAX_DUTY = 100 };
+typedef struct {
+    uint32_t stable_since, adc_started, checked_at, sampled_at;
+    uint32_t last_valid, last_raise;
+    unsigned vbus_mv, sys_mv, ibus_ma, min_vbus_mv, min_sys_mv;
+    unsigned char limit, stable, adc_on, configured, status, status2;
+    unsigned char history, active, input_code;
+    unsigned char sampling, raised, retries;
+} devkit_supply;
+
+/* Check live and latched faults before enabling any load at boot. */
+int devkit_check_faults(devkit_supply *s, const sgm41542s_bus *bus);
+int devkit_supply_poll(devkit_supply *s, const sgm41542s_bus *bus,
+                       uint32_t now);
 #endif
