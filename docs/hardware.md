@@ -54,7 +54,7 @@ MSA321 与电源管理芯片共用总线。产测代码还可识别 QMI8658（`0
 | --- | --- |
 | 硬件测试启动与板级配置 | [启动入口](../firmware/codex_pet/app_main.c) · [板级初始化](../firmware/codex_pet/board/wl83/board.c) · [引脚与宏](../firmware/codex_pet/board/wl83/board_ac7923af.h) |
 | LCD 时序、触摸、LVGL 坐标 | [面板驱动](../firmware/codex_pet/components/axs15260d/axs15260d_driver.c) · [触摸驱动](../firmware/port/display/axs15260.c) · [输入适配](../firmware/port/display/lv_port_indev.c) |
-| 电源与灯光 | [SGM41542S](../firmware/codex_pet/board/wl83/sgm41542s.c) · [WS2812](../firmware/codex_pet/components/ws2812/ws2812.c) |
+| 电源与灯光 | [SGM41542S](../firmware/sgm41542s.c) · [WS2812](../firmware/codex_pet/components/ws2812/ws2812.c) |
 | 提示音、麦克风与频谱 | [音量与播放](../firmware/codex_pet/components/codex_pet/src/codex_sound_jieli.c) · [音频采集](../firmware/codex_pet/components/codex_pet/src/codex_usb_mic.c) · [24 段 FFT](../firmware/codex_pet/components/codex_pet/src/codex_hw_test.c) |
 | TF 卡检测 | [挂载与扇区读取](../firmware/port/system/device_mount.c) · [产测交互](../firmware/codex_pet/components/codex_pet/src/codex_hw_test.c) |
 | 无线测试 | [Wi-Fi 热点扫描](../firmware/codex_pet/components/codex_pet/src/codex_hw_test.c) · [BLE 不可连接广播](../firmware/codex_pet/app_main.c)，广播名为 `AC7922AF DevKit` |

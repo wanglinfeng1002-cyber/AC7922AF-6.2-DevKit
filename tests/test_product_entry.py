@@ -45,17 +45,15 @@ class ProductEntryTests(unittest.TestCase):
         self.assertIn("if (cdc_hdl[usb_id] == NULL || !cdc_endpoints_ready[usb_id] ||\n        cdc_hdl[usb_id]->maxp_size_bulkout == 0)", cdc)
         self.assertIn("if (cdc_hdl[usb_id] == NULL || !cdc_endpoints_ready[usb_id] ||\n        cdc_hdl[usb_id]->maxp_size_bulkin == 0)", cdc)
 
-    def test_angry_cat_sgm41542s_no_battery_power_guard(self):
+    def test_power_runs_independently_of_ui(self):
         root = Path(__file__).resolve().parents[1]
-        guard = (root / "firmware/codex_pet/board/wl83/cover_power_guard.h").read_text(encoding="utf-8")
-        self.assertIn("COVER_POWER_SAFE_DUTY = 30", guard)
         board = (root / "firmware/codex_pet/board/wl83/board.c").read_text(encoding="utf-8")
-        self.assertIn('#include "cover_power_guard.h"', board)
-        self.assertIn("u8 reg01_no_chg = (u8)(prep.reg01_after & ~0x10u);", board)
-        self.assertIn("[BOOT] VDDIO_POR=%d VDDIO_LVD=%d DVDD_POR=%d P33_WDT=%d P11_WDT=%d MCLR=%d\\n", board)
-        self.assertIn("charger_write(0x01, (u8)((reg01 & 0x21u) | 0xce))", board)
-        self.assertIn("pct = pct < s_cat_backlight_limit ? pct : s_cat_backlight_limit;", board)
-        self.assertIn("cat_supply_start();", board.split("void board_init(void)", 1)[1])
-        app = (root / "firmware/codex_pet/components/codex_pet/src/angry_cat_app.c").read_text(encoding="utf-8")
-        self.assertIn("devkit_cat_power_apply();", app)
+        self.assertIn('devkit_power_start("iic3");', board)
+        self.assertIn('lamp_update(pct, -1);', board)
+        gate = board.split("#define DEVKIT_GATE_FIRST_FRAME")[0].splitlines()[-1]
+        self.assertNotIn("CONFIG_DEVKIT_WORKSPACE", gate)
+        self.assertNotIn("CONFIG_ANGRY_CAT_APP", gate)
+        power = (root / "firmware/devkit_power.inc").read_text(encoding="utf-8")
+        self.assertIn('thread_fork("devkit_power"', power)
+        self.assertIn("devkit_supply_poll(", power)
 

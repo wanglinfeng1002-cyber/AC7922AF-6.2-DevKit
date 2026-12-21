@@ -7,8 +7,6 @@
 #include "asm/includes.h"
 #include "asm/pwm.h"
 #include "otg.h"
-#include "sgm41542s.h"
-#include "cover_power_guard.h"
 #include "devkit_backlight.h"
 #include "syscfg/syscfg_id.h"
 #include "user_cfg_id.h"
@@ -730,197 +728,9 @@ void debug_uart_init(void)
 }
 #endif
 
-#define CHARGER_IIC_WRITE (0x6b << 1)
-static void *s_charger_iic;
-static void *s_bl_pwm;
-static u8 s_bl_is_on;
+#include "../../../devkit_power.inc"
 
-static int charger_select(u8 reg)
-{
-    int ret = dev_ioctl(s_charger_iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, CHARGER_IIC_WRITE);
-    return ret ? ret : dev_ioctl(s_charger_iic, IOCTL_IIC_TX_BYTE, reg);
-}
-
-static int charger_read(u8 reg, u8 *value)
-{
-    dev_ioctl(s_charger_iic, IOCTL_IIC_START, 0);
-    int ret = charger_select(reg);
-    if (!ret) {
-        ret = dev_ioctl(s_charger_iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, CHARGER_IIC_WRITE | 1);
-    }
-    if (!ret) {
-        ret = dev_ioctl(s_charger_iic, IOCTL_IIC_RX_BYTE_WITH_NACK, (u32)value);
-    }
-    dev_ioctl(s_charger_iic, IOCTL_IIC_TX_STOP_BIT, 0);
-    dev_ioctl(s_charger_iic, IOCTL_IIC_STOP, 0);
-    return ret;
-}
-
-static int charger_write(u8 reg, u8 value)
-{
-    dev_ioctl(s_charger_iic, IOCTL_IIC_START, 0);
-    int ret = charger_select(reg);
-    if (!ret) {
-        ret = dev_ioctl(s_charger_iic, IOCTL_IIC_TX_BYTE, value);
-    }
-    dev_ioctl(s_charger_iic, IOCTL_IIC_TX_STOP_BIT, 0);
-    dev_ioctl(s_charger_iic, IOCTL_IIC_STOP, 0);
-    return ret;
-}
-
-static void devkit_prepare_display_power(void)
-{
-    static const sgm41542s_bus bus = { charger_read, charger_write };
-    s_charger_iic = dev_open("iic3", NULL);
-    if (!s_charger_iic) {
-        printf("[POWER] 打开 SGM41542S 总线(iic3)失败\n");
-        return;
-    }
-    int ret;
-    sgm41542s_usb_prep prep;
-    unsigned probes = 0;
-    do {
-        /* 启动期保底 1500mA（与同板 AIGallery 一致），承载 Wi-Fi 射频校准与背光浪涌，避免冷插 USB 时拉塌 VSYS/3.3V 影响 TF 卡 */
-        ret = sgm41542s_prepare_usb_input(&bus, 1500, 4100, &prep);
-        if (ret || !prep.bc12_pending) {
-            break;
-        }
-        msleep(20);
-    } while (++probes < 30);
-#if defined(CONFIG_ANGRY_CAT_APP) && CONFIG_ANGRY_CAT_APP
-    /* 暴躁猫猫桌面屏无锂电池（BAT 脚仅 10uF 电容 C24）：关闭 CHG_CONFIG(bit4)，
-     * 避免 SGM41542S 对空电容反复充停振荡及瞬态误入电池补电塌陷触发 POR。 */
-    if (!ret && prep.vbus_present && (prep.reg01_after & 0x10)) {
-        u8 reg01_no_chg = (u8)(prep.reg01_after & ~0x10u);
-        if (!charger_write(0x01, reg01_no_chg) && !charger_read(0x01, &prep.reg01_after)) {
-            prep.reg01_updated = 1;
-        }
-    }
-#endif
-    printf("[POWER] SGM41542S id=%02x ret=%d VBUS=%d BC12=%d PG=%d IIN=%u->%u mA\n",
-           prep.id, ret, prep.vbus_present, prep.bc12_pending, !!(prep.status & 0x04),
-           prep.before_ma, prep.after_ma);
-    printf("[POWER] REG01=%02x->%02x PFM_DIS=%d SYS_MIN=%u VINDPM=%u mV\n",
-           prep.reg01_before, prep.reg01_after, prep.pfm_dis_after,
-           prep.after_sys_min_mv, prep.after_vindpm_mv);
-    printf("[BOOT] VDDIO_POR=%d VDDIO_LVD=%d DVDD_POR=%d P33_WDT=%d P11_WDT=%d MCLR=%d\n",
-           is_reset_source(P33_VDDIO_POR_RST), is_reset_source(P33_VDDIO_LVD_RST),
-           is_reset_source(MSYS_DVDD_POR_RST), is_reset_source(P33_WDT_RST),
-           is_reset_source(P11_WDT_RST), is_reset_source(P33_MCLR_RST));
-    dev_close(s_charger_iic);
-    s_charger_iic = NULL;
-}
-
-#if defined(CONFIG_ANGRY_CAT_APP) && CONFIG_ANGRY_CAT_APP
-static cover_power_guard_t s_cat_guard = {.duty_limit = COVER_POWER_SAFE_DUTY};
-static volatile u8 s_cat_backlight_limit = COVER_POWER_SAFE_DUTY;
-static u8 s_bl_applied;
-
-static void cat_supply_monitor(void *unused)
-{
-    (void)unused;
-    s_charger_iic = dev_open("iic3", NULL);
-    if (!s_charger_iic) {
-        printf("[POWER] runtime iic3 unavailable\n");
-        return;
-    }
-    u8 id;
-    if (charger_read(0x0b, &id) || (id & 0x7c) != 0x54) {
-        printf("[POWER] runtime SGM41542S unavailable\n");
-        dev_close(s_charger_iic);
-        s_charger_iic = NULL;
-        return;
-    }
-
-    uint32_t last_report = timer_get_ms() - 10000u;
-    uint32_t last_watchdog = timer_get_ms() - 10000u;
-    uint32_t adc_started = timer_get_ms();
-    bool adc_active = false, adc_owned = false;
-    for (;;) {
-        uint32_t now = timer_get_ms();
-        u8 status, status2, adc_ctl;
-        if (charger_read(0x08, &status) || charger_read(0x0a, &status2) ||
-            charger_read(0x11, &adc_ctl)) {
-            cover_power_guard_update(&s_cat_guard, now, false, false);
-            msleep(250);
-            continue;
-        }
-
-        const bool vbus = !!(status2 & 0x80) && (status >> 5) != 7;
-        if (vbus && !(adc_ctl & 0x10)) {
-            adc_owned = !charger_write(0x11, (adc_ctl & ~0x20u) | 0x10u);
-            adc_active = adc_owned;
-            if (adc_active) adc_started = now;
-        } else if (!vbus && adc_owned && (adc_ctl & 0x10)) {
-            if (!charger_write(0x11, adc_ctl & ~0x30u)) adc_owned = false;
-            adc_active = false;
-        } else if (vbus && !adc_active) {
-            adc_active = true;
-            adc_started = now;
-        } else if (!vbus) {
-            adc_active = false;
-        }
-
-        u8 sys_raw = 0, vbus_raw = 0, ibus_raw = 0;
-        bool sampled = adc_active && now - adc_started >= 1200u &&
-                       !charger_read(0x14, &sys_raw) && !charger_read(0x16, &vbus_raw) &&
-                       !charger_read(0x18, &ibus_raw) && sys_raw && vbus_raw &&
-                       sys_raw <= 232 && ibus_raw <= 132;
-        unsigned sys_mv = sampled ? 2304 + (sys_raw * 1098u + 50) / 100 : 0;
-        unsigned vbus_mv = sampled ? 2600 + vbus_raw * 50u : 0;
-        unsigned ibus_ma = sampled ? (ibus_raw * 251u + 5) / 10 : 0;
-        /* 冷启动默认以 30% 安全占空比点亮，仅在 VBUS >= 4.65V 持续稳定 20 秒后逐步升亮，
-         * 4.50~4.60V 区间保持当前占空比不再上探。 */
-        bool weak = vbus && (!(status & 4) || (status2 & 0x40) ||
-                             (sampled && (vbus_mv < 4500 || sys_mv < 3500)));
-        bool healthy = vbus && sampled && (status & 4) && !(status2 & 0x40) &&
-                       vbus_mv >= 4650 && sys_mv >= 3600;
-        u8 previous = s_cat_guard.duty_limit;
-        cover_power_guard_update(&s_cat_guard, now, weak, healthy);
-        s_cat_backlight_limit = s_cat_guard.duty_limit;
-
-        if (vbus && now - last_watchdog >= 10000u) {
-            u8 reg01, reg05, fault;
-            last_watchdog = now;
-            if (!charger_read(0x09, &fault) && fault) {
-                printf("[POWER] SGM41542S fault=%02x\n", fault);
-            }
-            if (!charger_read(0x01, &reg01) && !charger_read(0x05, &reg05) &&
-                (reg05 & 0x30) && charger_write(0x01, (u8)((reg01 & 0x21u) | 0xce))) {
-                printf("[POWER] SGM41542S watchdog service failed\n");
-            }
-        }
-
-        if (previous != s_cat_guard.duty_limit || now - last_report >= 10000u) {
-            u8 reg00 = 0;
-            int limit_ok = !charger_read(0x00, &reg00);
-            printf("[POWER] USB type=%u PG=%u DPM=%u/%u VBUS=%umV SYS=%umV IUSB=%umA IIN_CODE=%d BL_LIMIT=%u%%\n",
-                   status >> 5, !!(status & 4), !!(status2 & 0x40), !!(status2 & 0x20),
-                   vbus_mv, sys_mv, ibus_ma, limit_ok ? reg00 & 0x3f : -1, s_cat_guard.duty_limit);
-            last_report = now;
-        }
-        msleep(250);
-    }
-}
-
-static void cat_supply_start(void)
-{
-    if (is_reset_source(P33_VDDIO_LVD_RST)) {
-        s_cat_guard.duty_limit = COVER_POWER_SAFE_DUTY;
-        s_cat_backlight_limit = COVER_POWER_SAFE_DUTY;
-        printf("[POWER] VDDIO LVD recovery, backlight limit=%u%%\n", s_cat_backlight_limit);
-    }
-    if (thread_fork("cat_power", 10, 2048, 0, NULL, cat_supply_monitor, NULL)) {
-        printf("[POWER] runtime monitor failed to start\n");
-    }
-}
-#endif
-
-#if CONFIG_HW_TEST_MODE
-#define BACKLIGHT_DEFAULT_PERCENT 80
-#else
-#define BACKLIGHT_DEFAULT_PERCENT 65
-#endif
+#define BACKLIGHT_DEFAULT_PERCENT 100
 
 static uint8_t s_bl_duty = BACKLIGHT_DEFAULT_PERCENT;
 static uint8_t s_bl_saved_duty = BACKLIGHT_DEFAULT_PERCENT;
@@ -952,86 +762,58 @@ void devkit_backlight_save_percent(void)
     }
 }
 
-static void devkit_backlight_apply(u8 pct)
-{
-#if defined(CONFIG_ANGRY_CAT_APP) && CONFIG_ANGRY_CAT_APP
-    pct = pct < s_cat_backlight_limit ? pct : s_cat_backlight_limit;
-    s_bl_applied = pct;
+#if defined(CONFIG_AQUARIUM) || defined(CONFIG_PVZ) || defined(CONFIG_CHROMA_IMPACT)
+#define DEVKIT_GATE_FIRST_FRAME 1
+static u8 s_bl_frame_ready, s_bl_requested;
+extern int fb_lcd_boot_frame_scanned(void);
 #endif
-    if (pct == 0) {
-        if (s_bl_pwm) {
-            dev_close(s_bl_pwm);
-            s_bl_pwm = NULL;
-        }
-        s_bl_is_on = 0;
-        gpio_direction_output(TCFG_LCD_BL_IO, 0);
-        return;
-    }
-    if (!s_bl_pwm) {
-        s_bl_pwm = dev_open("pwm1", NULL);
-    }
-    if (!s_bl_pwm) {
-        gpio_direction_output(TCFG_LCD_BL_IO, 1);
-        s_bl_is_on = 1;
-        return;
-    }
-    pwm_config_t config = {
-        .pwm_ch = TCFG_PWM1_CH_MAPPING,
-        .duty = pct,
-        .point_bit = TCFG_PWM1_DECIMAL_POINT,
-    };
-    if (!s_bl_is_on) {
-        dev_ioctl(s_bl_pwm, IOCTL_PWM_SET_RUN, (u32)&config);
-    }
-    dev_ioctl(s_bl_pwm, IOCTL_PWM_SET_DUTY, (u32)&config);
-    s_bl_is_on = 1;
-}
 
 void devkit_backlight_set_percent(u8 pct)
 {
-    if (pct > 100) {
-        pct = 100;
-    }
-    if (pct) {
-        s_bl_duty = pct;
-    }
-    devkit_backlight_apply(pct);
-}
-
-#if defined(CONFIG_ANGRY_CAT_APP) && CONFIG_ANGRY_CAT_APP
-void devkit_cat_power_apply(void)
-{
-    u8 desired = s_bl_duty < s_cat_backlight_limit ? s_bl_duty : s_cat_backlight_limit;
-    if (s_bl_is_on && s_bl_applied != desired) {
-        devkit_backlight_apply(s_bl_duty);
-    }
-}
+    if (pct) s_bl_duty = pct > 100 ? 100 : pct;
+#ifdef DEVKIT_GATE_FIRST_FRAME
+    s_bl_requested = pct != 0;
+    if (pct && !s_bl_frame_ready) return;
 #endif
+    lamp_update(pct, -1);
+}
 
 void devkit_backlight_pwm_set(u8 on)
 {
+#ifdef DEVKIT_GATE_FIRST_FRAME
+    s_bl_requested = on != 0;
+    if (on && !s_bl_frame_ready) return;
+#endif
     if (!on) {
         devkit_backlight_set_percent(0);
         return;
     }
-    if (s_bl_is_on) {
-        return;
-    }
+    if (lamp_applied) return;
     const u8 target = devkit_backlight_get_percent();
-    const u8 steps[] = { 15, 40, target };
+    const u8 steps[] = { 15, 30, target };
     for (unsigned i = 0; i < ARRAY_SIZE(steps); ++i) {
-        u8 d = steps[i] > target ? target : steps[i];
-        devkit_backlight_apply(d);
-        if (d < target) {
-            msleep(50);
+        u8 duty = steps[i] > target ? target : steps[i];
+        if (lamp_update(duty, -1)) {
+            printf("[LCD] PWM start failed\n");
+            return;
         }
+        if (duty == target) break;
+        msleep(50);
     }
-#if defined(CONFIG_ANGRY_CAT_APP) && CONFIG_ANGRY_CAT_APP
-    printf("[LCD] PB1 背光 PWM 1 kHz 软启完成 (%u%%)\n", s_bl_applied);
-#else
-    printf("[LCD] PB1 背光 PWM 1 kHz 软启完成 (%u%%)\n", target);
-#endif
+    printf("[LCD] PB1 背光 PWM 1 kHz 软启完成 (%u%%)\n", lamp_applied);
 }
+
+#ifdef DEVKIT_GATE_FIRST_FRAME
+u8 devkit_aquarium_applied_duty(void) { return lamp_applied; }
+
+void devkit_display_power_apply(void)
+{
+    if (s_bl_frame_ready || !fb_lcd_boot_frame_scanned()) return;
+    s_bl_frame_ready = 1;
+    printf("[DevKit LCD] boot image scanned\n");
+    if (s_bl_requested) devkit_backlight_pwm_set(1);
+}
+#endif
 
 #if TCFG_SD0_ENABLE
 /* 本板 TF 卡无独立电源 MOS，软复位/欠压复位/瞬断后卡可能滞留在旧传输态（如 CMD18 连续读）；
@@ -1107,10 +889,7 @@ void board_early_init(void)
 
 void board_init(void)
 {
-    devkit_prepare_display_power();
-#if defined(CONFIG_ANGRY_CAT_APP) && CONFIG_ANGRY_CAT_APP
-    cat_supply_start();
-#endif
+    devkit_power_start("iic3");
 #if TCFG_ADKEY_ENABLE || TCFG_RTC_ENABLE
     adc_init();
 #endif
