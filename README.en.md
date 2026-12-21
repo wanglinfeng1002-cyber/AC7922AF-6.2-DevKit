@@ -16,6 +16,8 @@ Watch the record, lyrics and spectrum move with the music. Connect the desktop c
 
 This branch contains the pixel UI, USB audio, microphone processing, asset tools and audio tests. A standalone firmware build also needs the unpublished card desktop framework. To run the demo on your board, download the complete Pixel Deck firmware from the website.
 
+The complete firmware on the website defaults to 100% backlight brightness and keeps saved settings. It temporarily dims the backlight when power is unstable and gradually restores it after recovery. See the main branch for the shared [power driver](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/main/firmware/sgm41542s.c) and [regression tests](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/blob/main/tests/test_devkit_power.py).
+
 The hardware adapter defines `CONFIG_PIXEL_TARGET` for board-specific I/O.
 
 [Pixel UI](firmware/codex_pet/pixel/cards/pixel_deck.c) · [Microphone DSP](firmware/codex_pet/pixel/cards/pixel_mic_dsp.c) · [Asset packer](tools/pixel/pack_pixel_deck_art.py) · [Audio tests](tests/test_pixel_audio.py)

@@ -16,6 +16,8 @@
 
 本分支提供像素界面、USB 音频、麦克风信号处理、素材脚本和音频测试。编译完整镜像还需要未公开的卡片桌面基础模块。要在开发板上运行，请在官网选择「像素音乐与监控」。
 
+官网完整固件默认背光为 100%，保留已保存的亮度设置。供电异常时会暂时降低亮度，供电稳定后逐步恢复。共用电源驱动和回归测试见主分支的供电说明（[GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/main/docs/devkit-power.md) · [Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/blob/main/docs/devkit-power.md)）。
+
 硬件适配层使用 `CONFIG_PIXEL_TARGET` 启用板端接口。
 
 [像素界面](firmware/codex_pet/pixel/cards/pixel_deck.c) · [麦克风 DSP](firmware/codex_pet/pixel/cards/pixel_mic_dsp.c) · [素材打包](tools/pixel/pack_pixel_deck_art.py) · [音频测试](tests/test_pixel_audio.py)
