@@ -81,7 +81,7 @@ static lv_obj_t *s_ctrl_popover = NULL;
 static lv_obj_t *s_ctrl_title_label = NULL;
 static lv_obj_t *s_ctrl_val_label = NULL;
 static lv_obj_t *s_ctrl_slider = NULL;
-static uint8_t s_bl_percent = 65; /* 开机默认 65% */
+static uint8_t s_bl_percent = 100;
 
 /* 右上仪表卡控件（Codex 与 Antigravity 共用左区，右区按模式切换） */
 static lv_obj_t *s_left_col = NULL;
