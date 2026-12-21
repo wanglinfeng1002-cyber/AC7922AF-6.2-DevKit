@@ -260,7 +260,7 @@ static int s_color_step = 0;
 
 static volatile uint32_t s_key_count = 0;
 static uint32_t s_touch_count = 0;
-static uint8_t s_bl_pct = 80;
+static uint8_t s_bl_pct = 100;
 
 void codex_hw_test_on_key_click(void)
 {
