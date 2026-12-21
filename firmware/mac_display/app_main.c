@@ -651,7 +651,7 @@ static void display_service_task(void *arg)
     }
 
     msleep(250);
-    board_start_backlight(70u);
+    board_start_backlight(100u);
 
     thread_fork("md_usb_rx", 12, 4096, 0, NULL, usb_rx_task, NULL);
 

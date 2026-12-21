@@ -212,7 +212,7 @@ int main(void)
         self.assertLess(wifi_pos, bl_pos, "RF calibration must finish before LCD backlight ramp")
 
         board = (MAC_FW / "board.c").read_text(encoding="utf-8")
-        self.assertIn("sgm41542s_prepare_usb_input(&bus, 1500", board)
+        self.assertIn('devkit_power_start("iic1")', board)
 
     def test_wifi_touchscreen_ui_state_machine(self):
         cc = shutil.which("clang") or shutil.which("cc") or shutil.which("gcc")

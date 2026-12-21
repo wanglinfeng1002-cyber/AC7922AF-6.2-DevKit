@@ -10,14 +10,12 @@
 #include "asm/power/power_reset.h"
 #include "board.h"
 #include "lcd_driver.h"
-#include "sgm41542s.h"
 
 /*
- * Early Boot Crash-Loop Guard in retained SRAM (0x0011FDF0).
+ * Early Boot Crash-Loop Guard in linker-reserved SRAM.
  * Three consecutive resets within 6 seconds automatically drop into
  * WL83UBOOT1.00 USB download mode so broken firmware never bricks the board.
  */
-#define CRASH_GUARD_ADDR   0x0011FDF0u
 #define CRASH_GUARD_MAGIC  0x4D444755u /* "MDGU" */
 #define CRASH_GUARD_LIMIT  3u
 
@@ -26,6 +24,8 @@ typedef struct {
     u32 count;
     u32 inv_count;
 } crash_guard_t;
+_Static_assert(sizeof(crash_guard_t) <= 32, "boot guard SRAM reservation");
+extern volatile crash_guard_t __md_boot_guard;
 
 extern void go_mask_usb_updata(void);
 
@@ -114,94 +114,19 @@ static const power_pdata_t power_pdata = {
     .power_param = &power_param,
 };
 
-#define CHARGER_IIC_WRITE (0x6b << 1)
-static void *charger_iic;
-static void *s_pwm_dev;
+#include "../devkit_power.inc"
 static uint8_t s_backlight_pct;
-
-static int charger_select(u8 reg)
-{
-    int ret = dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, CHARGER_IIC_WRITE);
-    return ret ? ret : dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE, reg);
-}
-
-static int charger_read(u8 reg, u8 *value)
-{
-    dev_ioctl(charger_iic, IOCTL_IIC_START, 0);
-    int ret = charger_select(reg);
-    if (!ret) {
-        ret = dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE_WITH_START_BIT, CHARGER_IIC_WRITE | 1);
-    }
-    if (!ret) {
-        ret = dev_ioctl(charger_iic, IOCTL_IIC_RX_BYTE_WITH_NACK, (u32)value);
-    }
-    dev_ioctl(charger_iic, IOCTL_IIC_TX_STOP_BIT, 0);
-    dev_ioctl(charger_iic, IOCTL_IIC_STOP, 0);
-    return ret;
-}
-
-static int charger_write(u8 reg, u8 value)
-{
-    dev_ioctl(charger_iic, IOCTL_IIC_START, 0);
-    int ret = charger_select(reg);
-    if (!ret) {
-        ret = dev_ioctl(charger_iic, IOCTL_IIC_TX_BYTE, value);
-    }
-    dev_ioctl(charger_iic, IOCTL_IIC_TX_STOP_BIT, 0);
-    dev_ioctl(charger_iic, IOCTL_IIC_STOP, 0);
-    return ret;
-}
 
 void board_prepare_display_power(void)
 {
-    static const sgm41542s_bus bus = { charger_read, charger_write };
-    charger_iic = dev_open("iic1", NULL);
-    if (!charger_iic) {
-        printf("[MD_PWR] open iic1 failed\n");
-        return;
-    }
-    int ret;
-    sgm41542s_usb_prep prep;
-    unsigned probes = 0;
-    do {
-        /* Keep IINDPM >= 1500mA before Wi-Fi PA calibration peak. */
-        ret = sgm41542s_prepare_usb_input(&bus, 1500, 4100, &prep);
-        if (ret || !prep.bc12_pending) {
-            break;
-        }
-        msleep(20);
-    } while (++probes < 30);
-
-    printf("[MD_PWR] SGM41542S id=%02x ret=%d VBUS=%d IIN=%u->%u mA\n",
-           prep.id, ret, prep.vbus_present, prep.before_ma, prep.after_ma);
-    dev_close(charger_iic);
-    charger_iic = NULL;
+    devkit_power_start("iic1");
 }
 
 int board_set_backlight(uint8_t percent)
 {
-    if (percent > 100u) {
-        percent = 100u;
-    }
-    if (!s_pwm_dev) {
-        s_pwm_dev = dev_open("pwm1", NULL);
-        if (!s_pwm_dev) {
-            return -1;
-        }
-        pwm_config_t start_cfg = { .pwm_ch = PWM_TIMER2_OPCH, .point_bit = 1, .duty = 10 };
-        dev_ioctl(s_pwm_dev, IOCTL_PWM_SET_RUN, (u32)&start_cfg);
-    }
-    if (percent == 0u) {
-        pwm_config_t off_cfg = { .pwm_ch = PWM_TIMER2_OPCH, .point_bit = 1, .duty = 0 };
-        dev_ioctl(s_pwm_dev, IOCTL_PWM_SET_DUTY, (u32)&off_cfg);
-        s_backlight_pct = 0u;
-        return 0;
-    }
-    pwm_config_t cfg = { .pwm_ch = PWM_TIMER2_OPCH, .point_bit = 1, .duty = percent };
-    int ret = dev_ioctl(s_pwm_dev, IOCTL_PWM_SET_DUTY, (u32)&cfg);
-    if (ret == 0) {
-        s_backlight_pct = percent;
-    }
+    if (percent > 100u) percent = 100u;
+    int ret = lamp_update(percent, -1);
+    if (!ret) s_backlight_pct = percent;
     return ret;
 }
 
@@ -228,7 +153,7 @@ int board_start_backlight(uint8_t initial_percent)
             break;
         }
     }
-    printf("[MD_LCD] Backlight PWM active at %u%%\n", s_backlight_pct);
+    printf("[MD_LCD] Backlight PWM active at %u%%\n", lamp_applied);
     return 0;
 }
 
@@ -244,7 +169,7 @@ int board_user_key_pressed(void)
 
 static void crash_guard_check(void)
 {
-    volatile crash_guard_t *cg = (volatile crash_guard_t *)CRASH_GUARD_ADDR;
+    volatile crash_guard_t *cg = &__md_boot_guard;
     if (is_reset_source(P33_VDDIO_POR_RST) || is_reset_source(MSYS_DVDD_POR_RST)) {
         cg->magic = CRASH_GUARD_MAGIC;
         cg->count = 1u;
@@ -271,7 +196,7 @@ static void crash_guard_check(void)
 
 void board_mark_boot_stable(void)
 {
-    volatile crash_guard_t *cg = (volatile crash_guard_t *)CRASH_GUARD_ADDR;
+    volatile crash_guard_t *cg = &__md_boot_guard;
     if (cg->magic == CRASH_GUARD_MAGIC && cg->count != 0u) {
         cg->count = 0u;
         cg->inv_count = ~0u;

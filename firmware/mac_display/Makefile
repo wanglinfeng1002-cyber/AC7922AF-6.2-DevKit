@@ -244,7 +244,7 @@ $(OUT_ELF): $(OBJECTS) $(LINK_INPUTS) $(filter %.a,$(LFLAGS)) $(SDK)/apps/common
 	$(file >$(OBJ_FILE),$(OBJECTS))
 	$(QUIET) $(LD) -o $@ @$(OBJ_FILE) $(LFLAGS)
 
-$(BUILD_DIR)/sdk.ld: $(SDK)/cpu/wl83/sdk_ld.c
+$(BUILD_DIR)/sdk.ld: firmware/mac_display/mac_guard_ld.c $(SDK)/cpu/wl83/sdk_ld.c
 $(BUILD_DIR)/sdk_used_list.used: $(SDK)/cpu/wl83/sdk_used_list.c
 $(BUILD_DIR)/section.txt: $(SDK)/apps/common/movable/section.c
 $(PACK_DIR)/isd_config.ini: $(PORT)/system/isd_config_rule.c
