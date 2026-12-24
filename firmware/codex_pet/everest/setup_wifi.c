@@ -448,12 +448,26 @@ static everest_wifi_failure_t wait_for_target(unsigned *revision)
 
 static bool save_profile(credentials_t *profile)
 {
-    /* The SDK documents the update, but not the success return value. Verify
-     * the resulting saved profile with the same API used at cold boot. */
+    /* WL83 queues the write to the network task. A successful enqueue
+     * is not a commit. Yield without holding the state lock, then check
+     * the same record used for cold boot. Never enqueue a duplicate. */
     int rc = wifi_store_mode_info(STA_MODE, profile->ssid, profile->password);
     credentials_t saved = {0};
-    bool confirmed = rc >= 0 && read_saved(&saved) &&
-                     !strcmp(profile->ssid, saved.ssid) && !strcmp(profile->password, saved.password);
+    bool confirmed = false;
+    uint32_t start = timer_get_ms();
+    if (rc >= 0) {
+        do {
+            if (read_saved(&saved) && !strcmp(profile->ssid, saved.ssid) &&
+                !strcmp(profile->password, saved.password)) {
+                confirmed = true;
+                break;
+            }
+            if (timer_get_ms() - start >= 2000u) break;
+            os_time_dly(5);
+        } while (true);
+    }
+    printf("[DeskWiFi] profile write rc=%d verified=%u wait=%u ms\n", rc, (unsigned)confirmed,
+           (unsigned)(timer_get_ms() - start));
     clear_secret(&saved, sizeof(saved));
     return confirmed;
 }
@@ -595,8 +609,15 @@ static void saved_step(void)
     /* Explicit scan/connect cancels recovery even if it arrived during the read. */
     bool eligible = saved_phase == state;
     if (eligible) {
-        current.configured = have_profile;
-        if (!have_profile) recovery_backoff = 0;
+        /* Retry one missed boot read even on a factory-fresh unit. A
+         * previously confirmed profile warrants continued backoff. */
+        if (!have_profile) {
+            offline_since = timer_get_ms();
+            recovery_backoff = current.configured ? next_retry(recovery_backoff) :
+                               state == SAVED_START ? RECONNECT_BASE_MS : 0;
+        } else {
+            current.configured = true;
+        }
         saved_phase = have_profile && !linked ? active : SAVED_DONE;
     }
     os_mutex_post(&lock);

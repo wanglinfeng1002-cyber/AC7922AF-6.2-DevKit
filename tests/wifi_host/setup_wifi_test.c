@@ -9,6 +9,8 @@ static credentials_t saved, active;
 static unsigned starts, stops, writes, reads_off, ticks;
 static bool on, late_stop, store_works, cache_bypass, cache_validated;
 static int store_return;
+static unsigned write_delay, unreadable;
+static credentials_t queued;
 static unsigned ip_reads, disconnect_on_read;
 static bool disconnect_on_store, fail_after_init;
 
@@ -35,6 +37,11 @@ static void event(enum WIFI_EVENT value) { assert(callback); callback(NULL, valu
 int wifi_get_mode_stored_info(struct wifi_mode_info *info)
 {
     if (!on) ++reads_off;
+    if (unreadable) { --unreadable; return -1; }
+    if (queued.ssid[0] && ticks >= write_delay) {
+        saved = queued;
+        queued = (credentials_t){0};
+    }
     if (!saved.ssid[0]) return -1;
     info->mode = STA_MODE;
     info->ssid = saved.ssid;
@@ -90,7 +97,12 @@ int wifi_store_mode_info(enum WIFI_MODE mode, char *ssid, char *pw)
     assert(mode == STA_MODE && on && now.ip && now.dhcp && !now.wrong_target && cache_bypass);
     assert(!placeholder(ssid) && now.state == WIFI_STA_NETWORK_STACK_DHCP_SUCC);
     ++writes;
-    if (store_works) { strcpy(saved.ssid, ssid); strcpy(saved.password, pw); }
+    if (store_works && store_return >= 0) {
+        credentials_t *dest = write_delay ? &queued : &saved;
+        strcpy(dest->ssid, ssid);
+        strcpy(dest->password, pw);
+        write_delay += ticks;
+    }
     if (disconnect_on_store) event(WIFI_EVENT_STA_DISCONNECT);
     return store_return;
 }
@@ -110,6 +122,8 @@ static void reset(void)
     on = late_stop = cache_bypass = cache_validated = false;
     store_works = true;
     store_return = 0;
+    write_delay = unreadable = 0;
+    queued = (credentials_t){0};
     memset(attempts, 0, sizeof(attempts));
     saved = original;
     active = (credentials_t){0};
@@ -144,6 +158,44 @@ int main(void)
     assert(everest_wifi_address() == 0 && !cache_validated && !current.connected[0]);
     update_connected();
     assert(everest_wifi_address() == 0);  /* Old stack state/IP alone isn't enough. */
+
+    /* WL83 posts the write to its network task. Test both first setup and
+     * a password change while reads still return the previous record. */
+    for (unsigned old = 0; old < 2; ++old) {
+        reset();
+        if (!old) saved = (credentials_t){0};
+        attempts[0] = ok;
+        write_delay = 35;
+        assert(everest_wifi_connect(changed.ssid, changed.password));
+        worker_step();
+        assert(writes == 1 && !queued.ssid[0] && current.configured);
+        assert(current.state == EVEREST_WIFI_ONLINE && ticks >= write_delay);
+        credentials_t vm = saved;
+        reset(); /* Reboot with only the persistent record. */
+        saved = vm;
+        attempts[0] = ok;
+        worker_step();
+        worker_step();
+        assert(starts == 1 && purpose == JOIN_SAVED && !writes && everest_wifi_address() == ok.ip);
+        assert(!strcmp(active.ssid, changed.ssid) && !strcmp(active.password, changed.password));
+    }
+
+    reset();
+    attempts[0] = ok;
+    unreadable = 2;
+    running = false;
+    assert(!everest_wifi_start());
+    worker_step();
+    ticks += 300;
+    worker_step();
+    worker_step();
+    assert(starts == 1 && !writes && everest_wifi_address() == ok.ip);
+
+    reset();
+    attempts[0] = attempts[1] = ok;
+    store_return = -1;
+    assert(associate(&profile) == EVEREST_WIFI_FAILURE_STORE && writes == 1);
+    assert(!strcmp(active.password, original.password));
 
     reset();
     attempts[0] = ok;
