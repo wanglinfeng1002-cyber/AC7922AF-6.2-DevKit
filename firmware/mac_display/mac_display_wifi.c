@@ -81,6 +81,7 @@ static mac_display_usb_state_fn_t s_usb_online_fn;
 
 static volatile bool s_module_ready;
 static volatile bool s_configured;
+static volatile bool s_retry_vm; /* Protected by s_wifi_mutex after startup. */
 static volatile bool s_connected;
 static volatile bool s_reconnect_needed;
 static volatile bool s_connect_requested;
@@ -237,7 +238,15 @@ static int save_credentials_to_vm(const char *ssid, const char *pwd, uint8_t bes
     }
     st.crc16 = store_checksum(&st);
     int w = syscfg_write(CFG_MD_WIFI_INFO, &st, sizeof(st));
-    return (w == (int)sizeof(st)) ? 0 : -1;
+    /* syscfg_write is synchronous. Confirm the exact boot record, including
+     * an explicit clear and the learned power, before publishing success. */
+    md_wifi_store_t check;
+    bool ok = w == (int)sizeof(st) &&
+              syscfg_read(CFG_MD_WIFI_INFO, &check, sizeof(check)) == (int)sizeof(check) &&
+              !memcmp(&st, &check, sizeof(st));
+    memset(&check, 0, sizeof(check));
+    memset(&st, 0, sizeof(st));
+    return ok ? 0 : -1;
 }
 
 static void init_serial_hex(void)
@@ -474,10 +483,30 @@ static void format_beacon(char *buf, size_t cap)
              (int)st.rssi, usb_on);
 }
 
+/* The initial read precedes RF calibration. Retry from the service task so
+ * neither the first frame nor an explicit scan has to wait for storage. */
+static void retry_boot_credentials(void)
+{
+    os_mutex_pend(&s_wifi_mutex, 0);
+    if (s_retry_vm && !s_scan_requested && !s_scanning) {
+        s_retry_vm = false;
+        uint8_t power = 0;
+        if (!s_configured && !s_connect_requested &&
+            load_credentials_from_vm(s_ssid, s_password, &power)) {
+            s_configured = true;
+            s_saved_best_pwr = power;
+            md_pwr_tuner_init(&s_pwr_tuner, power);
+            s_connect_requested = true;
+        }
+    }
+    os_mutex_post(&s_wifi_mutex);
+}
+
 static void wifi_beacon_task(void *arg)
 {
     (void)arg;
     int udp_fd = -1;
+    u32 vm_start = timer_get_ms();
     u32 last_beacon_ms = 0;
     u32 last_reconn_ms = 0;
     u32 last_scan_try_ms = 0;
@@ -488,23 +517,22 @@ static void wifi_beacon_task(void *arg)
     while (1) {
         u32 now = timer_get_ms();
 
-        /* Persist newly learned optimal TX power for current SSID outside driver callback */
-        if (s_save_pwr_pending && s_configured && s_connected) {
-            s_save_pwr_pending = false;
-            uint8_t learned = s_pending_save_pwr;
-            char ssid_copy[33];
-            char pwd_copy[65];
+        if (now - vm_start >= 3000u && s_retry_vm) retry_boot_credentials();
+
+        /* Serialize learned-power writes with explicit replacement/clear.
+         * Never save an old SSID snapshot after another request commits. */
+        if (s_save_pwr_pending) {
             os_mutex_pend(&s_wifi_mutex, 0);
-            memcpy(ssid_copy, s_ssid, sizeof(ssid_copy));
-            memcpy(pwd_copy, s_password, sizeof(pwd_copy));
-            os_mutex_post(&s_wifi_mutex);
-            if (ssid_copy[0] != '\0' && learned >= MD_PWR_MIN && learned <= MD_PWR_MAX) {
-                if (save_credentials_to_vm(ssid_copy, pwd_copy, learned) == 0) {
+            if (s_save_pwr_pending && s_configured && s_connected) {
+                s_save_pwr_pending = false;
+                uint8_t learned = s_pending_save_pwr;
+                if (s_ssid[0] && learned >= MD_PWR_MIN && learned <= MD_PWR_MAX &&
+                    save_credentials_to_vm(s_ssid, s_password, learned) == 0) {
                     s_saved_best_pwr = learned;
-                    printf("[MD_WIFI] Persisted optimal tx_pwr=%u for SSID='%s'\n",
-                           (unsigned)learned, ssid_copy);
+                    printf("[MD_WIFI] Persisted optimal tx_pwr=%u\n", (unsigned)learned);
                 }
             }
+            os_mutex_post(&s_wifi_mutex);
         }
 
         /*
@@ -847,6 +875,7 @@ int mac_display_wifi_start(smdp_packet_cb_t pkt_cb,
         printf("[MD_WIFI] No saved Wi-Fi in Flash VM\n");
     }
 
+    s_retry_vm = !s_configured;
     wifi_set_event_callback(md_wifi_event_cb);
     int rc = wifi_on();
     if (rc != 0) {
@@ -877,12 +906,14 @@ int mac_display_wifi_set_credentials(const char *ssid, const char *password)
     }
 
     /* New credentials start with fresh power auto-tuning (best_pwr = 0) */
+    os_mutex_pend(&s_wifi_mutex, 0);
+    s_retry_vm = false;
     if (save_credentials_to_vm(clean_ssid, clean_pwd, 0) != 0) {
+        os_mutex_post(&s_wifi_mutex);
         printf("[MD_WIFI] Failed to persist Wi-Fi credentials to Flash VM\n");
         return -1;
     }
 
-    os_mutex_pend(&s_wifi_mutex, 0);
     memcpy(s_ssid, clean_ssid, sizeof(s_ssid));
     memcpy(s_password, clean_pwd, sizeof(s_password));
     s_configured = (clean_ssid[0] != '\0');
