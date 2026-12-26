@@ -2,9 +2,9 @@
 
 [简体中文](README.md) · **English**　 / 　[Contact](#contact) · [Quick start](#quick-start)
 
-**6.2″　·　1280 × 452　·　`main`**
+**6.2″　·　1280 × 452　·　`main`**　·　[Bambu Lab P2S monitor](https://frenix.cn/plays/#bambu)
 
-Start with `hw_test` to check the board, or use `test` for display and touch. The illustration shows the color-bar test. See the 11 application previews below.
+Start with `hw_test` to check the board, or use `test` for display and touch. The image below shows the color-bar test.
 
 ![Color bars and touch crosshair illustration](docs/devkit-banner.png)
 
@@ -16,10 +16,11 @@ Install the desktop companion once for your OS. The flasher handles firmware and
 
 ## Screen previews
 
-Choose a screen and open its guide on either mirror. The previews use sample data from the project demos.
+Browse 11 public application branches and one firmware-only release. Each entry links to its branch guide or the web flasher. Previews use sample data.
 
-| Preview | Application and branch links |
+| Preview | Application and links |
 | --- | --- |
+| ![Bambu Lab P2S dashboard showing print progress and a spiral vase](docs/images/bambu-p2s.jpg) | **Bambu Lab P2S monitor · V34**<br>Check the current layer, time left and AMS filament levels on Cover Desk. Watch the nozzle over your local network or rotate a compatible 3MF model from the printer’s USB drive.<br>[Watch the demo or sign in to flash over USB](https://frenix.cn/plays/#bambu) · Firmware only |
 | ![Codex Assistant](docs/images/codex.webp) | **Codex Assistant**<br>Follow the active tool, token usage and remaining quota without leaving your editor.<br>[Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/blob/ai/codex-assistant/README.en.md) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/ai/codex-assistant/README.en.md) |
 | ![Antigravity Assistant](docs/images/antigravity.webp) | **Antigravity Assistant**<br>Compare five-hour and weekly Gemini quotas above a list of recent tasks grouped by workspace.<br>[Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/blob/ai/antigravity-assistant/README.en.md) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/ai/antigravity-assistant/README.en.md) |
 | ![CodeBuddy Assistant](docs/images/codebuddy.webp) | **CodeBuddy Assistant**<br>See the active model, context usage and messages from WorkBuddy or CodeBuddy IDE. The example shows Hunyuan.<br>[Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/blob/ai/codebuddy-assistant/README.en.md) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/blob/ai/codebuddy-assistant/README.en.md) |

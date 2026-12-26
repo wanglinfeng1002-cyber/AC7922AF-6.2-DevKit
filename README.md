@@ -2,9 +2,9 @@
 
 **简体中文** · [English](README.en.md)　 / 　[联系作者](#联系作者) · [快速开始](#bsp-快速开始)
 
-**6.2″　·　1280 × 452　·　`main`**
+**6.2″　·　1280 × 452　·　`main`**　·　[拓竹 P2S 打印机监控](https://frenix.cn/plays/#bambu)
 
-先用 `hw_test` 检查整板外设，或用 `test` 检查显示和触摸。下图为彩条触摸示意，11 个应用分支的屏幕预览见下方。
+先用 `hw_test` 检查整板外设，或用 `test` 检查显示和触摸。下图为彩条触摸示意。
 
 ![彩条与触摸十字示意图](docs/devkit-banner.png)
 
@@ -16,10 +16,11 @@
 
 ## 全部分支与玩法导航
 
-按画面选择分支，在 Gitee 或 GitHub 打开对应说明。预览来自项目演示，界面数据仅作示例。
+下表收录 11 个公开应用分支和 1 款官网固件。点击对应入口查看源码说明或烧录固件。预览使用示例数据。
 
-| 屏幕预览 | 玩法与分支入口 |
+| 屏幕预览 | 玩法与入口 |
 | --- | --- |
+| ![拓竹 P2S 打印进度与螺旋花瓶模型](docs/images/bambu-p2s.jpg) | **拓竹打印机监控 · P2S · V34**<br>在 Cover Desk 上查看当前层数、剩余时间和 AMS 耗材余量。点开局域网实况看喷嘴，也能旋转预览打印机 U 盘中兼容的 3MF 模型。<br>[官网演示与 USB 烧录](https://frenix.cn/plays/#bambu) · 登录后烧录，暂未开放源码 |
 | ![Codex 助手](docs/images/codex.webp) | **Codex 助手**<br>把会话放在副屏上，抬眼就能看到正在执行的工具、Token 消耗和剩余额度。<br>[Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/ai/codex-assistant) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/ai/codex-assistant) |
 | ![Antigravity 助手](docs/images/antigravity.webp) | **Antigravity 助手**<br>同屏对照 Gemini 的五小时和每周额度，下方按项目列出最近的任务。<br>[Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/ai/antigravity-assistant) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/ai/antigravity-assistant) |
 | ![CodeBuddy 助手](docs/images/codebuddy.webp) | **CodeBuddy 助手**<br>查看 WorkBuddy 或 CodeBuddy IDE 的当前模型、上下文用量和消息。图中是混元会话。<br>[Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/ai/codebuddy-assistant) · [GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/ai/codebuddy-assistant) |
