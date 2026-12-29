@@ -14,6 +14,16 @@
 
 当前分支为 `ai/codex-assistant`，默认目标为 `workspace`。对应 1280×452 横屏，沿用 WL83 SDK 3.1.9。[全部分支与 SDK](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/tree/main) · [变更记录](CHANGELOG.md)
 
+## Codex 5.18 TF 卡素材
+
+[下载素材包（ZIP，75 MB）](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip) · [发行说明与 SHA-256 校验值](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/tag/codex-assets-5.18)
+
+首次使用空卡，或需要恢复动画和字体时，按以下步骤安装。已用官网安装包同步过素材的设备可跳过。
+
+1. 解压后，把 `chipmoe` 文件夹复制到 FAT32 格式的 TF 卡根目录。若已有同名文件夹，请合并并保留其他玩法的文件，覆盖前先备份自定义素材。
+2. 确认卡上有 `chipmoe/font.otf`、`chipmoe/OFL.txt` 和 `chipmoe/gpt/` 下的 19 段动画。压缩包内的 `assets.json` 列出了全部 21 个文件及校验值。
+3. 安全弹出 TF 卡，在屏幕关机时插卡，再开机检查中文显示和动画。
+
 ## Windows 构建
 
 使用 Git、Python 3.10 或更高版本及随仓库提供的 PI32 工具链。在本分支根目录执行以下命令。
@@ -34,7 +44,7 @@ python -X utf8 -m unittest discover -s tests -p "test*.py"
 
 在 [WL83 Makefile](firmware/codex_pet/board/wl83/Makefile) 核对 `CONFIG_AI_LOCKED_PROVIDER`。用实际设备的 USB CDC 连接验证会话与重连。
 
-离线包脚本 [build_offline_package.py](tools/workspace_flasher/build_offline_package.py) 默认读取本分支同名 FXU 和 `output/workspace_tf_stage/`。先准备外部素材清单 `assets.json` 及其对应的数据文件，或用 `--tf-stage` 指向已校验的目录。构建 BIN 不会生成角色视频。
+当前分支的[离线打包脚本](tools/workspace_flasher/build_offline_package.py)仍要求旧版 145 项素材。上面的 21 项素材可直接复制到 TF 卡，不能直接用作旧脚本的 `--tf-stage` 输入。
 
 ## 联系作者
 

@@ -14,6 +14,16 @@ Follow the active tool, token usage and remaining quota without leaving your edi
 
 Install the desktop companion once for your operating system. The flasher installs firmware and assets separately.
 
+## Codex 5.18 TF card assets
+
+[Download the ZIP (75 MB)](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip) · [Release notes and SHA-256](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/tag/codex-assets-5.18)
+
+Use this pack for a new TF card or to restore missing animations or text. Skip it if the official installer already synced the files.
+
+1. Extract the ZIP and copy the `chipmoe` folder to the root of a FAT32 TF card. Merge existing folders to keep files for other apps. Back up custom assets before replacing them.
+2. Check for `chipmoe/font.otf`, `chipmoe/OFL.txt` and 19 animation clips in `chipmoe/gpt/`. The included `assets.json` lists all 21 files and their checksums.
+3. Eject the card and insert it with the display powered off. Turn the display on to check the text and animations.
+
 ## Build on Windows
 
 The default target is `workspace` with WL83 SDK 3.1.9. Use Git, Python 3.10 or newer and the included PI32 toolchain. Run these commands from the branch root.
@@ -34,7 +44,7 @@ Connect the desktop companion and compare messages, quota and character state wi
 
 The board boots directly into the workspace. Check `CONFIG_AI_LOCKED_PROVIDER` in the [WL83 Makefile](firmware/codex_pet/board/wl83/Makefile) for `CODEX_PROVIDER_CODEX`. Test USB CDC disconnect and reconnect with the board. The [driver SDK](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/tree/main/driver-sdk) accepts third-party AI status events on Windows.
 
-The [offline packager](tools/workspace_flasher/build_offline_package.py) expects the matching FXU and `output/workspace_tf_stage/`. Supply `assets.json` and the external files it lists, or point `--tf-stage` to a verified directory. Building the BIN does not generate character videos.
+The [offline packager](tools/workspace_flasher/build_offline_package.py) on this branch expects the older 145-file collection. The 21-file download above is ready to copy to a card. It cannot be used directly as the old packager’s `--tf-stage` input.
 
 ## Contact
 
