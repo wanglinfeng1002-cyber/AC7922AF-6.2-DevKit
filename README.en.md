@@ -16,7 +16,7 @@ Install the desktop companion once for your operating system. The flasher instal
 
 ## Codex 5.18 TF card assets
 
-[Download the ZIP (75 MB)](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip) · [Release notes and SHA-256](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/tag/codex-assets-5.18)
+[Download from Gitee](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip) · [Download from GitHub](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip) (ZIP, 75 MB) · [Release notes and SHA-256](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/tag/codex-assets-5.18)
 
 Use this pack for a new TF card or to restore missing animations or text. Skip it if the official installer already synced the files.
 

@@ -16,7 +16,7 @@
 
 ## Codex 5.18 TF 卡素材
 
-[下载素材包（ZIP，75 MB）](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip) · [发行说明与 SHA-256 校验值](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/tag/codex-assets-5.18)
+[Gitee 下载](https://gitee.com/Ergou-/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip) · [GitHub 下载](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/download/codex-assets-5.18/Codex-5.18-TF-assets.zip)（ZIP，75 MB） · [发行说明与 SHA-256 校验值](https://github.com/wanglinfeng1002-cyber/AC7922AF-6.2-DevKit/releases/tag/codex-assets-5.18)
 
 首次使用空卡，或需要恢复动画和字体时，按以下步骤安装。已用官网安装包同步过素材的设备可跳过。
 
